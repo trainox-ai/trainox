@@ -10,7 +10,11 @@ Two quick starts: one for a person at a terminal, one for an agent that has noth
 - Label a few hundred pictures in the Label studio (boxes) or the Seg studio (outlines); let Auto-label / Auto-segment propose the rest and review them.
 - Split into train / validation / test on purpose; Train; watch it in Activity; download the weights or run Predict on new pictures or a video.
 
+Install the full SDK, `trainox` CLI and `trainox-mcp` MCP server from https://github.com/trainox-ai/trainox (Python 3.10+; includes copy-paste editor configs and runnable examples) with `pipx install git+https://github.com/trainox-ai/trainox.git` (`pip install git+https://github.com/trainox-ai/trainox.git` also works), or fetch the two standalone files directly with curl below:
+
 ```
+pipx install git+https://github.com/trainox-ai/trainox.git   # installs trainox, trainox-mcp and the SDK
+# or download the two standalone files directly:
 pip install requests
 curl -O https://trainox.ai/cli/trainox.py   # the library
 curl -O https://trainox.ai/cli/trainox_cli.py

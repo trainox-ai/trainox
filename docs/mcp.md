@@ -6,20 +6,20 @@ The MCP server gives an agent the same 244 commands as the command line, as tool
 
 ## Install it
 
-One package carries all three doors — the Python library, the `trainox` command and the `trainox-mcp` server. pipx keeps them in an environment of their own:
+One package from the public GitHub repository (https://github.com/trainox-ai/trainox, Python 3.10+) carries all three doors — the Python library, the `trainox` command and the `trainox-mcp` server, along with copy-paste editor configs and examples. pipx keeps them in an environment of their own (`pip install git+https://github.com/trainox-ai/trainox.git` also works):
 
 ```
-pipx install trainox-mcp
+pipx install git+https://github.com/trainox-ai/trainox.git
 trainox login              # or: export TRAINOX_API_KEY=tx_live_…
 trainox doctor             # python, config, server, version, clock, key
 trainox-mcp --version
 ```
 
-From the source files instead (the library and the CLI, with the `trainox_mcp` folder beside them): `python -m trainox_mcp` works from that folder with nothing installed. `trainox <command>` and `python trainox_cli.py <command>` are the same program, so every example on https://trainox.ai/guide/cli/ works either way.
+From the source files instead (or standalone via `curl -O https://trainox.ai/cli/trainox.py` and `curl -O https://trainox.ai/cli/trainox_cli.py` with the `trainox_mcp` folder beside them): `python -m trainox_mcp` works from that folder with nothing installed. `trainox <command>` and `python trainox_cli.py <command>` are the same program, so every example on https://trainox.ai/guide/cli/ works either way.
 
 ## Point your agent at it
 
-Two transports: stdio (the default, for an agent on the same machine) and streamable HTTP (`--transport http --port 8765`, bound to the loopback interface, served at /mcp). The HTTP server has no authentication of its own — it acts with the key in its environment for whoever reaches the port, so put your own front door in front of it.
+Two transports: stdio (the default, for an agent on the same machine) and streamable HTTP (`--transport http --host 127.0.0.1 --port 8765`, served at /mcp). The HTTP server has no authentication of its own — it acts with the key in its environment for whoever reaches the port, so put your own front door in front of it.
 
 ```
 # Claude Code

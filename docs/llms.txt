@@ -28,7 +28,10 @@
 - [Recipes for agents](https://trainox.ai/guide/recipes/): twelve tested sequences — first model, check the data, auto-label and
   review, describe what to find, split and version, predict, export, share a project, medical import, label a CT
   volume, write the Methods section, and what to do when a call fails.
-- [MCP server](https://trainox.ai/guide/mcp/): `pipx install trainox-mcp` — every command as a tool for an agent, with job
+- [GitHub (SDK, CLI & MCP server)](https://github.com/trainox-ai/trainox): install with
+  `pipx install git+https://github.com/trainox-ai/trainox.git` (Python 3.10+; `pip install git+https://github.com/trainox-ai/trainox.git`
+  also works), or download the standalone files at `https://trainox.ai/cli/trainox.py` and `https://trainox.ai/cli/trainox_cli.py`; includes copy-paste editor configs and examples.
+- [MCP server](https://trainox.ai/guide/mcp/): `pipx install git+https://github.com/trainox-ai/trainox.git` — every command as a tool for an agent, with job
   progress, cancellation, structured errors and tested recipes; generated from the same command table.
 - [Error catalog](https://trainox.ai/guide/errors/): every error code with status, meaning, fix, next_action, a sample body and the CLI exit code.
 - [Log catalog](https://trainox.ai/guide/logs/): the structured log line, the event codes, how to follow one job across the API and the worker.

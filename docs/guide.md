@@ -145,7 +145,7 @@ Signing in. The key is asked for once and remembered in ~/.trainox/config.json (
 python trainox_cli.py login --base-url https://trainox.ai/api/v1 python trainox_cli.py whoami python trainox_cli.py doctor # python, config, server, version, clock, key — exit 0 when all is well python trainox_cli.py wait 812 # follow any job to the end, one line per step python trainox_cli.py logout
 ```
 
-An agent can use the same commands as MCP tools: pipx install trainox-mcp and point the client at trainox-mcp — the tools, their arguments, their errors and their exit codes are generated from the same table as the commands (the MCP page has the configuration snippets, and ten tested recipes are on the recipes page).
+Install the full SDK, CLI and MCP server from https://github.com/trainox-ai/trainox (https://github.com/trainox-ai/trainox) (Python 3.10+; includes copy-paste editor configs and examples): pipx install git+https://github.com/trainox-ai/trainox.git (pip install git+https://github.com/trainox-ai/trainox.git also works), or download the two standalone files directly with curl -O https://trainox.ai/cli/trainox.py and curl -O https://trainox.ai/cli/trainox_cli.py. An agent can use the same commands as MCP tools by pointing the client at trainox-mcp — the tools, their arguments, their errors and their exit codes are generated from the same table as the commands (the MCP page has the configuration snippets, and ten tested recipes are on the recipes page).
 
 For a paper, V102 P6 adds two: python trainox_cli.py pack show 66 (and pack download / pack verify) gathers the dataset version, its hashes, the split fingerprint, the training configuration, the metrics, a Methods paragraph and a BibTeX entry into one byte-stable document, and python trainox_cli.py datasheet show 41 -p NAME --markdown describes the data itself (the source and licence fields are the owner's to type with datasheet set; what is not typed prints as "not stated").
 
@@ -163,7 +163,7 @@ You can also run the GPU work on your own machine (V102 P12): python trainox_cli
 
 Medical imaging has its own verbs — python trainox_cli.py medical …, python trainox_cli.py series …, python trainox_cli.py eval report — described in the medical section (#medical).
 
-The address of the API lives in one variable, BASE_URL, at the top of trainox_cli.py. The copy you download points at https://trainox.ai/api/v1, so it works for a real account out of the box. Against another server pass --base-url https://your-server.example/api/v1 once to login (it is remembered along with the key), or set TRAINOX_BASE_URL in the environment.
+The address of the API lives in one variable, BASE_URL, at the top of trainox_cli.py. The copy you download points at https://trainox.ai/api/v1, so it works for a real account out of the box. Against a local server pass --base-url http://127.0.0.1:8000/api/v1 once to login (it is remembered along with the key), or set TRAINOX_BASE_URL in the environment.
 
 Finding things. Neither switch needs an id you had to look up: -p takes a project name, an id, or a unique part of a name, and -m takes a model name, an id, or latest.
 
