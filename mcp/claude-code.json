@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "trainox": {
+      "type": "stdio",
+      "command": "trainox-mcp",
+      "args": [],
+      "env": {
+        "TRAINOX_API_KEY": "${TRAINOX_API_KEY}"
+      }
+    }
+  }
+}

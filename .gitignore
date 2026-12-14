@@ -1,0 +1,30 @@
+# Secrets — never commit keys or environment files
+.env
+.env.*
+*.env
+.trainox/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Logs and local artifacts
+*.log
+.trainox-upload.json
+.trainox-upload.json.tmp
+*.pt
+*.onnx
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/

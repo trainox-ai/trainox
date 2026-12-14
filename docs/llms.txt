@@ -1,0 +1,92 @@
+# Trainox
+
+> Trainox is a tool for building computer-vision datasets and training models on them. You upload images. You label them with boxes or outlines. A model pre-labels the rest for you, and you approve or reject its work. Then you split the data and train a YOLO11 model on a GPU, without writing a training script. The weights are yours to download. Everything is also available over a REST API.
+
+## What it does
+
+- Image annotation: bounding boxes and segmentation masks
+- Automatic pre-labelling, with a human review queue before anything is kept
+- Dataset organisation: projects, datasets, classes, and train/validation/test splits
+- Training YOLO11 detection and segmentation models on a GPU worker
+- Downloadable .pt weights that run anywhere, with no runtime dependency on Trainox
+- Deploy & Predict: run a trained model over a dataset, a zip of pictures or a video, with
+  a cost estimate first and three result files (JSON, annotated pictures or video, CSV)
+- A REST API covering everything the interface does
+
+## Documentation
+
+- [Guide](https://trainox.ai/guide/): the full walkthrough — uploading, labelling,
+  auto-labelling, splits, training, reading accuracy numbers, glossary.
+- [API reference](https://trainox.ai/guide/api/): every REST endpoint with the API-key
+  scope it needs, the error shape, pricing, and the public detect endpoint —
+  generated from the server's own routing table.
+- [OpenAPI 3.1](https://trainox.ai/api/v1/openapi.json): the same reference as JSON, for
+  a client generator or an agent's tool list.
+- [Quick start](https://trainox.ai/guide/quickstart/): for a person and for an agent — API key → upload → label → train → predict → download.
+- [CLI reference](https://trainox.ai/guide/cli/): every command, flag, scope and exit code, generated from the parser.
+- [Python library](https://trainox.ai/guide/python/): every method of trainox.py with its signature.
+- [Recipes for agents](https://trainox.ai/guide/recipes/): twelve tested sequences — first model, check the data, auto-label and
+  review, describe what to find, split and version, predict, export, share a project, medical import, label a CT
+  volume, write the Methods section, and what to do when a call fails.
+- [MCP server](https://trainox.ai/guide/mcp/): `pipx install trainox-mcp` — every command as a tool for an agent, with job
+  progress, cancellation, structured errors and tested recipes; generated from the same command table.
+- [Error catalog](https://trainox.ai/guide/errors/): every error code with status, meaning, fix, next_action, a sample body and the CLI exit code.
+- [Log catalog](https://trainox.ai/guide/logs/): the structured log line, the event codes, how to follow one job across the API and the worker.
+- [Limits and retention](https://trainox.ai/guide/limits/): caps, quotas, rate limits, queues, what is deleted when — read from the live settings.
+- [Fine-tuning](https://trainox.ai/guide/finetuning/): continuing from a model you already trained, for all four jobs —
+  what a fine-tune inherits, every warning and blocking rule with its numbers, and how a script reads them.
+- [Finding a picture](https://trainox.ai/guide/finding/): what the four buttons above a gallery really do — find by a
+  description, look-alikes of one picture, the fifty least like each other to label first, and groups of
+  near-identical pictures; with the thresholds read from the running server.
+- [Roles](https://trainox.ai/guide/roles/): owner, admin, editor, viewer — who may do what, who grants it, spending per person, the activity log.
+- [What it costs](https://trainox.ai/guide/pricing/): what a credit buys, three example projects costed by the same
+  engine the Start button uses, and the long list of work that costs nothing.
+- [Security and data handling](https://trainox.ai/guide/trust/): what is stored, where, for how long, what is never
+  stored, how deletion works, and a trust FAQ for an ethics board — every number read from the server.
+- [Is it working?](https://trainox.ai/status): the API, the GPU workers, storage and e-mail, measured when the page
+  is loaded, with notes from the people who run it.
+- [Own and dedicated workers](https://trainox.ai/guide/workers/): how the GPU workers behind training and prediction work, what
+  pinning a project to your own workers means, what a worker token does, what a queued job tells you, and how to ask
+  for a worker reserved for your projects (arranged by e-mail; the worker software is not distributed).
+- Every page above also exists as Markdown (`…/<page>.md`, `/guide.md`, `/guide/api.md`), and all of them in one file: [https://trainox.ai/llms-full.txt](https://trainox.ai/llms-full.txt).
+- [Medical imaging research](https://trainox.ai/medical/): what Trainox does and does not do
+  for de-identified 2D medical images — research use only, no clinical claim, no
+  patient data, no regulatory clearance.
+- [Data-processing summary](https://trainox.ai/medical/data-processing/): what is stored for a
+  medical project, where, for how long, what is never stored, and the sub-processors.
+- DICOM import: `GET https://trainox.ai/api/v1/medical/config/` then
+  `POST https://trainox.ai/api/v1/projects/<id>/medical/imports/` (multipart `file`, `confirm_deidentified=true`,
+  `Idempotency-Key`) → poll `…/medical/imports/<iid>/` (`queued → running → done | partial | failed | cancelled`)
+  → `…/report/` → `POST …/release/`. Headers are de-identified by whitelist on the server; the original file
+  is deleted; every refusal is `{detail, code, hint, next_action}`.
+- Evaluation for a paper: `GET https://trainox.ai/api/v1/trained-models/<id>/evaluation/?as=json` → `report.v1`
+  (`schema trainox-evaluation/1`: map50, map50_95, classes[], confusion, the test-set fingerprint recorded at
+  training); `?as=csv`, `?as=citation`. COCO: `GET …/projects/<id>/export-coco/?split=test` carries provenance;
+  `POST …/projects/<id>/import-coco/` takes it back.
+
+## Using it from a program
+
+- Authenticate with an API key: `X-API-Key: tx_live_…` (made in Settings → API keys; scopes read < write < run).
+- `POST https://trainox.ai/api/v1/detect/` with a picture (`image`) or a public link (`image_url`) and a `project` id →
+  202 with a `job_id`; poll `GET https://trainox.ai/api/v1/jobs/<id>/results/` until it answers 200. Flat price per image.
+- `GET https://trainox.ai/api/v1/predict-runs/` lists your prediction runs (filter `?project=`, `?artifact=`) with their
+  counts and results paths. `POST …/infer/start/` takes an `Idempotency-Key` header, and refuses a run that
+  repeats one whose files still exist (409 `already_predicted`) unless the body says `run_again: true`.
+- The refusals the prediction and detect endpoints write are JSON `{detail, code, hint, next_action}`;
+  framework refusals (404, 401/403, 429) and older endpoints carry `detail` only, for now.
+  Every long operation is a job (`queued → running → succeeded | failed | canceled`) with `progress`.
+
+## Answers
+
+- **What is Trainox?** Trainox is a tool for building computer-vision datasets and training detection and segmentation models on them. You upload images, label them with boxes or outlines, let a model pre-label the rest, split the data into train, validation and test, and train a YOLO11 model. Then you download the weights. There is also a REST API for everything.
+- **How many images do I need to label before training?** A few hundred per class is usually enough for a first useful model. The point of the first run is not accuracy. It is to get a model good enough to pre-label the rest, so the remaining thousands become review work instead of drawing work.
+- **What is the difference between object detection and segmentation?** Detection puts a rectangle around each object. Segmentation traces its outline. Detection is cheaper to label, faster to train, and enough for counting, finding and cropping. Segmentation is what you need when the shape matters: measuring area, separating objects that overlap, or anything that is not roughly rectangular.
+- **What is auto-labelling, and can I trust it?** Auto-labelling runs a model over your unlabelled images and suggests annotations. In Trainox those suggestions never enter the dataset on their own. They wait in a review queue until you approve or reject them. Treat it as a fast first pass that removes the drawing, not the judgement.
+- **Do I need a GPU?** Not your own. Training runs on a GPU worker and you watch it from the browser. Labelling, uploading and reviewing need nothing but a browser.
+- **What is mAP50?** Mean average precision at an IoU threshold of 0.50. It is the standard accuracy score for object detection. It asks how often the model finds the object and places the box so it overlaps the correct one by at least half, averaged over all classes. It runs from 0 to 1, and it only means something compared with other runs on the same dataset.
+
+## Notes for machine readers
+
+The application itself lives under /app and requires a sign-in; it is a
+JavaScript application with nothing to index. Everything intended to be read,
+quoted or cited is at https://trainox.ai/guide/ and is served as plain HTML.
