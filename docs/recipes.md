@@ -2,13 +2,13 @@
 
 Each one is also an MCP prompt, and each one is run by a test.
 
-14 sequences that do a whole job, each one a numbered list of commands. Every recipe is also an MCP prompt of the same name (`prompts/get`), and every one is run by a test or a walkthrough — named under each recipe — so a recipe that stops working fails the build instead of misleading an agent.
+15 sequences that do a whole job, each one a numbered list of commands. Every recipe is also an MCP prompt of the same name (`prompts/get`), and every one is run by a test or a walkthrough — named under each recipe — so a recipe that stops working fails the build instead of misleading an agent.
 
 The tool names are the MCP names; on the command line the same step is `trainox <noun> <verb>` with the same arguments (https://trainox.ai/guide/cli/ has the table). A step that starts a job is followed by `trainox_wait`, and anything that creates or spends takes an `idempotency_key`.
 
 ## Upload a labelled dataset and train the first model
 
-project → pictures → classes → labels → estimate → train → wait → download. Nothing is spent before `trainox_estimate` says what it costs.
+project → pictures → classes → labels → estimate → train (D-FINE Apache-2.0 fast|balanced|accurate) → wait → download (.safetensors). Nothing is spent before `trainox_estimate` says what it costs.
 
 MCP prompt: first_model · arguments: project, epochs (optional) · proved by: scripts/agent_walkthrough_mcp_v102.py, cli/test_product_cli_v101.py
 
@@ -18,8 +18,8 @@ MCP prompt: first_model · arguments: project, epochs (optional) · proved by: s
 3. trainox_images_upload {files: [...], project: $project, dataset: 'train'}
 4. trainox_classes_add {project: $project, name: '<class>'} for each class
 5. trainox_labels_add_box {image_id: <id>, class_id: <id>, xywh: [0.5, 0.5, 0.2, 0.3]} per object
-6. trainox_estimate {project: $project, epochs: $epochs} — free; read credits and ready
-7. trainox_train {project: $project, epochs: $epochs, yes: true, no_wait: true, idempotency_key: '<your run id>'} → a job id
+6. trainox_estimate {project: $project, epochs: $epochs, variant: 'fast'} — free; read credits and ready
+7. trainox_train {project: $project, epochs: $epochs, model: 'fast', yes: true, no_wait: true, idempotency_key: '<your run id>'} → a job id
 8. trainox_wait {job: <id>} — one progress notification per step; exit 3 failed, 4 cancelled
 9. trainox_download {project: $project, out: './models'} — the weights are yours
 ```
@@ -58,7 +58,7 @@ MCP prompt: auto_label_and_review · arguments: project, threshold (optional) ·
 
 ## Describe what to find in words, read the plan, then run it
 
-the plan is a free dry run: the objects, the attributes, the relations it can check by position, and the words it cannot check at all. Read it before spending.
+the plan is a free dry run (OWLv2 Apache-2.0 open-vocabulary + SAM 2.1): the objects, the attributes, the relations it can check by position, and the words it cannot check at all. Read it before spending.
 
 MCP prompt: describe_and_find · arguments: project, prompt · proved by: scripts/agent_walkthrough_mcp_v102.py, test_prompt_api_v102.py
 
@@ -166,10 +166,10 @@ MCP prompt: write_the_methods_section · arguments: project, model · proved by:
 
 ```
 1. trainox_datasheet_set {version_ref: <version id>, project: $project, set: ['licence=CC-BY-4.0', 'source=...']} — only the owner knows these; what is not typed prints as "not stated"
-2. trainox_datasheet_show {version_ref: <version id>, project: $project, markdown: true} — the data's own page: counts, classes, splits, de-identification, limitations
-3. trainox_pack_show {model_id: $model} — read `methods` (a paragraph to paste) and `citation.bibtex`
+2. trainox_datasheet_show {version_ref: <version id>, project: $project, markdown: true} — the data's own page: counts, classes, splits, schema_version (v2 frozen targets vs legacy_exploratory v1), de-identification, limitations
+3. trainox_pack_show {model_id: $model} — read `methods` (including validation-locked threshold provenance, evaluation coverage, flip_policy, runtime_versions) and `citation.bibtex`
 4. trainox_pack_download {model_id: $model, out: 'pack.zip'} — pack.json, methods.md, citation.bib, datasheet.md
-5. trainox_pack_verify {model_id: $model, file: 'pack.json'} — before you submit, and again after review: `self_hash` catches an edited file, `recomputed.label_hash` catches a label that moved after the version was frozen
+5. trainox_pack_verify {model_id: $model, file: 'pack.json'} — before you submit, and again after review: `self_hash` catches an edited file, `recomputed.label_hash` catches a box/mask/class/confirmed-empty edit after the version was frozen
 ```
 
 ## Two radiologists, one gold standard
@@ -219,4 +219,16 @@ MCP prompt: connect_your_pacs · arguments: project, pacs_url · proved by: test
 7. trainox_medical_imports {project: $project} — the import's progress and its de-identification report
 8. read the report, then release the pictures into the dataset (the same two-step every upload follows)
 9. trainox_source_recheck {source_id: <id>, project: $project} — later: what is NEW on the PACS since this look
+```
+
+## Check permissive model capabilities and download a model's LICENSE_NOTICE.txt
+
+Inspect the approved 100% permissive catalog (Apache-2.0 / BSD-3-Clause / MIT, zero Objects365) and verify an individual trained model's commercial, RUO, phone-demo, and attribution rights before embedding or publishing.
+
+MCP prompt: check_model_rights · arguments: project, model · proved by: test_v130a_permissive_foundation.py
+
+```
+1. trainox_models_capabilities {task: 'detect'} — inspect approved permissive families, tiers, licenses, and action matrix
+2. trainox_models {project: $project} — list trained models in the project and check weights_format
+3. trainox_models_rights {model_id: $model, notice: true} — retrieve truthful rights, LICENSE_NOTICE.txt, and sidecar license metadata
 ```

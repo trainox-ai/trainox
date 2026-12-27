@@ -511,8 +511,9 @@ up to six pictures with a preset applied and their boxes moved with them
 usage: trainox_cli.py augment preview [-h] -p NAME --images IDS
                                       [--augment {none,light,standard,strong,custom}]
                                       [--augment-custom JSON] [--allow-flips]
-                                      [--seed SEED] [-o DIR] [--key TX_KEY]
-                                      [--base-url URL] [--debug] [--json]
+                                      [--allow-anatomical-flips] [--seed SEED]
+                                      [-o DIR] [--key TX_KEY] [--base-url URL]
+                                      [--debug] [--json]
 ```
 
 | option | meaning |
@@ -522,6 +523,7 @@ usage: trainox_cli.py augment preview [-h] -p NAME --images IDS
 | --augment |  (one of: none, light, standard, strong, custom) |
 | --augment-custom |  |
 | --allow-flips |  |
+| --allow-anatomical-flips | medical projects: explicit anatomical consent for horizontal/vertical flips |
 | --seed |  |
 | -o --out | folder for the PNG files |
 
@@ -529,7 +531,7 @@ scope: read · example: python trainox_cli.py augment preview -p helmets --image
 
 ## autolabel
 
-have a model draw boxes  (SPENDS CREDITS)
+have a model draw boxes (refused with 409 task_mismatch on classification projects)  (SPENDS CREDITS)
 
 ```
 usage: trainox_cli.py autolabel [-h] -p NAME [-t 0-1] [--include-rejected]
@@ -563,7 +565,7 @@ scope: run · example: python trainox_cli.py autolabel -p helmets --prompt "the 
 
 ## autoseg
 
-have a model draw outlines  (SPENDS CREDITS)
+have a model draw outlines (refused with 409 task_mismatch on classification projects)  (SPENDS CREDITS)
 
 ```
 usage: trainox_cli.py autoseg [-h] -p NAME [-t 0-1] [--include-rejected]
@@ -896,7 +898,7 @@ scope: read · example: python trainox_cli.py datasheet show 41 -p helmets --mar
 
 ## detect
 
-the PUBLIC API: one picture through POST /detect/ (flat price per image; SPENDS CREDITS; API key only); --info: what a call costs
+the PUBLIC API: one picture through POST /detect/ (1 credit/call effective minimum vs nominal per-image rate; SPENDS CREDITS; API key only); --info: live effective single-call cost & limits
 
 ```
 usage: trainox_cli.py detect [-h] [-p NAME]
@@ -910,10 +912,10 @@ usage: trainox_cli.py detect [-h] [-p NAME]
 | option | meaning |
 |---|---|
 | -p --project | project name (or id); needed except with --info |
-| --info | what one call costs and allows (price, rate, byte cap, results kept); spends nothing |
+| --info | live effective single-call cost vs nominal per-picture rate, rate limit, size cap, and retention; spends nothing |
 | -i --image | a picture on your disk |
 | --image-url | a PUBLIC http(s) link to a picture |
-| -m --model | which trained model (name, id or 'latest'). Default: the project's active model, else its newest |
+| -m --model | which trained model (name, id or 'latest'). Default: the project default model, else its newest |
 | -c --conf | keep detections this confident or better (default 0.25) |
 | --classes | only these class names |
 | --annotated | also produce the picture with boxes drawn (annotated zip) |
@@ -961,6 +963,7 @@ what a training run would cost (free, spends nothing)
 ```
 usage: trainox_cli.py estimate [-h] -p NAME [-e N] [-m SIZE]
                                [--task {detect,segment,segmentation-medical,classification}]
+                               [--arch {,dfine_nano,dfine_small,dfine_large,maskrcnn_mobilenet_v3_large_fpn_v2,maskrcnn_resnet50_fpn_v2,mobilenet_v3_large,convnext_tiny,scratch_cnn,unet2d,unet_scratch,resnet34_unet}]
                                [--imgsz PX] [--key TX_KEY] [--base-url URL]
                                [--debug] [--json]
 ```
@@ -969,8 +972,9 @@ usage: trainox_cli.py estimate [-h] -p NAME [-e N] [-m SIZE]
 |---|---|
 | -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
 | -e --epochs |  |
-| -m --variant | model size n/s/m/l/x (default n) (one of: n, s, m, l, x) |
-| --task |  (one of: detect, segment, segmentation-medical, classification) |
+| -m --variant | model size tier fast\|balanced\|accurate (aliases: n/s/m/l/x; default fast) (one of: fast, balanced, accurate, n, s, m, l, x) |
+| --task | must match the project's task/modality (incompatible tasks return 409 task_mismatch) (one of: detect, segment, segmentation-medical, classification) |
+| --arch | optional explicit architecture override (one of: , dfine_nano, dfine_small, dfine_large, maskrcnn_mobilenet_v3_large_fpn_v2, maskrcnn_resnet50_fpn_v2, mobilenet_v3_large, convnext_tiny, scratch_cnn, unet2d, unet_scratch, resnet34_unet) |
 | --imgsz |  |
 
 scope: read · example: python trainox_cli.py estimate -p helmets --epochs 50
@@ -2143,10 +2147,27 @@ usage: trainox_cli.py models [-h] [-p NAME] [--key TX_KEY] [--base-url URL]
 | option | meaning |
 |---|---|
 | -p --project | only this project's models (name or id). Leave it out to list every model you have, each with the project it was trained in |
-| --activate | make this trained model the project's active one (needs -p); 'none' clears it |
+| --activate | alias for `models set-default`: make this trained model the project default for Auto-Label, Auto-Seg, and /detect/ (needs -p); 'none' clears it |
 | --upload | upload your own .pt weights as a model of the project (needs -p) |
 
 scope: read · example: python trainox_cli.py models -p helmets
+
+### models capabilities
+
+approved permissive model families, tiers, licenses, and rights matrix
+
+```
+usage: trainox_cli.py models capabilities [-h]
+                                          [--task {detect,segment,classification,segmentation-medical,interactive_segment,open_vocab_detect,semantic_search}]
+                                          [--key TX_KEY] [--base-url URL]
+                                          [--debug] [--json]
+```
+
+| option | meaning |
+|---|---|
+| --task | filter by capability (omit to list all) (one of: detect, segment, classification, segmentation-medical, interactive_segment, open_vocab_detect, semantic_search) |
+
+scope: read · example: python trainox_cli.py models capabilities --task detect
 
 ### models compare
 
@@ -2204,11 +2225,12 @@ scope: read · example: python trainox_cli.py models eval 66
 
 ### models export
 
-convert a model to ONNX / TensorRT / Core ML / TFLite (no credits)
+convert a permissive .safetensors model (all 4 tasks) to ONNX (no credits)
 
 ```
 usage: trainox_cli.py models export [-h]
                                     [--format {onnx,tensorrt,coreml,tflite}]
+                                    [--profile {standard_onnx,phone_pwa}]
                                     [--imgsz PX] [--opset N] [--half] [--wait]
                                     [--idempotency-key KEY] [--key TX_KEY]
                                     [--base-url URL] [--debug] [--json]
@@ -2219,13 +2241,14 @@ usage: trainox_cli.py models export [-h]
 |---|---|
 | MODEL |  |
 | --format |  (one of: onnx, tensorrt, coreml, tflite) |
-| --imgsz | the picture size to trace at (default: what the model was trained at, else 640) |
+| --profile | ONNX profile: standard_onnx (desktop/server, default) or phone_pwa (<10 MB on D-FINE-Nano & MobileNetV3-Large only) (one of: standard_onnx, phone_pwa) |
+| --imgsz | the picture size to trace at (default: what the model was trained at, else task default) |
 | --opset | ONNX opset version |
 | --half | half precision (fp16) |
 | --wait | follow the job to the end |
 | --idempotency-key |  |
 
-scope: run · example: python trainox_cli.py models export 66 --format onnx --wait
+scope: run · example: python trainox_cli.py models export 66 --format onnx --profile standard_onnx --wait
 
 ### models exports
 
@@ -2253,6 +2276,42 @@ usage: trainox_cli.py models formats [-h] [--key TX_KEY] [--base-url URL]
 ```
 
 scope: read · example: python trainox_cli.py models formats
+
+### models rights
+
+truthful rights record, LICENSE_NOTICE.txt, and export license metadata for a trained model
+
+```
+usage: trainox_cli.py models rights [-h] [--notice] [--include-ort-web]
+                                    [--key TX_KEY] [--base-url URL] [--debug]
+                                    [--json]
+                                    MODEL
+```
+
+| option | meaning |
+|---|---|
+| MODEL |  |
+| --notice | print the deterministic LICENSE_NOTICE.txt text directly |
+| --include-ort-web | include ONNX Runtime Web (MIT) browser runtime attribution |
+
+scope: read · example: python trainox_cli.py models rights 66 --notice
+
+### models set-default
+
+make a trained model the project default for Auto-Label, Auto-Seg, and /detect/ ('none' clears it)
+
+```
+usage: trainox_cli.py models set-default [-h] -p NAME [--key TX_KEY]
+                                         [--base-url URL] [--debug] [--json]
+                                         MODEL
+```
+
+| option | meaning |
+|---|---|
+| MODEL | trained model id, or 'none' to clear the project default |
+| -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
+
+scope: write · example: python trainox_cli.py models set-default 66 -p helmets
 
 ### models thresholds
 
@@ -4200,33 +4259,39 @@ scope: read · example: python trainox_cli.py storage status
 train a model  (SPENDS CREDITS)
 
 ```
-usage: trainox_cli.py train [-h] -p NAME [-m {n,s,m,l,x}] [--from MODEL]
-                            [--check] [--ack CODE[,CODE]] [-e N] [--imgsz PX]
+usage: trainox_cli.py train [-h] -p NAME
+                            [-m {fast,balanced,accurate,n,s,m,l,x}]
+                            [--from MODEL] [--check] [--ack CODE[,CODE]]
+                            [-e N] [--imgsz PX]
                             [--task {detect,segment,segmentation-medical,classification}]
+                            [--arch {,dfine_nano,dfine_small,dfine_large,maskrcnn_mobilenet_v3_large_fpn_v2,maskrcnn_resnet50_fpn_v2,mobilenet_v3_large,convnext_tiny,scratch_cnn,unet2d,unet_scratch,resnet34_unet}]
                             [-o PATH] [--version V] [--patience N]
                             [--augment {,none,light,standard,strong,custom}]
                             [--augment-custom JSON] [--allow-flips]
-                            [--preprocess OPTS] [--include-rejected] [-y]
-                            [--no-wait] [--idempotency-key KEY] [--key TX_KEY]
+                            [--allow-anatomical-flips] [--preprocess OPTS]
+                            [--include-rejected] [-y] [--no-wait]
+                            [--idempotency-key KEY] [--key TX_KEY]
                             [--base-url URL] [--debug] [--json]
 ```
 
 | option | meaning |
 |---|---|
 | -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
-| -m --model | size: n small and cheap ... x large and dear (default n). Not used with --from (one of: n, s, m, l, x) |
+| -m --model | size tier: fast \| balanced \| accurate (aliases: n/s/m/l/x; default fast). Not used with --from (one of: fast, balanced, accurate, n, s, m, l, x) |
 | --from | continue training one of YOUR models instead of starting fresh: a name, an id, or 'latest'. Its size and task are taken from that model |
 | --check | with --from: print what you should know before continuing from that model and exit WITHOUT starting. 0 = nothing to say, 2 = warnings to read, 1 = a blocking problem |
 | --ack | with --from: the warning codes you have read (FT_CLASS_ADDED, FT_FEWER_PICTURES, …). A blocking problem can never be acknowledged |
 | -e --epochs | passes over the data, 1-300 (default 50) |
 | --imgsz | image size, 320-1280 (default 640) |
-| --task | boxes · outlines · medical volumes (U-Net, Dice/HD95) · one label per picture (default detect) (one of: detect, segment, segmentation-medical, classification) |
-| -o --out | folder or .pt path to save the weights when it finishes, e.g. D:\models |
+| --task | boxes (D-FINE) · outlines (Mask R-CNN v2) · medical volumes (UNet2D / ResNet34-UNet, RUO) · one label per picture (MobileNetV3 / ConvNeXt); incompatible tasks return 409 task_mismatch (default detect) (one of: detect, segment, segmentation-medical, classification) |
+| --arch | optional explicit architecture override (e.g. mobilenet_v3_large, convnext_tiny, scratch_cnn, unet2d, resnet34_unet) (one of: , dfine_nano, dfine_small, dfine_large, maskrcnn_mobilenet_v3_large_fpn_v2, maskrcnn_resnet50_fpn_v2, mobilenet_v3_large, convnext_tiny, scratch_cnn, unet2d, unet_scratch, resnet34_unet) |
+| -o --out | folder or .safetensors path to save the weights when it finishes, e.g. ./models |
 | --version | train on this dataset version (3, v3, #41 or latest); default: the current pictures, frozen as a version automatically |
 | --patience | stop when the validation score has not improved for N epochs (0-300, default 30; 0 = never stop early). Prevents wasted time and overfitting |
 | --augment | train-time augmentation preset (default standard; light for a medical project) (one of: , none, light, standard, strong, custom) |
 | --augment-custom | with --augment custom: the trainer settings, e.g. '{"fliplr": 0.5, "scale": 0.3}' |
 | --allow-flips | medical projects: allow left-right / up-down flips |
+| --allow-anatomical-flips | medical projects: explicit anatomical consent to enable horizontal/vertical flips (off by default including Custom) |
 | --preprocess | e.g. resize=fit,grayscale,auto_contrast=luminance (applied to training AND to predictions of the model); auto_contrast = off \| channel \| luminance (brightness only, keeps colours; preprocessing version 3); a bare auto_contrast = channel, as before |
 | --include-rejected | also use the pictures of series marked Rejected, for THIS run only (V102.14.8; the decision is recorded on the job and on the version) |
 | -y --yes | do not ask before spending credits |

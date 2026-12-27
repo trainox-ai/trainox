@@ -70,7 +70,7 @@ try:
 except ImportError:  # pragma: no cover
     raise SystemExit("This library needs `requests`.  pip install requests")
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __all__ = ["Trainox", "TrainoxError", "Account", "UploadResult",
            "ImportResult", "BackupResult", "Job", "Estimate", "ReviewQueue"]
 
@@ -106,7 +106,7 @@ def _safe_filename(name: str, fallback: str = "model.pt") -> str:
 
 # Extensions that mean "this is the file to write", not "this is the folder to
 # write into". Anything else on the end of --out is read as a folder name.
-_FILE_SUFFIXES = (".pt", ".onnx", ".zip", ".bin", ".pth", ".engine")
+_FILE_SUFFIXES = (".safetensors", ".pt", ".onnx", ".zip", ".bin", ".pth", ".engine")
 
 _TRY_AGAIN = ("The download link is short-lived, so this is usually just a "
               "slow or interrupted connection. Run the same command again — "
@@ -248,6 +248,7 @@ class Code:
     MODEL_EXPIRED = "artifact_expired"      # the row is there, the file is not
     NO_MODEL_YET = "no_model_yet"           # nothing trained in this project
     NO_CLASS_NAMES = "no_class_names"       # v90 — nothing could name a class
+    TASK_MISMATCH = "task_mismatch"         # V131B-polish — task/studio incompatible with project task or modality
     AMBIGUOUS = "ambiguous_name"            # the name matched more than one
     NOT_JSON = "not_json"                   # a web page arrived instead of data
     STORAGE_FULL = "storage_quota_exceeded"
@@ -264,6 +265,7 @@ class Code:
     DEID_ATTESTATION_REQUIRED = "deid_attestation_required"   # say confirm_deidentified=True, per import
     CONSENT_REQUIRED = "consent_required"
     DICOM_REQUIRES_MEDICAL = "dicom_requires_medical_project"  # set the project's modality first
+    MEDICAL_VAL_SERIES_MISSING = "medical_val_series_missing"  # V131C (I-7) — no usable validation series
     DEPENDENCY_MISSING = "dependency_missing"               # the server lacks a library for this kind
     WSI_NOT_ENABLED = "wsi_not_enabled"
     NOT_ACTIVE = "not_active"                               # cancel on a finished import
@@ -1323,11 +1325,12 @@ class Trainox:
     # -- V101 F4 — augmentation preview ---------------------------------------
     def augmentation_preview(self, project_id: int, image_ids: List[int], augment: str = "standard",
                              augment_custom: Optional[Dict[str, float]] = None, allow_flips: bool = False,
-                             seed: int = 0) -> dict:
+                             seed: int = 0, allow_anatomical_flips: bool = False) -> dict:
         """Up to six of the project's pictures with an augmentation preset applied and their boxes moved with them
         (drawn on the server, nothing stored): {examples: [{image_id, data_url, transform, boxes}], note, truncated}."""
+        flips_ok = bool(allow_flips or allow_anatomical_flips)
         body: Dict[str, Any] = {"augment": augment, "image_ids": [int(i) for i in image_ids][:6],
-                                "allow_flips": allow_flips, "seed": seed}
+                                "allow_flips": flips_ok, "allow_anatomical_flips": flips_ok, "seed": seed}
         if augment_custom:
             body["augment_custom"] = augment_custom
         return self._post(f"/projects/{project_id}/augmentation/preview/", body)
@@ -2595,15 +2598,23 @@ class Trainox:
     # =======================================================================
     #  6. Money — always ask before you spend
     # =======================================================================
-    def estimate(self, project_id: int, epochs: int = 50, variant: str = "n",
-                 task: str = "detect", imgsz: int = 640, **extra) -> Estimate:
+    def estimate(self, project_id: int, epochs: int = 50, variant: str = "fast",
+                 task: str = "detect", imgsz: int = 640, arch: str = "",
+                 allow_anatomical_flips: bool = False, **extra) -> Estimate:
         """What a training run would cost, and whether you can afford it.
 
+        variant: fast|balanced|accurate (legacy aliases n|s|m|l|x accepted).
+        arch: optional explicit architecture override (e.g. mobilenet_v3_large, convnext_tiny,
+              scratch_cnn, unet2d, resnet34_unet).
         Free, and a read-only key may ask. Always call this before train().
         """
-        d = self._get(f"/projects/{project_id}/train/estimate/",
-                      epochs=epochs, model_variant=variant, task=task,
-                      imgsz=imgsz, **extra)
+        params = dict(epochs=epochs, model_variant=variant, task=task, imgsz=imgsz, **extra)
+        if allow_anatomical_flips:
+            params["allow_anatomical_flips"] = "1"
+            params["allow_flips"] = "1"
+        if arch:
+            params["arch"] = arch
+        d = self._get(f"/projects/{project_id}/train/estimate/", **params)
         im, est, bal = d.get("images", {}), d.get("est", {}), d.get("balance", {})
         active = d.get("active_job") or {}
         return Estimate(
@@ -3494,6 +3505,25 @@ class Trainox:
             params["dataset"] = int(dataset)
         return self._get(f"/projects/{int(project_id)}/images/diverse/", **params) or {}
 
+    # ---- V130A — permissive capabilities catalog & per-artifact rights / attribution -------------------------
+    def model_capabilities(self, task: Optional[str] = None) -> dict:
+        """Approved 100% permissive model families, tiers, licenses, pretraining posture, and rights matrix.
+
+        Pass `task` (e.g. 'detect', 'segment', 'classification', 'segmentation-medical') to filter to one capability.
+        """
+        params: Dict[str, Any] = {}
+        if task:
+            params["task"] = str(task).strip().lower()
+        return self._get("/models/capabilities/", **params) or {}
+
+    def model_rights(self, model_id: int, *, include_ort_web: bool = False) -> dict:
+        """Truthful rights record, deterministic LICENSE_NOTICE.txt, third-party SPDX texts, and export license block
+        for one trained model artifact."""
+        params: Dict[str, Any] = {}
+        if include_ort_web:
+            params["include_ort_web"] = 1
+        return self._get(f"/trained-models/{int(model_id)}/rights/", **params) or {}
+
     # ---- V102 P9 — exporting a model to a deployment format --------------------------------------------------
     def export_formats(self) -> dict:
         """Every deployment format this server offers, what each one needs installed on a worker, the licence of
@@ -3506,21 +3536,28 @@ class Trainox:
 
     def export_model(self, artifact_id: int, *, fmt: str = "onnx", imgsz: Optional[int] = None,
                      half: bool = False, opset: Optional[int] = None,
+                     profile: str = "standard_onnx",
                      idempotency_key: Optional[str] = None) -> dict:
-        """Convert a trained model to ONNX, a TensorRT engine, Core ML or TFLite (a job; costs no credits).
+        """Convert a trained permissive .safetensors model (all 4 tasks: detect, segment, classification,
+        segmentation-medical RUO) to ONNX (a job; costs no credits).
 
-        When this exact export (same format, size, half, opset and preprocessing) already exists and has not expired,
-        the answer is that file: `reused` is True, there is no new job, and nothing counts against a limit. The limits
-        are per person and stop abuse only: TrainoxError(code="export_active_limit") and code="export_daily_limit".
-        A file is kept for `ready_for_hours`; `model_exports()` gives each row's `ready_until` / `expired`.
+        profile: "standard_onnx" (default desktop/server ONNX opset 17) or "phone_pwa" (<10 MB compact
+        mobile/browser ONNX on phone-eligible models: D-FINE-Nano and MobileNetV3-Large only; refused with
+        409 export_profile_not_eligible on Mask R-CNN v2, ConvNeXt-Tiny, and medical RUO models).
+
+        When this exact export (same format, profile, size, half, opset and preprocessing) already exists and
+        has not expired, the answer is that file: `reused` is True, there is no new job, and nothing counts
+        against a limit. The limits are per person and stop abuse only: TrainoxError(code="export_active_limit")
+        and code="export_daily_limit". A file is kept for `ready_for_hours`; `model_exports()` gives each row's
+        `ready_until` / `expired`.
 
         Only the formats `export_formats()["offered"]` lists can be exported; any other is refused with
-        TrainoxError(code="export_format_unavailable") before a job exists. The worker compares the converted model
-        with the original on up to five of the model's own pictures (box for box) and throws the export away if they
-        disagree, so a stored export is one that was checked. The file arrives with a
-        sidecar JSON naming the class order, the preprocessing the converted model does NOT apply, the
-        thresholds it is normally run at, and the licence of both the model and the runtime."""
+        TrainoxError(code="export_format_unavailable") before a job exists. The worker verifies PyTorch vs
+        onnxruntime parity before storing the file, and delivers sidecar.json (`trainox-export-sidecar/2`) with
+        class names, preprocessing contract, thresholds, and LICENSE_NOTICE.txt / THIRD_PARTY_LICENSES.txt."""
         body: Dict[str, Any] = {"format": str(fmt)}
+        if profile and str(profile).strip().lower() != "standard_onnx":
+            body["profile"] = str(profile).strip().lower()
         if imgsz is not None:
             body["imgsz"] = int(imgsz)
         if opset is not None:
@@ -3663,15 +3700,26 @@ class Trainox:
         platform fleet ("platform"). Owner only; binds at lease time."""
         return self._post(f"/projects/{project_id}/runs-on/", {"runs_on": runs_on}) or {}
 
-    def train(self, project_id: int, epochs: int = 50, variant: str = "n",
-              task: str = "detect", imgsz: int = 640,
+    def train(self, project_id: int, epochs: int = 50, variant: str = "fast",
+              task: str = "detect", imgsz: int = 640, arch: str = "",
               base_artifact_id: int = 0, acknowledged_warnings: Optional[List[str]] = None,
-              idempotency_key: Optional[str] = None, **extra) -> Job:
+              idempotency_key: Optional[str] = None, allow_anatomical_flips: bool = False, **extra) -> Job:
         """Start a training run. SPENDS CREDITS. Needs a `run` key.
 
-        epochs   1-300      variant  n|s|m|l|x  (bigger = slower and dearer)
-        imgsz    320-1280   task     detect|segment
-        base_artifact_id    continue from one of your own trained models
+        epochs   1-300      variant  fast|balanced|accurate (aliases: n|s|m|l|x)
+        imgsz    task-aware (64-384 classification, 64-512 segmentation-medical, 320-1280 detect/segment)
+        task     detect (D-FINE Apache-2.0) | segment (Mask R-CNN v2 BSD-3-Clause) |
+                 classification (MobileNetV3-Large / ConvNeXt-Tiny BSD-3-Clause / scratch_cnn MIT) |
+                 segmentation-medical (UNet2D MIT default / ResNet34-UNet BSD-3-Clause for 2.5D, RUO)
+        arch     optional explicit architecture override (e.g. mobilenet_v3_large, convnext_tiny,
+                 scratch_cnn, unet2d, resnet34_unet)
+        base_artifact_id    continue from one of your own permissive .safetensors models
+                            (pre-cutover legacy .pt models return 409 legacy_ultralytics_retired)
+
+        Task boundaries (HTTP 409 `task_mismatch`, 0 credits held, 0 jobs created):
+          - Whole-image classification projects (`task_type="classification"`, general or medical) allow ONLY `task="classification"`.
+          - Non-classification medical projects (`modality != "general"`, e.g. `radiology`, `pathology`, `dermatology`) allow `detect`, `segment`, and `segmentation-medical` subject to data readiness (`Outlines` requires masks; `Medical volumes` requires `Series` rows; `classification` requires `meta.class_label_id`). Omitted `task` defaults to `segmentation-medical` when `Series` rows exist, else `detect`. All medical models keep RUO, flips-off default, and block `phone_pwa` (`409 export_profile_not_eligible`).
+          - Non-classification general projects allow `detect` and `segment` (and `classification` only if images carry `meta.class_label_id`) and refuse `segmentation-medical`.
 
         V102.14.8 — pass `include_rejected=True` to train on the pictures of Rejected series too, for
         THIS run only; the decision is recorded on the job and on the version the run freezes.
@@ -3690,6 +3738,11 @@ class Trainox:
         """
         body = {"epochs": epochs, "model_variant": variant, "task": task,
                 "imgsz": imgsz, **extra}
+        if allow_anatomical_flips or extra.get("allow_flips"):
+            body["allow_anatomical_flips"] = True
+            body["allow_flips"] = True
+        if arch:
+            body["arch"] = arch
         if base_artifact_id:
             body["base_artifact_id"] = base_artifact_id
         # V102.14.22 — the fine-tune WARN codes this caller says it has read. The server refuses a
@@ -3767,8 +3820,10 @@ class Trainox:
         scope     "unlabeled" (default) or "all" — WHICH IMAGES in a dataset
         splits    ["train"], ["val", "test"], or "train" — WHICH DATASETS.
                   Omit for every split, which is what it has always done.
-        pipeline  a key from model_zoo(), or "trained:artifact:<id>" to use
-                  one of your own models
+        pipeline  a permissive key from model_zoo() — e.g.
+                  "builtin:pipeline:coco_det_auto_label" (D-FINE COCO),
+                  "builtin:pipeline:prompt_label_owlv2" (OWLv2 open-vocabulary),
+                  or "trained:artifact:<id>" to use one of your own .safetensors models
         prompt    required by the prompt-driven models — a comma list ("helmet, cat") or a sentence ("the cat on
                   the car"); since V102 the server turns it into ONE plan (see plan_prompt()) that both engines
                   use: objects are detected, 'on / in / next to / left of / above / with / without …' are applied
@@ -3781,6 +3836,9 @@ class Trainox:
         A split this project has no dataset for is an error naming the splits
         it does have — nothing is enqueued and no credits are held. Use
         scope_preview() to see the image count first.
+
+        Whole-image classification projects refuse box auto-labeling with HTTP 409
+        `task_mismatch` (0 credits held, 0 jobs created).
         """
         return self._job(self._post(
             f"/projects/{project_id}/auto-label/",
@@ -3800,11 +3858,16 @@ class Trainox:
                      scope: str = "unlabeled", pipeline: str = "",
                      prompt: str = "", dataset_id: int = 0, splits=None,
                      idempotency_key: Optional[str] = None, **extra) -> Job:
-        """Same as auto_label but produces outlines. SPENDS CREDITS.
+        """Same as auto_label but produces outlines (e.g.
+        pipeline="builtin:pipeline:prompt_seg_owlv2_sam21" for OWLv2 + SAM 2.1).
+        SPENDS CREDITS.
 
         Takes the same `splits` and `dataset_id` arguments, with the same
         meaning. v89 — `dataset_id` was missing here and present on
         auto_label; it was never a deliberate difference.
+
+        Whole-image classification projects refuse polygon masks and auto-seg
+        with HTTP 409 `task_mismatch` (0 credits held, 0 jobs created).
         """
         return self._job(self._post(
             f"/projects/{project_id}/auto-seg/",
@@ -4324,7 +4387,12 @@ class Trainox:
         return self._post("/class-labels/bulk-delete/", {"ids": [int(i) for i in class_ids]}) or {}
 
     def set_active_model(self, project_id: int, artifact_id: Optional[int]) -> dict:
-        """Choose the trained model a project predicts with (None = none)."""
+        """Make a trained model the project default for Auto-Label, Auto-Seg, and /detect/ (None clears it)."""
+        return self._post(f"/projects/{int(project_id)}/set-active-model/",
+                          {"artifact_id": int(artifact_id) if artifact_id else None}) or {}
+
+    def set_default_model(self, project_id: int, artifact_id: Optional[int]) -> dict:
+        """Make a trained model the project default for Auto-Label, Auto-Seg, and /detect/ (None clears it)."""
         return self._post(f"/projects/{int(project_id)}/set-active-model/",
                           {"artifact_id": int(artifact_id) if artifact_id else None}) or {}
 

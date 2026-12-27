@@ -126,7 +126,7 @@ answers `idempotency_in_progress` (409) — retry in a few seconds.
 
 ## 2b. The same commands as MCP tools (V102 P3.4)
 
-`python -m trainox_mcp` (package `trainox_mcp/`, README there; installed as `trainox-mcp`) serves every command on this page as an MCP tool
+`python -m trainox_mcp` (folder `cli/trainox_mcp/`, README there) serves every command on this page as an MCP tool
 named `trainox_<noun>_<verb>` — the same arguments as the command's flags (a JSON Schema generated from the parser),
 the same JSON answer, the same error codes and the same exit table above (`is_error` + `{error, exit, exit_meaning,
 retry}`). `trainox_wait` streams one progress notification per step; `trainox://guide/errors`, `trainox://commands`,
@@ -253,9 +253,10 @@ import processes at once.
 ### `estimate` — what training would cost (free, `read`)
 
 ```bash
-python trainox_cli.py estimate -p "NAME" [-e 50] [-m n|s|m|l|x] [--task detect|segment|segmentation-medical|classification]
+python trainox_cli.py estimate -p "NAME" [-e 50] [-m fast|balanced|accurate] [--task detect|segment|segmentation-medical|classification]
 ```
 
+Size tiers: `fast`, `balanced`, `accurate` (backward-compatible aliases `n`, `s`, `m`, `l`, `x` are also accepted).
 Exits `0` when ready and affordable, `3` with the reasons when not. **Call
 this before `train`** — it is free and it is the only way to know the price
 before committing.
@@ -263,21 +264,26 @@ before committing.
 ### `train` — **SPENDS CREDITS** (`run`)
 
 ```bash
-python trainox_cli.py train -p "NAME" -m s -e 50 [-o DIR] [--task detect|segment|segmentation-medical|classification] [--from latest] [-y] [--no-wait]
+python trainox_cli.py train -p "NAME" -m fast -e 50 [-o DIR] [--task detect|segment|segmentation-medical|classification] [--from latest] [-y] [--no-wait]
 python trainox_cli.py augment preview -p "NAME" --images 501,502 --augment light -o ./preview
 ```
 
-* `-m` model size `n|s|m|l|x`; bigger costs more
-* `--from latest|<id>` fine-tunes an existing model; size and task come from
-  the base, so do not pass `-m`/`--task` with it
+* `-m` permissive model tier `fast|balanced|accurate` (legacy aliases `n|s|m|l|x` map to `fast`/`balanced`/`accurate`); optional `--arch` selects an exact backbone (`mobilenet_v3_large`, `convnext_tiny`, `scratch_cnn`, `unet2d`, `resnet34_unet`, etc.); bigger costs more
+* `--from latest|<id>` fine-tunes an existing permissive `.safetensors` model across all 4 tasks; size and task come from
+  the base, so do not pass `-m`/`--task` with it (pre-cutover legacy `.pt` models return HTTP `409 legacy_ultralytics_retired` and stay read-only downloadable for 90 days)
+* `--task segment` trains permissive `Mask R-CNN v2` (`BSD-3-Clause`, `.safetensors`; `balanced` `ResNet50-FPNv2` ~175 MB default, `fast` `MobileNetV3-Large-FPNv2` ~94 MB lighter footprint) with single-pass polygon auto-seg and desktop/server ONNX export (only returns `409 segment_engine_migrating` if an operator explicitly sets `TRAINOX_PRETRAINED_BACKBONES=0`)
 * `-o` saves the weights when it finishes
 * without `--no-wait` the command watches to completion, which can be hours
 * `--patience N` (0–300, default 30; 0 = never stop early), `--augment none|light|standard|strong|custom`
-  (+ `--augment-custom '{"fliplr": 0.5}'`; a medical project defaults to `light` with flips off, `--allow-flips`
-  turns them on), `--preprocess resize=fit,grayscale,auto_contrast=luminance` (also applied to every prediction of the model;
+  (+ `--augment-custom '{"fliplr": 0.5}'`; on ALL medical projects flips stay OFF by default — including in
+  `custom` preset — unless explicit anatomical consent `--allow-anatomical-flips` / `--allow-flips` is passed),
+  `--preprocess resize=fit,grayscale,auto_contrast=luminance` (also applied to every prediction of the model;
   `auto_contrast` = `off` | `channel` (each colour separately, can change colours) | `luminance` (brightness only,
   keeps colours, preprocessing version 3); the old bare `auto_contrast` / `true` = `channel`, answers show the name),
-  `--version v3` (train on a frozen dataset version). An out-of-range value is REFUSED, never adjusted.
+  `--version v3` (train on a frozen `schema_version=2` dataset version freezing boxes, masks, `frozen_class_id`,
+  `confirmed_empty`, and medical series geometry; older `schema_version=1` versions are labeled `legacy_exploratory`).
+  An out-of-range value is REFUSED, never adjusted. Medical training without a usable validation series refuses
+  with `409 medical_val_series_missing` (no silent slice-wise holdout). See `/guide/integrity-changelog/`.
 * `augment preview -p NAME --images 501,502 --augment light -o ./preview` saves example PNGs of a preset (boxes
   moved with the pictures; drawn on the server, nothing stored; an example — the trainer draws new values each epoch)
 * every finished train job has `training_end` {reason, epochs_requested, epochs_completed, best_epoch, patience,
@@ -321,8 +327,10 @@ python trainox_cli.py autolabel -p "NAME" --prompt "person without a helmet" --b
   listed in `unsupported` and in `warnings` BEFORE the job runs ("both are found; the relation is not checked");
 * refusals: `prompt_empty` (400) · `prompt_unsupported` (422: no object left after the unsupported words, the body
   names them) · `bad_threshold` (400);
-* `--text-threshold` / `--box-threshold` (0–1) are the detector's own thresholds; the defaults are unchanged
-  (the auto-seg Grounding-DINO box floor of 0.45 stays unless you set `--box-threshold`).
+* permissive built-in zoo keys (`--model-key`): `builtin:pipeline:coco_det_auto_label` (D-FINE COCO boxes),
+  `builtin:pipeline:prompt_label_owlv2` (OWLv2 Apache-2.0 open-vocabulary boxes), and
+  `builtin:pipeline:prompt_seg_owlv2_sam21` (OWLv2 + SAM 2.1 Apache-2.0 box-to-mask outlines);
+* `--text-threshold` / `--box-threshold` (0–1) are the open-vocabulary OWLv2 detector's thresholds; defaults apply when omitted.
 
 ### `approve` — turn suggestions into labels (`write`, free)
 
@@ -426,8 +434,8 @@ optional `model`, `conf`, `classes`, `outputs=json[,zip]`. It answers 202 with a
 what was held; the price is `PUBLIC_API_CREDITS_PER_IMAGE` per picture, rounded up — not GPU seconds. The
 results come from the same `GET /jobs/<id>/results/` as `predict`. Ten requests a minute per key; the 11th
 is a 429 with `Retry-After`. The library call is `tx.detect(project_id, "photo.jpg", annotated=True)`;
-the full reference is at `/guide/api/` (OpenAPI at `/api/v1/openapi.json`) and `examples/04_detect_api.py`
-in this repository goes through the cycle with the library and a key.
+the full reference is at `/guide/api/` (OpenAPI at `/api/v1/openapi.json`) and `tests/examples/08_detect.py`
+goes through the whole cycle with nothing but `requests` and a key.
 
 ### `runs` and `results` — find a finished predict job and fetch it later (`read`)
 
@@ -653,7 +661,7 @@ python trainox_cli.py models errors 66 --class cat --kind fp     # the false ala
 
 A STORED threshold is applied by Predict and the public `/detect/` per class (the request's `conf` stays
 the floor for classes without one), so set it once and every door answers the same. `models errors` kinds:
-`fp` (sees something that is not there), `fn` (misses one), `loc` (finds it but draws it loosely) — the
+`fp` (extra, duplicate, or poorly aligned box), `fn` (misses one), `loc` (finds it but draws it loosely) — the
 answer is a P1 saved-list token whose `app_link` opens exactly those pictures in the gallery and studios.
 Refusals: `no_curves`, `bad_class`, `bad_threshold`, `no_error_examples` — each says what to do next.
 
@@ -669,7 +677,7 @@ python trainox_cli.py label open 501            # → https://…/app/projects/7
 python trainox_cli.py seg open 501 --open       # the masks studio, opened in the default browser
 ```
 
-Not available to API keys at all, by the server's scope table: signing in, managing API keys,
+Not available to API keys at all, by the scope table: signing in, managing API keys,
 the staff console, paid-storage settings, invoice requests, and "delete forever" (archive instead).
 
 ### `datasets` / `classes` / `images` / `labels` — the pages, scripted (`read` to look, `write` to change)
@@ -703,7 +711,10 @@ python trainox_cli.py labels delete 9001 9002
 
 * coordinates are fractions of the picture (0–1): `x_center y_center width height`; a polygon is a list of
   `x,y` points, at least three, and is stored as a label whose box is the polygon's bounds with the outline in
-  `extra.polygons` — exactly what the Seg studio writes
+  `extra.polygons` — exactly what the Seg studio writes. On a whole-image `classification` project (`task_type="classification"`),
+  every box/polygon `labels` write (`add-box`, `add-polygon`, `update`, `replace`, `set-class`, `import`), suggestion approval,
+  interactive seg, track, slice-propagation, and blind-reader box write is refused with HTTP `409 task_mismatch` (0 rows
+  written, 0 credits held) — use `images set-class` (`POST /api/v1/images/<id>/class-label/`) instead.
 * every command takes `--json` and prints the same answer as JSON: stdout is exactly one JSON document, every
   human line (the preamble, "server reachable") goes to stderr, and a command that starts a job prints the queued
   job and does not wait (`--json` implies `--no-wait`); every `--help` ends with `scope:` and `example:`
@@ -906,19 +917,13 @@ python trainox_cli.py predict  -p "Liver" --dataset test -m latest -y          #
 
 * the one line that picks the task: **Boxes → detection · Precise outlines / volumes → medical
   segmentation · One label per picture → classification.**
-* `segmentation-medical` is a plain-torch U-Net over slices (2.5D: the neighbour slices ride along as
-  channels), measured as Dice / IoU / HD95 per class on the test split — HD95 names its unit (mm when the
-  import recorded spacing, px otherwise). **A series must sit wholly inside one split**
-  (`series_split_leak` refuses the run and names the series); predicting over a COMPLETE series adds
-  `volume_masks.zip` (one NIfTI per series, identity affine — the README inside says no millimetre claim
-  is made) to the outputs.
-* `classification` trains on IMAGE-LEVEL labels (`Image.meta`, set by `images set-class`, the studio's
-  digit bar, or a folder-per-class zip — directory names become the classes). Metrics: accuracy, per-class
-  P/R/F1, confusion, ROC-AUC; every prediction carries the full per-class probability row (`probs`).
-* both train FROM SCRATCH (`base_not_supported_for_task` if a starting model is named), store plain torch
-  state dicts loaded with `weights_only=True`, and CANNOT be converted by `models export`
-  (`export_not_supported_for_task`) — download the weights and load them with the matching
-  `gpu_worker/medical_seg.py` / `classify.py` `load_weights()`.
+* `segmentation-medical` (`Research Use Only` — never for clinical diagnosis): `fast` (`UNet2D`, `MIT`, zero external pretraining) stays default after our 2D/2.5D benchmark gate; `balanced` (`ResNet34-UNet`, `BSD-3-Clause` ImageNet-1k encoder with deterministic 1/3/5-channel `conv1` adaptation) is recommended for `2.5D` multi-slice series. Measured as Dice / IoU / HD95 per class on the test split with validation-locked thresholds (`threshold_source=val_locked`) — HD95 names its unit (mm when the import recorded spacing, px otherwise). **A series must sit wholly inside one split** (`series_split_leak` refuses the run and names the series; missing validation series refuses with `medical_val_series_missing`); 2.5D prediction builds real series-isolated `(z-1,z,z+1)` / `(z-2..z+2)` neighbor stacks and predicting over a COMPLETE series adds `volume_masks.zip` (one NIfTI per series using the stored 4x4 `Series.affine`, or labeled `identity_fallback` when none was stored). See `/guide/integrity-changelog/`.
+* `classification` trains on IMAGE-LEVEL labels (`Image.meta`, set by `images set-class`, the studio's `One label per picture` toolbar mode + `ClassifyBar`, or a folder-per-class zip). `fast` (`MobileNetV3-Large`, `BSD-3-Clause`, default) is phone-eligible (`--profile phone_pwa` produces an `8.47 MB < 10 MB` FP16 ONNX with `1.0000` Top-1 parity); `balanced` (`ConvNeXt-Tiny`, `BSD-3-Clause`) maximizes small-dataset accuracy; `--arch scratch_cnn` (`MIT`) keeps zero external pretraining. Metrics: accuracy, per-class P/R/F1, confusion, ROC-AUC; every prediction carries `probs`.
+* All 4 tasks persist zero-pickle `.safetensors` (`trainox-safetensors/1`), support row-by-row fine-tuning by class name (`--from latest|<id>`), and export ONNX via `models export <ID> --format onnx [--profile standard_onnx|phone_pwa]` with profile-suffixed filenames (`...-desktop-fp32.onnx` / `...-phone-fp16.onnx`), `sidecar.json` (`trainox-export-sidecar/2`), `LICENSE_NOTICE.txt`, and `THIRD_PARTY_LICENSES.txt` (pre-V131B legacy P7 `.pt` dicts return `export_not_supported_for_task`). See `/guide/models-and-licenses/` for the complete permissive model catalog.
+* **Project task-boundary enforcement (`409 task_mismatch`, 0 credits held, 0 `Label` rows written, 0 jobs created):**
+  * **Whole-image classification projects (`task_type="classification"`, whether `modality="general"` OR medical such as `radiology` X-ray classification):** accept ONLY `--task classification` and whole-image class labels (`POST /api/v1/images/<id>/class-label/` / `images set-class`); EVERY box/polygon write or job (`POST /labels/`, `PUT/PATCH /labels/<id>/`, `POST /labels/bulk-create/`, `POST /labels/bulk-relabel/`, `auto-label-suggestions` approvals, `auto-seg-suggestions` approvals, `interactive-seg-requests` create & assign-label, `autoseg`, `autolabel`, `autoseg/plan`, `autolabel/plan`, `import-coco`, `series/.../tracks/`, `tracks/.../fill/`, `series/.../propagate/`, `readers/.../adjudicate/`, and `reader-labels` writes) returns HTTP `409 task_mismatch`. `models export --profile phone_pwa` is enabled ONLY on non-medical `mobilenet_v3_large` (medical models and all other arches return `409 export_profile_not_eligible`).
+  * **Non-classification medical projects (`modality != "general"`, e.g., `radiology`, `pathology`, `dermatology`, `ultrasound`, etc. — Research Use Only):** allow `--task detect` (2D X-ray / WSI boxes), `--task segment` (2D outlines when masks exist), `--task segmentation-medical` (2D/2.5D slice volumes when `Series` rows exist via `task_blockers()` / `series_split_guard()`), and `--task classification` only when images carry `meta.class_label_id`. Omitted `--task` defaults to `segmentation-medical` when `Series` rows exist (e.g., `Sample · synthetic slices`), else `detect`. `modality` enforces RUO framing, anatomical flips-off default, de-identification consent, and blocks `models export --profile phone_pwa` (`409 export_profile_not_eligible`; `standard_onnx` only) on ALL medical models.
+  * **Non-classification general projects (`modality="general"`):** accept `detect` and `segment` (plus `classification` only when images carry `meta.class_label_id`), and refuse `segmentation-medical` with `409 task_mismatch`. `models export --profile phone_pwa` is enabled ONLY on `D-FINE-Nano` (`fast`).
 * billing is the same gpu-seconds engine as every train; the ESTIMATE uses measured per-task multipliers
   (V102 §7) and the invoice is the measured seconds, as always.
 * library: `tx.set_image_class(img, cls)`, `tx.train(project, task="segmentation-medical", ...)`; the
@@ -990,6 +995,20 @@ python trainox_cli.py search diverse -p helmets -n 50 --unlabeled
 * the model is CLIP ViT-B/32 (MIT); `search status --json` carries the licence and what counts as a duplicate.
 * library: `tx.embeddings(p)`, `tx.embed_project(p)`, `tx.search_images(p, text=…|like=…)`,
   `tx.duplicate_images(p)`, `tx.diverse_images(p, n=50)`, `tx.embedding_models()`
+
+### `models capabilities` / `models rights` — permissive catalog & model attribution (`read`, `read`; no credits)
+
+```bash
+python trainox_cli.py models capabilities
+python trainox_cli.py models capabilities --task detect --json
+python trainox_cli.py models rights 66
+python trainox_cli.py models rights 66 --notice
+python trainox_cli.py models rights 66 --include-ort-web --json
+```
+
+* `models capabilities` reads the approved 100% permissive model catalog (`Apache-2.0`, `BSD-3-Clause`, `MIT` ONLY; zero Objects365 pretraining) across all 7 capabilities (`detect`, `segment`, `classification`, `segmentation-medical`, `interactive_segment`, `open_vocab_detect`, `semantic_search`), including per-action rights (`hosted_train`, `hosted_infer`, `download`, `onnx_export`, `phone_demo`, `commercial_embed`, `publication`).
+* `models rights <MODEL>` returns the truthful rights record, deterministic `LICENSE_NOTICE.txt` (`--notice`), verbatim third-party SPDX license texts, and `trainox-export-sidecar/2` license block for one model artifact. Pre-cutover `legacy_pt` rows always report `commercial_use_allowed: false` and `permissive: false`.
+* library: `tx.model_capabilities(task=None)`, `tx.model_rights(model_id, include_ort_web=False)`
 
 ### `models formats` / `models exports` / `models export` — take the model out of Trainox (`read`, `read`, `run`; no credits)
 
@@ -1222,7 +1241,7 @@ python trainox_cli.py artifacts upload-limits        # how many models you may u
 
 ### Every route has a verb (V102 P3) — the smaller ones, by noun
 
-The command table (`commands.json`, generated from the real CLI parser) is the single source: every
+The command table (`cli/commands.json`, generated by `scripts/command_table.py`) is the single source: every
 `trainox <noun> <verb>` with its arguments, scope, routes, error codes, exit codes and MCP tool name. These verbs
 exist so that an agent never needs a raw HTTP call; each is one REST call. `--set KEY=VALUE` (repeatable) is the
 generic field editor; `--replace` picks the PUT form of a route that also takes PATCH.
@@ -1402,7 +1421,17 @@ because a job that was just enqueued is ordinary.
 |---|---|---|
 | `TRAINOX_API_KEY` | — | the key, without `--key` |
 | `TRAINOX_UPLOAD_WORKERS` | 4 (max 16) | concurrent image uploads, client side |
-| `NO_PROXY` | — | list the hosts a configured proxy must not intercept (for example a self-hosted server) |
+| `NO_PROXY` | — | set to `localhost,127.0.0.1` against a local server, or a configured proxy breaks the connection |
+
+Server-side (set where the backend runs, not here):
+`DATASET_IMPORT_IMAGE_WORKERS` (4), `TRAINOX_IMPORT_POOL_CEILING` (64), `TRAINOX_IMPORT_PER_USER_CAP` (3),
+`DATASET_IMPORT_MAX_ZIP_MB` (2048), `TRAINOX_MAX_REQUEST_BODY_MB` (5120), `EXPORT_IMAGE_WORKERS` (8).
+`DATASET_IMPORT_WORKERS` and `TRAINOX_MEDICAL_IMPORT_WORKERS` size nothing since V100 (the import pool is elastic).
+
+Dataset ZIP image and thumbnail writes use `TRAINOX_IMPORT_S3_MAX_ATTEMPTS` (default 3, integer ≥ 1)
+total sends per failed S3 request, including the initial send. Set it to 1 to disable retries.
+`TRAINOX_IMPORT_S3_RETRY_DELAY_SECONDS` (default 5, finite number ≥ 0) sets the fixed delay between
+transient failures and the next send. Each invalid or unset value falls back to its own default.
 
 ---
 
@@ -1415,4 +1444,4 @@ because a job that was just enqueued is ordinary.
   the extension rule.
 
 
-> **Server address (v97).** The default is `https://trainox.ai/api/v1`. For another server: `python trainox_cli.py login --base-url https://your-server.example/api/v1` (remembered with the key), or `TRAINOX_BASE_URL=https://your-server.example/api/v1` in the environment. Precedence: `--base-url` > the remembered login > `TRAINOX_BASE_URL` > the default.
+> **Server address (v97).** The default is `https://trainox.ai/api/v1`. For a local backend: `python trainox_cli.py login --base-url http://127.0.0.1:8000/api/v1` (remembered with the key), or `TRAINOX_BASE_URL=http://127.0.0.1:8000/api/v1` in the environment. Precedence: `--base-url` > the remembered login > `TRAINOX_BASE_URL` > the default.

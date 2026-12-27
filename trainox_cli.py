@@ -808,7 +808,8 @@ def cmd_project_archive(args) -> int:
         # the 409 below, and an older server has no such endpoint.
         pass
     if blockers:
-        if local_refusal("project_busy", f"'{name}' still has work running on it, so it cannot be archived.",
+        names = ", ".join(f"{b['kind']} #{b['id']}" if b.get("id") else b["kind"] for b in blockers)
+        if local_refusal("project_busy", f"'{name}' cannot be archived while {names} is active.",
                          "Cancel the job or wait for it to finish, then archive again.", "python trainox_cli.py status -p NAME"):
             return FAILED
         warn(f"'{name}' still has work running on it, so it cannot be archived:")
@@ -816,7 +817,7 @@ def cmd_project_archive(args) -> int:
             count = b.get("count")
             ident = f"#{b['id']} " if b.get("id") else ""
             extra = f" x{count}" if count and count > 1 else ""
-            warn(f"  - {ident}{b.get('label') or b.get('kind')}{extra}"
+            warn(f"  - {ident}{b.get('kind') or b.get('label')}{extra}"
                  f"  [{b.get('status')}]")
         if any(b.get("cancelable") for b in blockers):
             warn("  -> Cancel it with  python trainox_cli.py cancel <JOB ID>  ,"
@@ -905,7 +906,7 @@ def cmd_project_archived(args) -> int:
 
 
 def _name_anywhere(tx: Trainox, wanted: str):
-    """Returns (name, already_archived)."""
+    # Returns the display name, archive state and id if the project exists.
     """The project's real name whether it is live, archived, or neither.
 
     resolve_project() searches the LIVE list and raises when it finds nothing.
@@ -916,7 +917,8 @@ def _name_anywhere(tx: Trainox, wanted: str):
     sends the reader to fix the wrong problem.
     """
     try:
-        return str(tx.resolve_project(wanted).get("name") or wanted), False
+        p = tx.resolve_project(wanted)
+        return str(p.get("name") or wanted), False, p["id"]
     except TrainoxError:
         pass
     try:
@@ -924,15 +926,36 @@ def _name_anywhere(tx: Trainox, wanted: str):
         for p in tx.archived_projects():
             if (str(p.get("id")) == str(wanted).strip()
                     or low in str(p.get("name", "")).casefold()):
-                return str(p.get("name") or wanted), True
+                return str(p.get("name") or wanted), True, p["id"]
     except TrainoxError:
         pass
-    return str(wanted), False
+    return str(wanted), False, None
 
 
 def cmd_project_delete(args) -> int:
     """Permanent deletion — which a key cannot do. Say so, precisely."""
-    name, archived = _name_anywhere(client(args), args.project)
+    tx = client(args)
+    name, archived, pid = _name_anywhere(tx, args.project)
+    if pid is not None:
+        try:
+            blockers = tx.active_work(pid).get("blockers", [])
+        except TrainoxError as exc:
+            warn(f"Could not check active work for '{name}': {exc}")
+            blockers = []
+        if blockers:
+            names = ", ".join(f"{b['kind']} #{b['id']}" if b.get("id") else b["kind"] for b in blockers)
+            cancelable = [b for b in blockers if b.get("cancelable")]
+            hint = ("Cancel the blocking job first, or wait for it to finish." if cancelable
+                    else "Wait for the active work to finish.")
+            action = f"python trainox_cli.py cancel {cancelable[0]['id']}" if cancelable else "Check Activity."
+            if local_refusal("project_busy", f"'{name}' has active work: {names}.", hint, action):
+                return FAILED
+            warn(f"'{name}' has active work: {names}. {hint}")
+            warn(action)
+
+    if local_refusal("not_available_to_keys", "Permanent project deletion requires a signed-in user.",
+                     "Sign in to the web app, then open Archive.", "Open Archive and choose Delete forever."):
+        return FAILED
 
     warn("")
     warn("Permanent deletion is not available to API keys — at any scope.")
@@ -989,25 +1012,18 @@ def column(text, width: int) -> str:
     return text.ljust(width)
 
 
-# v87.2 -- what the TASK column means in practice.
+# V131A -- permissive stack: D-FINE detect + SAM 2.1 masks.
 #
-# "detect"/"segment" is accurate and tells a newcomer nothing about which of
-# their models to reach for. The worker picks the path by asking the weights
-# what they are (YOLO(path).task, worker_loop v57.3), and the two paths differ
-# in cost and in what comes back:
-#
-#   segment model + autoseg   -> its OWN masks. SAM3 is never loaded.
-#   detect  model + autoseg   -> boxes, then SAM3 outlines each one.
-#   detect  model + autolabel -> the natural fit.
-#
-# So the legend is printed under the list, once, rather than repeated per row.
+#   detect model + autolabel -> boxes (D-FINE .safetensors).
+#   detect model + autoseg   -> boxes, then SAM 2.1 outlines each one.
+#   OWLv2 + SAM 2.1          -> open-vocabulary prompt boxes turned into outlines.
+#   segment training         -> migrating to Mask R-CNN v2 (V131B).
 TASK_LEGEND = (
     "TASK -- what the model predicts:\n"
-    "  detect   boxes.    Best for 'autolabel'. In 'autoseg' its boxes still\n"
-    "                     have to be turned into shapes by SAM3.\n"
-    "  segment  outlines. Does 'autoseg' on its own, no SAM3 pass.\n"
-    "                     Continuing it with 'train --from' trains outlines,\n"
-    "                     which needs an outline on EVERY object."
+    "  detect   boxes (D-FINE Apache-2.0 .safetensors). Best for 'autolabel'.\n"
+    "           In 'autoseg', SAM 2.1 turns each predicted box into an outline.\n"
+    "  segment  outlines (migrating to permissive Mask R-CNN v2 in V131B;\n"
+    "           use Smart Select or prompt_seg_owlv2_sam21 for masks today)."
 )
 
 
@@ -1056,10 +1072,10 @@ def cmd_models(args) -> int:
             say(f"Uploaded {os.path.basename(args.upload)} as model #{out.get('id', '?')} of {project.get('name', '')}.")
             return OK
         aid = None if str(args.activate).lower() in ("none", "0", "off") else int(args.activate)
-        out = tx.set_active_model(project["id"], aid)
+        out = tx.set_default_model(project["id"], aid)
         if emit_json(args, out):
             return OK
-        say(f"Active model of {project.get('name', '')}: {aid if aid else 'none'}.")
+        say(f"Project default model of {project.get('name', '')}: {aid if aid else 'none'} (used by Auto-Label, Auto-Seg, and /detect/ when no model is specified).")
         return OK
 
     if args.project:
@@ -1137,7 +1153,8 @@ def cmd_models(args) -> int:
     return OK
 
 
-DEFAULT_VARIANT = "n"
+DEFAULT_VARIANT = "fast"
+MODEL_TIER_CHOICES = ["fast", "balanced", "accurate", "n", "s", "m", "l", "x"]
 
 
 def parser_default_variant() -> str:
@@ -1148,6 +1165,22 @@ def parser_default_variant() -> str:
     need a getattr. One constant, compared in one place, is smaller.
     """
     return DEFAULT_VARIANT
+
+
+def _train_engine_label(task: str, variant: str, arch: str = "") -> str:
+    """Truthful engine name printed in `train` confirmation summary for all 4 permissive tasks."""
+    a = str(arch or "").strip().lower()
+    t = str(task or "detect").strip().lower()
+    v = str(variant or "fast").strip().lower()
+    if a:
+        return a
+    if t == "segment":
+        return "maskrcnn_v2"
+    if t == "classification":
+        return "convnext_tiny" if v in ("balanced", "accurate", "s", "m", "l", "x") else "mobilenet_v3_large"
+    if t == "segmentation-medical":
+        return "resnet34_unet" if v in ("balanced", "accurate", "s", "m", "l", "x") else "unet2d"
+    return "dfine"
 
 
 def cmd_train(args) -> int:
@@ -1182,7 +1215,17 @@ def cmd_train(args) -> int:
             warn(f"  -> #{base['id']} is "
                  f"'{base.get('variant') or '?'}'. Drop -m and it is used.")
             return BAD_USAGE
-        variant = str(base.get("variant") or "n").strip() or "n"
+        if base.get("legacy_readonly"):
+            if local_refusal(
+                "legacy_ultralytics_retired",
+                f"Model #{base['id']} is a retired legacy .pt checkpoint (read-only).",
+                "Download it during the 90-day sunset or train a fresh permissive D-FINE model.",
+            ):
+                return FAILED
+            warn(f"Model #{base['id']} is a retired legacy .pt checkpoint (read-only).")
+            warn("  -> Download it or start fresh with `-m fast|balanced|accurate`.")
+            return FAILED
+        variant = str(base.get("size_tier") or base.get("variant") or DEFAULT_VARIANT).strip() or DEFAULT_VARIANT
         # v87.2 -- the task comes from the checkpoint, and SAYING so matters:
         # a user who typed nothing about outlines can otherwise be refused for
         # not having them. Same fact the web app shows as base_task_note.
@@ -1197,21 +1240,30 @@ def cmd_train(args) -> int:
             say()
         task = str(base.get("model_task") or task)
 
+    arch = str(getattr(args, "arch", "") or "").strip().lower()
+    est_extra = {}
+    if base:
+        est_extra["base_artifact_id"] = base["id"]
+    if arch:
+        est_extra["arch"] = arch
     est = tx.estimate(project["id"], epochs=args.epochs, variant=variant,
-                      task=task, imgsz=args.imgsz,
-                      **({"base_artifact_id": base["id"]} if base else {}))
+                      task=task, imgsz=args.imgsz, **est_extra)
 
+    engine_label = (
+        str(base.get("arch_family") or base.get("name") or _train_engine_label(task, variant, arch))
+        if base else _train_engine_label(task, variant, arch)
+    )
     say(f"Project     {project['name']}  (#{project['id']})")
     row("images", f"{est.images_total} ({est.images_labeled} labeled)")
     row("classes", est.classes)
     if base:
         row("continue", f"{base.get('display_name') or base.get('name')}  "
                         f"(#{base['id']})")
-        row("model", f"yolo11{variant}, {args.epochs} more epochs, "
+        row("model", f"{engine_label} ({variant}), {args.epochs} more epochs, "
                      f"{args.imgsz}px, {task}   — size and task from the "
                      "model above")
     else:
-        row("model", f"yolo11{variant}, {args.epochs} epochs, "
+        row("model", f"{engine_label} ({variant}), {args.epochs} epochs, "
                      f"{args.imgsz}px, {task}")
     row("gpu time", f"about {est.gpu_minutes:.0f} minutes")
     row("cost", f"{est.credits} credits   (you have {est.credits_available})")
@@ -1296,13 +1348,16 @@ def cmd_train(args) -> int:
             return BAD_USAGE
     if getattr(args, "preprocess", ""):
         extra_train["preprocess"] = args.preprocess
-    if getattr(args, "allow_flips", False):
+    if getattr(args, "allow_flips", False) or getattr(args, "allow_anatomical_flips", False):
         extra_train["allow_flips"] = True
+        extra_train["allow_anatomical_flips"] = True
     if getattr(args, "dataset_version", ""):
         # V101 F3 — train on exactly one dataset version (number, #id or latest)
         extra_train["dataset_version_id"] = tx.resolve_version(project["id"], args.dataset_version)["id"]
     if getattr(args, "include_rejected", False):
         extra_train["include_rejected"] = True   # V102.14.8 — this run only
+    if arch:
+        extra_train["arch"] = arch
     job = tx.train(project["id"], epochs=args.epochs, variant=variant, idempotency_key=_idem(args),
                    task=task, imgsz=args.imgsz,
                    base_artifact_id=base["id"] if base else 0,
@@ -1541,15 +1596,14 @@ def _spend_and_watch(args, verb: str, endpoint) -> int:
         pipeline = f"trained:artifact:{model['id']}"
         chosen = (f"{model.get('display_name') or model.get('name')}  "
                   f"(#{model['id']}, {model.get('model_task', '?')})")
-        # v87.2 -- the consequence, not just the word. A detect model in an
-        # autoseg run costs a SAM3 pass per image; a segment model does not.
+        # V131A -- a detect model in an autoseg run pairs boxes with a SAM 2.1 pass.
         _mt = str(model.get("model_task") or "").strip().lower()
         if str(getattr(args, "kind", "") or "").startswith("auto_seg") or \
            "seg" in str(getattr(args, "command", "") or ""):
             say("This model predicts "
-                + ("outlines -- it draws the shapes itself, no SAM3 pass."
+                + ("outlines (instance-segment engine migrating to Mask R-CNN v2 in V131B)."
                    if _mt == "segment"
-                   else "boxes -- SAM3 will turn each box into a shape."))
+                   else "boxes -- SAM 2.1 will turn each box into an outline."))
             say()
     args.pipeline = pipeline
 
@@ -2080,8 +2134,9 @@ def cmd_estimate(args) -> int:
     """What a training run would cost, without starting one."""
     tx = client(args)
     project = tx.resolve_project(args.project)
+    arch = str(getattr(args, "arch", "") or "").strip().lower()
     est = tx.estimate(project["id"], epochs=args.epochs, variant=args.variant,
-                      task=args.task, imgsz=args.imgsz)
+                      task=args.task, imgsz=args.imgsz, arch=arch)
     if emit_json(args, est):
         return OK
 
@@ -2400,14 +2455,30 @@ def cmd_predict_batch(args, tx, project: dict, model: dict) -> int:
     return _download_results(tx, job.id, args.out)
 
 
+def cmd_models_set_default(args) -> int:
+    """Make one trained model the project default for Auto-Label, Auto-Seg, and /detect/ ('none' clears it)."""
+    tx = client(args)
+    project = tx.resolve_project(args.project)
+    raw = str(getattr(args, "model_id", "") or "").strip()
+    aid = None if raw.lower() in ("none", "0", "off", "clear") else int(raw)
+    out = tx.set_default_model(project["id"], aid)
+    if emit_json(args, out):
+        return OK
+    if aid is None:
+        say(f"Cleared the project default model for {project.get('name', '')}.")
+    else:
+        say(f"Project default model of {project.get('name', '')}: #{aid} (used by Auto-Label, Auto-Seg, and /detect/ when no model is specified).")
+    return OK
+
+
 def cmd_detect(args) -> int:
-    """The public API from the command line: one picture, flat price, a job. `--info`: what a call costs."""
+    """The public API from the command line: one picture, effective minimum 1 credit/call (see --info). `--info`: live price & limits."""
     tx = client(args)
     if getattr(args, "info", False):
         out = tx.detect_info()
         if emit_json(args, out):
             return OK
-        say(f"credits per call   {out.get('credits_per_call')}  (per picture {out.get('per_image_credits')})")
+        say(f"effective cost     {out.get('credits_per_call')} credit/call (nominal {out.get('per_image_credits')} credits/picture, rounded up per call)")
         say(f"rate limit         {out.get('rate_limit')} per key")
         say(f"largest picture    {out.get('max_image_mb')} MB")
         say(f"results kept       {out.get('results_ttl_days')} days")
@@ -2425,9 +2496,9 @@ def cmd_detect(args) -> int:
     if model:
         row("model", f"{model.get('display_name') or model.get('name')}  (#{model['id']})")
     else:
-        row("model", "the project's active model (or its newest)")
+        row("model", "the project default model (or its newest)")
     row("picture", args.image_url or os.path.expanduser(args.image))
-    row("price", "flat, per image (the public API's price, not GPU seconds)")
+    row("price", "effective 1 credit/call minimum for a single image (run `detect --info` for live nominal vs per-call rate)")
     say()
     say("This SPENDS CREDITS.")
     answer = confirm("Send it?", args.yes)
@@ -2996,10 +3067,19 @@ def cmd_eval(args) -> int:
             say(f"No held-out evaluation for artifact #{artifact_id}: {out.get('next_action')}")
             return FAILED
         t = out["test"]
+        v1 = out.get("v1") or {}
         row("model", f"{out['model']['name']} (#{artifact_id})")
         row("test images", t.get("images"))
         row("precision / recall", f"{t.get('precision')} / {t.get('recall')}")
         row("mAP50 / mAP50-95", f"{t.get('mAP50')} / {t.get('mAP50_95')}")
+        tp = v1.get("threshold_provenance") if isinstance(v1, dict) else None
+        if isinstance(tp, dict) and (tp.get("source") or tp.get("threshold_source")):
+            row("thresholds", f"{tp.get('source') or tp.get('threshold_source')} ({tp.get('split') or tp.get('threshold_split') or 'unrecorded'})")
+        cov = v1.get("eval_coverage") if isinstance(v1, dict) else None
+        if isinstance(cov, dict) and (cov.get("sampling_mode") or cov.get("evaluated_images") is not None):
+            mode = cov.get("sampling_mode") or ("capped" if cov.get("capped") else "full")
+            seed_s = f", seed {cov.get('sampling_seed')}" if cov.get("sampling_seed") is not None else ""
+            row("coverage", f"{mode} ({cov.get('evaluated_images')}/{cov.get('total_images')}{seed_s})")
         row("fingerprint", out["provenance"]["test_split"].get("fingerprint"))
         say(out["ruo_sentence"])
         return OK
@@ -3837,9 +3917,17 @@ def cmd_version(args) -> int:
             return OK
         for v in rows:
             s = v.get("splits") or {}
+            tags = []
+            if v.get("legacy_exploratory") or (isinstance(v.get("schema_version"), int) and v["schema_version"] < 2):
+                tags.append("[legacy v1]")
+            elif v.get("schema_version"):
+                tags.append(f"[v{v['schema_version']}]")
+            if int(v.get("confirmed_empty_count") or 0) > 0:
+                tags.append(f"({v['confirmed_empty_count']} empty)")
+            tag_str = (" " + " ".join(tags)) if tags else ""
             say(f"v{v['number']:<4} #{v['id']:<6} {v.get('created_at', '')[:10]}  {v['images']:>6} pictures  "
                 f"{len(v.get('classes') or []):>3} classes  train {s.get('train', 0)} / valid {s.get('val', 0)} / "
-                f"test {s.get('test', 0)}  {v.get('name', '')}")
+                f"test {s.get('test', 0)}  {v.get('name', '')}{tag_str}")
         return OK
     if args.verb == "create":
         v = tx.create_version(pid, args.name or "", args.note or "", idempotency_key=_idem(args),
@@ -3857,6 +3945,10 @@ def cmd_version(args) -> int:
         if emit_json(args, full):
             return OK
         say(f"v{full['number']} (#{full['id']}) {full.get('name', '')} — {full.get('describe', '')}")
+        sv = full.get("schema_version", 1)
+        leg = " (legacy_exploratory)" if full.get("legacy_exploratory") else ""
+        ce = int(full.get("confirmed_empty_count") or 0)
+        say(f"  schema v{sv}{leg}  confirmed_empty {ce}")
         say(f"  label hash {full.get('label_hash')}  test fingerprint {full.get('test_fingerprint') or '—'}")
         if full.get("missing_text"):
             say("  ! " + full["missing_text"])
@@ -3897,8 +3989,20 @@ def _models_compare(tx, args) -> int:
         return OK
     for m in doc.get("models") or []:
         t, v = m.get("test") or {}, m.get("val") or {}
-        say(f"#{m['id']:<6} {str(m.get('name'))[:34]:34}  test mAP50-95 {t.get('mAP50_95', '—')!s:>6}  "
-            f"val mAP50 {v.get('mAP50', '—')!s:>6}  credits {m.get('credits_spent') if m.get('credits_spent') is not None else '—'}")
+        task = m.get("task") or doc.get("task") or "detect"
+        tp = (m.get("threshold_provenance") or {}).get("source") or "—"
+        credits_s = m.get("credits_spent") if m.get("credits_spent") is not None else "—"
+        if task == "classification":
+            say(f"#{m['id']:<6} {str(m.get('name'))[:34]:34}  test acc {t.get('accuracy', '—')!s:>6}  "
+                f"macro F1 {t.get('macro_f1', '—')!s:>6}  val acc {v.get('accuracy', '—')!s:>6}  "
+                f"thr {tp}  credits {credits_s}")
+        elif task == "segmentation-medical":
+            say(f"#{m['id']:<6} {str(m.get('name'))[:34]:34}  test Dice {t.get('mean_dice', '—')!s:>6}  "
+                f"IoU {t.get('mean_iou', '—')!s:>6}  val Dice {v.get('mean_dice', '—')!s:>6}  "
+                f"thr {tp}  credits {credits_s}")
+        else:
+            say(f"#{m['id']:<6} {str(m.get('name'))[:34]:34}  test mAP50-95 {t.get('mAP50_95', '—')!s:>6}  "
+                f"val mAP50 {v.get('mAP50', '—')!s:>6}  credits {credits_s}")
         if m.get("held_out_text"):
             say("        " + m["held_out_text"])
         if (m.get("provenance") or {}).get("training_end"):
@@ -3930,7 +4034,9 @@ def cmd_augment(args) -> int:
         except ValueError:
             warn("--augment-custom must be a JSON object")
             return BAD_USAGE
-    out = tx.augmentation_preview(project["id"], ids, args.augment, custom, args.allow_flips, args.seed)
+    flips_ok = bool(getattr(args, "allow_flips", False) or getattr(args, "allow_anatomical_flips", False))
+    out = tx.augmentation_preview(project["id"], ids, args.augment, custom, flips_ok, args.seed,
+                                  allow_anatomical_flips=flips_ok)
     saved = []
     os.makedirs(args.out, exist_ok=True)
     for ex in out.get("examples") or []:
@@ -5074,7 +5180,15 @@ def cmd_pack_show(args) -> int:
     row("model", f"#{(out.get('model') or {}).get('artifact_id')} {(out.get('model') or {}).get('name')} "
                  f"({(out.get('model') or {}).get('architecture')} {(out.get('model') or {}).get('variant')})")
     if isinstance(dv, dict) and dv.get("number"):
-        row("data", f"v{dv.get('number')} · {dv.get('images')} pictures · membership {str(dv.get('membership_hash'))[:16]}…")
+        sv = dv.get("schema_version")
+        leg = " [legacy_exploratory]" if dv.get("legacy_exploratory") else (f" [schema v{sv}]" if sv else "")
+        row("data", f"v{dv.get('number')}{leg} · {dv.get('images')} pictures · membership {str(dv.get('membership_hash'))[:16]}…")
+    tr_cfg = out.get("training") or {}
+    if isinstance(tr_cfg, dict) and tr_cfg.get("flip_policy"):
+        row("flip_policy", str(tr_cfg.get("flip_policy")))
+    tp = (out.get("metrics") or {}).get("threshold_provenance")
+    if isinstance(tp, dict) and (tp.get("source") or tp.get("threshold_source")):
+        row("thresholds", f"{tp.get('source') or tp.get('threshold_source')} ({tp.get('split') or tp.get('threshold_split') or 'unrecorded'})")
     test = (out.get("metrics") or {}).get("test")
     row("test", json.dumps(test) if isinstance(test, dict) else str(test))
     say()
@@ -5776,6 +5890,59 @@ def cmd_search_diverse(args) -> int:
     return OK
 
 
+def cmd_models_capabilities(args) -> int:
+    """List approved 100% permissive model families, size tiers, licenses, pretraining posture, and rights matrix."""
+    tx = client(args)
+    out = tx.model_capabilities(task=args.task or None)
+    if emit_json(args, out):
+        return OK
+    say(f"Approved permissive capabilities (rights revision {out.get('rights_revision') or '—'}):")
+    say(f"  format: {out.get('format_version') or 'trainox-safetensors/1'} · "
+        f"licenses: {', '.join(out.get('approved_licenses') or [])}")
+    say()
+    for m in out.get("models") or []:
+        phone = "phone" if m.get("phone_eligible") else "desktop/server"
+        if m.get("server_only"):
+            phone = "server-only"
+        ruo = " · RUO" if m.get("research_use_only") else ""
+        say(f"  {m.get('capability', ''):<21} {m.get('size_tier', ''):<9} {m.get('arch_family', ''):<34} "
+            f"{m.get('weights_license', ''):<12} {phone}{ruo}")
+        say(f"    upstream: {m.get('upstream_checkpoint', '')} · pretraining: {m.get('pretraining_dataset', '')}")
+    say()
+    say("  inspect one model's rights:  python trainox_cli.py models rights <MODEL_ID> --notice")
+    return OK
+
+
+def cmd_models_rights(args) -> int:
+    """Show the truthful rights record and deterministic LICENSE_NOTICE.txt for a trained model."""
+    tx = client(args)
+    out = tx.model_rights(int(args.model_id), include_ort_web=bool(getattr(args, "include_ort_web", False)))
+    if emit_json(args, out):
+        return OK
+    if getattr(args, "notice", False):
+        sys.stdout.write(str(out.get("license_notice") or ""))
+        return OK
+    row("model", f"#{out.get('artifact_id')} · {out.get('display_label') or out.get('arch_family') or '—'}")
+    row("weights format", str(out.get("weights_format") or "legacy_pt"))
+    row("arch family", f"{out.get('arch_family') or '—'} ({out.get('size_tier') or 'unspecified'})")
+    row("licenses", f"code={out.get('code_license') or '—'} · weights={out.get('weights_license') or '—'}")
+    row("pretraining", str(out.get("pretraining_dataset") or "—"))
+    row("permissive", "yes" if out.get("permissive") else "no")
+    row("commercial use", "allowed (royalty-free)" if out.get("commercial_use_allowed") else "not cleared")
+    row("copyleft", "yes" if out.get("copyleft") else "no")
+    row("research use only", "yes (RUO)" if out.get("research_use_only") else "no")
+    row("phone eligible", "yes" if out.get("phone_eligible") else "no")
+    actions = out.get("actions") or {}
+    if actions:
+        say()
+        say("  Actions:")
+        for k, v in actions.items():
+            say(f"    {k:<18} {v}")
+    say()
+    say(f"  full notice:  python trainox_cli.py models rights {args.model_id} --notice")
+    return OK
+
+
 def cmd_models_formats(args) -> int:
     """Every deployment format this server can export to, with what it needs and whose licence applies."""
     tx = client(args)
@@ -5863,8 +6030,9 @@ def cmd_models_exports(args) -> int:
 def cmd_models_export(args) -> int:
     """Convert a trained model to a deployment format (a job; costs no credits)."""
     tx = client(args)
+    profile = str(getattr(args, "profile", "standard_onnx") or "standard_onnx").strip().lower()
     out = tx.export_model(int(args.model_id), fmt=args.format, imgsz=args.imgsz, half=bool(args.half),
-                          opset=args.opset, idempotency_key=_idem(args))
+                          opset=args.opset, profile=profile, idempotency_key=_idem(args))
     job = out.get("job") or {}
     if emit_json(args, out):
         return OK
@@ -5874,7 +6042,10 @@ def cmd_models_export(args) -> int:
         say(f"  download it (with its sidecar):  python trainox_cli.py download --model-id {out.get('artifact_id')} -o .")
         return OK
     sanity = out.get("sanity") or {}
-    say(f"Job #{job.get('id')} queued: exporting model #{args.model_id} to {out.get('format')} — no credits.")
+    prof_txt = f" ({out.get('profile')})" if out.get("profile") and out.get("profile") != "standard_onnx" else ""
+    say(f"Job #{job.get('id')} queued: exporting model #{args.model_id} to {out.get('format')}{prof_txt} — no credits.")
+    if out.get("research_use_only"):
+        row("notice", "Research Use Only (RUO) — not for clinical diagnosis.")
     row("needs on the worker", ", ".join(out.get("requires_on_worker") or []) or "nothing extra")
     row("runtime licence", out.get("runtime_licence") or "")
     row("your model", out.get("model_licence") or "")
@@ -6705,21 +6876,38 @@ V102_VERBS = [
       (["-n", "--number"], {"dest": "n", "type": int, "default": 50, "metavar": "N"}),
       (["--unlabeled"], {"action": "store_true", "help": "only pictures that have no label yet"})],
      "read", "python trainox_cli.py search diverse -p helmets -n 50 --unlabeled"),
+    # V130A — permissive capabilities catalog & per-artifact rights / attribution
+    ("models", "capabilities", cmd_models_capabilities,
+     "approved permissive model families, tiers, licenses, and rights matrix",
+     [(["--task"], {"default": None,
+                    "choices": ["detect", "segment", "classification", "segmentation-medical",
+                                "interactive_segment", "open_vocab_detect", "semantic_search"],
+                    "help": "filter by capability (omit to list all)"})],
+     "read", "python trainox_cli.py models capabilities --task detect"),
+    ("models", "rights", cmd_models_rights,
+     "truthful rights record, LICENSE_NOTICE.txt, and export license metadata for a trained model",
+     [(["model_id"], {"metavar": "MODEL"}),
+      (["--notice"], {"action": "store_true", "help": "print the deterministic LICENSE_NOTICE.txt text directly"}),
+      (["--include-ort-web"], {"action": "store_true",
+                               "help": "include ONNX Runtime Web (MIT) browser runtime attribution"})],
+     "read", "python trainox_cli.py models rights 66 --notice"),
     # V102 P9 — a trained model as a file somebody else's runtime can load
     ("models", "formats", cmd_models_formats, "the deployment formats a model can be exported to",
      [], "read", "python trainox_cli.py models formats"),
     ("models", "exports", cmd_models_exports, "the exports of one trained model, with their sanity numbers",
      [(["model_id"], {"metavar": "MODEL"})], "read", "python trainox_cli.py models exports 66"),
-    ("models", "export", cmd_models_export, "convert a model to ONNX / TensorRT / Core ML / TFLite (no credits)",
+    ("models", "export", cmd_models_export, "convert a permissive .safetensors model (all 4 tasks) to ONNX (no credits)",
      [(["model_id"], {"metavar": "MODEL"}),
       (["--format"], {"default": "onnx", "choices": ["onnx", "tensorrt", "coreml", "tflite"]}),
+      (["--profile"], {"default": "standard_onnx", "choices": ["standard_onnx", "phone_pwa"],
+                       "help": "ONNX profile: standard_onnx (desktop/server, default) or phone_pwa (<10 MB on D-FINE-Nano & MobileNetV3-Large only)"}),
       (["--imgsz"], {"type": int, "default": None, "metavar": "PX",
-                     "help": "the picture size to trace at (default: what the model was trained at, else 640)"}),
+                     "help": "the picture size to trace at (default: what the model was trained at, else task default)"}),
       (["--opset"], {"type": int, "default": None, "metavar": "N", "help": "ONNX opset version"}),
       (["--half"], {"action": "store_true", "help": "half precision (fp16)"}),
       (["--wait"], {"action": "store_true", "help": "follow the job to the end"}),
       (["--idempotency-key"], {"default": "", "metavar": "KEY"})],
-     "run", "python trainox_cli.py models export 66 --format onnx --wait"),
+     "run", "python trainox_cli.py models export 66 --format onnx --profile standard_onnx --wait"),
     # V102 P8 — the measured curves, the threshold picker, the error doors
     ("models", "eval", cmd_models_eval, "the measured curves of one model: AP, ROC-AUC, ECE, suggested + stored thresholds",
      [(["model_id"], {"metavar": "MODEL"}),
@@ -6740,6 +6928,11 @@ V102_VERBS = [
       (["--kind"], {"default": "fp", "choices": ["fp", "fn", "loc"],
                     "help": "fp false alarm · fn miss · loc loose match"})],
      "read", "python trainox_cli.py models errors 66 --class cat --kind fp"),
+    ("models", "set-default", cmd_models_set_default,
+     "make a trained model the project default for Auto-Label, Auto-Seg, and /detect/ ('none' clears it)",
+     [(["model_id"], {"metavar": "MODEL", "help": "trained model id, or 'none' to clear the project default"}),
+      ("project", {})],
+     "write", "python trainox_cli.py models set-default 66 -p helmets"),
     # V102 P6 — the reproducibility pack and the datasheet
     ("pack", "show", cmd_pack_show, "the reproducibility pack of a trained model",
      [(["model_id"], {"metavar": "MODEL"})], "read", "python trainox_cli.py pack show 66 --json"),
@@ -7091,9 +7284,9 @@ def build_parser() -> argparse.ArgumentParser:
     s = subs.add_parser("train", help="train a model  (SPENDS CREDITS)")
     add_project(s)
     s.add_argument("-m", "--model", default=DEFAULT_VARIANT,
-                   choices=list("nsmlx"),
-                   help="size: n small and cheap ... x large and dear "
-                        "(default n). Not used with --from")
+                   choices=MODEL_TIER_CHOICES,
+                   help="size tier: fast | balanced | accurate (aliases: n/s/m/l/x; "
+                        "default fast). Not used with --from")
     s.add_argument("--from", dest="fine_tune", default="", metavar="MODEL",
                    help="continue training one of YOUR models instead of "
                         "starting fresh: a name, an id, or 'latest'. Its "
@@ -7112,11 +7305,18 @@ def build_parser() -> argparse.ArgumentParser:
                    help="image size, 320-1280 (default 640)")
     s.add_argument("--task", default="detect",
                    choices=["detect", "segment", "segmentation-medical", "classification"],
-                   help="boxes · outlines · medical volumes (U-Net, Dice/HD95) · one label per picture "
+                   help="boxes (D-FINE) · outlines (Mask R-CNN v2) · medical volumes (UNet2D / ResNet34-UNet, RUO) · "
+                        "one label per picture (MobileNetV3 / ConvNeXt); incompatible tasks return 409 task_mismatch "
                         "(default detect)")
+    s.add_argument("--arch", default="",
+                   choices=["", "dfine_nano", "dfine_small", "dfine_large",
+                            "maskrcnn_mobilenet_v3_large_fpn_v2", "maskrcnn_resnet50_fpn_v2",
+                            "mobilenet_v3_large", "convnext_tiny", "scratch_cnn",
+                            "unet2d", "unet_scratch", "resnet34_unet"],
+                   help="optional explicit architecture override (e.g. mobilenet_v3_large, convnext_tiny, scratch_cnn, unet2d, resnet34_unet)")
     s.add_argument("-o", "--out", default="", metavar="PATH",
-                   help="folder or .pt path to save the weights when it "
-                        "finishes, e.g. D:\\models")
+                   help="folder or .safetensors path to save the weights when it "
+                        "finishes, e.g. ./models")
     s.add_argument("--version", dest="dataset_version", default="", metavar="V",
                    help="train on this dataset version (3, v3, #41 or latest); default: the current pictures, "
                         "frozen as a version automatically")
@@ -7128,6 +7328,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--augment-custom", default="", metavar="JSON",
                    help="with --augment custom: the trainer settings, e.g. '{\"fliplr\": 0.5, \"scale\": 0.3}'")
     s.add_argument("--allow-flips", action="store_true", help="medical projects: allow left-right / up-down flips")
+    s.add_argument("--allow-anatomical-flips", dest="allow_anatomical_flips", action="store_true",
+                   help="medical projects: explicit anatomical consent to enable horizontal/vertical flips (off by default including Custom)")
     s.add_argument("--preprocess", default="", metavar="OPTS",
                    help="e.g. resize=fit,grayscale,auto_contrast=luminance (applied to training AND to predictions "
                         "of the model); auto_contrast = off | channel | luminance (brightness only, keeps colours; "
@@ -7141,7 +7343,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     for name, fn, what in (("autolabel", cmd_autolabel, "boxes"),
                            ("autoseg", cmd_autoseg, "outlines")):
-        s = subs.add_parser(name, help=f"have a model draw {what}  "
+        s = subs.add_parser(name, help=f"have a model draw {what} (refused with 409 task_mismatch on classification projects)  "
                                        "(SPENDS CREDITS)")
         add_project(s)
         s.add_argument("-t", "--threshold", type=float, default=0.35,
@@ -7292,17 +7494,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = subs.add_parser("detect",
                         help="the PUBLIC API: one picture through POST /detect/ "
-                             "(flat price per image; SPENDS CREDITS; API key only); --info: what a call costs")
+                             "(1 credit/call effective minimum vs nominal per-image rate; SPENDS CREDITS; API key only); "
+                             "--info: live effective single-call cost & limits")
     s.add_argument("-p", "--project", default="", metavar="NAME",
                    help="project name (or id); needed except with --info")
     src = s.add_mutually_exclusive_group(required=True)
     src.add_argument("--info", action="store_true",
-                     help="what one call costs and allows (price, rate, byte cap, results kept); spends nothing")
+                     help="live effective single-call cost vs nominal per-picture rate, rate limit, size cap, and retention; spends nothing")
     src.add_argument("-i", "--image", metavar="PATH", help="a picture on your disk")
     src.add_argument("--image-url", metavar="URL", help="a PUBLIC http(s) link to a picture")
     s.add_argument("-m", "--model", default="", metavar="NAME",
                    help="which trained model (name, id or 'latest'). Default: the "
-                        "project's active model, else its newest")
+                        "project default model, else its newest")
     s.add_argument("-c", "--conf", type=float, default=0.25, metavar="0-1",
                    help="keep detections this confident or better (default 0.25)")
     s.add_argument("--classes", default="", metavar="A,B", help="only these class names")
@@ -7415,11 +7618,18 @@ def build_parser() -> argparse.ArgumentParser:
                         help="what a training run would cost (free, spends nothing)")
     add_project(s)
     s.add_argument("-e", "--epochs", type=int, default=50, metavar="N")
-    s.add_argument("-m", "--variant", default="n", metavar="SIZE",
-                   choices=list("nsmlx"),
-                   help="model size n/s/m/l/x (default n)")
+    s.add_argument("-m", "--variant", default=DEFAULT_VARIANT, metavar="SIZE",
+                   choices=MODEL_TIER_CHOICES,
+                   help="model size tier fast|balanced|accurate (aliases: n/s/m/l/x; default fast)")
     s.add_argument("--task", default="detect",
-                   choices=("detect", "segment", "segmentation-medical", "classification"))
+                   choices=("detect", "segment", "segmentation-medical", "classification"),
+                   help="must match the project's task/modality (incompatible tasks return 409 task_mismatch)")
+    s.add_argument("--arch", default="",
+                   choices=("", "dfine_nano", "dfine_small", "dfine_large",
+                            "maskrcnn_mobilenet_v3_large_fpn_v2", "maskrcnn_resnet50_fpn_v2",
+                            "mobilenet_v3_large", "convnext_tiny", "scratch_cnn",
+                            "unet2d", "unet_scratch", "resnet34_unet"),
+                   help="optional explicit architecture override")
     s.add_argument("--imgsz", type=int, default=640, metavar="PX")
     add_common(s)
     s.set_defaults(run=cmd_estimate)
@@ -7553,7 +7763,7 @@ def build_parser() -> argparse.ArgumentParser:
     # models: parity flags
     s = subs.choices["models"]
     s.add_argument("--activate", metavar="ID", default=None,
-                   help="make this trained model the project's active one (needs -p); 'none' clears it")
+                   help="alias for `models set-default`: make this trained model the project default for Auto-Label, Auto-Seg, and /detect/ (needs -p); 'none' clears it")
     s.add_argument("--upload", metavar="FILE", default=None,
                    help="upload your own .pt weights as a model of the project (needs -p)")
     # runs: delete a predict input
@@ -7863,6 +8073,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--augment", default="standard", choices=["none", "light", "standard", "strong", "custom"])
     c.add_argument("--augment-custom", default="", metavar="JSON")
     c.add_argument("--allow-flips", action="store_true")
+    c.add_argument("--allow-anatomical-flips", dest="allow_anatomical_flips", action="store_true",
+                   help="medical projects: explicit anatomical consent for horizontal/vertical flips")
     c.add_argument("--seed", type=int, default=0)
     c.add_argument("-o", "--out", default=".", metavar="DIR", help="folder for the PNG files")
     add_common(c)

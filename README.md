@@ -1,8 +1,8 @@
 # Trainox — SDK, CLI and MCP server
 
-**Trainox is a developer-first computer-vision dataset studio.** Label images with **SAM Smart Select**, search your
+**Trainox is a developer-first computer-vision dataset studio.** Label images with **SAM 2.1 Smart Select**, search your
 datasets in **natural language**, run **active learning** to label the right images first, and **train and export
-YOLO detection and segmentation models**, with native **DICOM / NIfTI medical imaging** support (research use only).
+permissive detection, instance-segmentation, classification, and medical-segmentation models (.safetensors & ONNX)**, with native **DICOM / NIfTI medical imaging** support (research use only).
 
 This repository is the open-source client side of [Trainox](https://trainox.ai): the **Python SDK**, the **`trainox`
 CLI**, the **`trainox-mcp` MCP server** for AI agents, copy-paste MCP configs, runnable examples and a Markdown
@@ -13,6 +13,8 @@ mirror of the docs. MIT-licensed.
 | Website | https://trainox.ai |
 | Docs | https://trainox.ai/guide/ |
 | REST API reference | https://trainox.ai/guide/api/ |
+| Models & licenses | https://trainox.ai/guide/models-and-licenses/ |
+| Integrity changelog | https://trainox.ai/guide/integrity-changelog/ |
 | OpenAPI 3.1 | https://trainox.ai/api/v1/openapi.json |
 | LLM index | https://trainox.ai/llms.txt |
 | App (API keys) | https://app.trainox.ai |
@@ -70,16 +72,17 @@ except TrainoxError as e:
 
 ## What you can do
 
-- **Label:** boxes and outlines in the browser, SAM Smart Select, auto-label and auto-segment into a **review queue**,
+- **Label:** boxes, outlines, and image classes in the browser, SAM 2.1 Smart Select, auto-label and auto-segment into a **review queue**,
   with nothing kept until a person approves it.
 - **Find:** natural-language search ("a forklift at night"), look-alikes of one image, near-duplicates, and the most
   diverse images to label first.
 - **Active learning:** "label next" ranks the images your model would learn most from; "label mistakes" finds labels
   that are probably wrong.
-- **Train:** YOLO detection and segmentation on managed GPUs, with a price quote before any spend, dataset versions,
-  train/val/test splits and fine-tuning from your own models.
-- **Ship:** download `.pt` weights, export to deployment formats, batch-predict over images, zips or video, or call the
-  flat-priced **detect API**.
+- **Train:** 100% permissive models (Apache-2.0 / BSD-3-Clause / MIT — D-FINE, Mask R-CNN v2, MobileNetV3/ConvNeXt,
+  UNet2D/ResNet34-UNet 2.5D) on managed GPUs with validation-locked thresholds, price quotes before spend, frozen
+  dataset versions, train/val/test splits, and fine-tuning.
+- **Ship:** download zero-pickle `.safetensors` weights with license attribution, export to ONNX (including
+  `< 10 MB` phone-ready classifiers), batch-predict over images, zips, or video, or call the flat-priced **detect API**.
 - **Medical imaging (research use only):** DICOM and NIfTI import with automatic server-side de-identification,
   series and volume views, mask propagation across slices, blind multi-reader studies, and evaluation reports for papers.
 

@@ -1,14 +1,14 @@
 # Trainox
 
-> Trainox is a tool for building computer-vision datasets and training models on them. You upload images. You label them with boxes or outlines. A model pre-labels the rest for you, and you approve or reject its work. Then you split the data and train a YOLO11 model on a GPU, without writing a training script. The weights are yours to download. Everything is also available over a REST API.
+> Trainox is a tool for building computer-vision datasets and training 100% permissive models on them. You upload images. You label them with boxes, outlines, or picture-level classes. A model pre-labels the rest for you, and you approve or reject its work. Then you split the data and train D-FINE (Apache-2.0), Mask R-CNN v2 (BSD-3-Clause), MobileNetV3-Large / ConvNeXt-Tiny (BSD-3-Clause), or medical UNet2D / ResNet34-UNet (Research Use Only) on a GPU, without writing a training script. The .safetensors weights and pure ONNX exports are yours to download. Everything is also available over a REST API, CLI, Python SDK, and MCP server.
 
 ## What it does
 
 - Image annotation: bounding boxes and segmentation masks
 - Automatic pre-labelling, with a human review queue before anything is kept
 - Dataset organisation: projects, datasets, classes, and train/validation/test splits
-- Training YOLO11 detection and segmentation models on a GPU worker
-- Downloadable .pt weights that run anywhere, with no runtime dependency on Trainox
+- Training 100% permissive models on a GPU worker across all 4 tasks: Apache-2.0 D-FINE object detection (`fast` / `balanced` / `accurate`), BSD-3-Clause Mask R-CNN v2 instance segmentation (`fast` / `balanced` / `accurate`), BSD-3-Clause MobileNetV3-Large / ConvNeXt-Tiny & MIT Scratch CNN classification, and Research Use Only medical UNet2D / ResNet34-UNet 2D/2.5D segmentation
+- Downloadable zero-pickle `.safetensors` weights and ONNX exports (`standard_onnx` across all 4 tasks + `<10 MB` `phone_pwa` FP16 on D-FINE-Nano & MobileNetV3-Large) that run anywhere under permissive licenses (Apache-2.0 / BSD-3-Clause / MIT), with `LICENSE_NOTICE.txt` & `THIRD_PARTY_LICENSES.txt` attribution and zero runtime dependency on Trainox
 - Deploy & Predict: run a trained model over a dataset, a zip of pictures or a video, with
   a cost estimate first and three result files (JSON, annotated pictures or video, CSV)
 - A REST API covering everything the interface does
@@ -17,6 +17,8 @@
 
 - [Guide](https://trainox.ai/guide/): the full walkthrough — uploading, labelling,
   auto-labelling, splits, training, reading accuracy numbers, glossary.
+- [Models & licenses](https://trainox.ai/guide/models-and-licenses/): every model across all 7 AI capabilities, exact SPDX licenses (Apache-2.0 / BSD-3-Clause / MIT), pretraining provenance, `.safetensors` & ONNX profiles, RUO medical boundary, and legacy `.pt` sunset — generated from the live rights registry.
+- [Integrity changelog](https://trainox.ai/guide/integrity-changelog/): scientific and medical methodology fixes (V131C) — validation-locked thresholds, full/stratified evaluation, complete dataset-version freezing (`schema_version=2` vs `legacy_exploratory` v1), 2.5D series-isolated inference, real NIfTI `Series.affine`, medical anatomical flip policy, 16-bit safe ingest, and pinned runtime versions.
 - [API reference](https://trainox.ai/guide/api/): every REST endpoint with the API-key
   scope it needs, the error shape, pricing, and the public detect endpoint —
   generated from the server's own routing table.
@@ -57,6 +59,10 @@
   patient data, no regulatory clearance.
 - [Data-processing summary](https://trainox.ai/medical/data-processing/): what is stored for a
   medical project, where, for how long, what is never stored, and the sub-processors.
+- [Terms of Service](https://trainox.ai/terms) ([Markdown](https://trainox.ai/terms.md)): versioned service terms, credit rules, data ownership, and termination.
+- [Privacy Policy](https://trainox.ai/privacy) ([Markdown](https://trainox.ai/privacy.md)): personal data stored, retention windows, salted IP hashing, and export/deletion rights.
+- [Acceptable Use Policy](https://trainox.ai/acceptable-use) ([Markdown](https://trainox.ai/acceptable-use.md)): prohibited uses, de-identification obligations, and abuse limits.
+- [Research Use Only, DPA Template & Sub-Processors](https://trainox.ai/research-use-only) ([Markdown](https://trainox.ai/research-use-only.md)): strict RUO boundary, Data Processing Addendum template for IRB/procurement review, and sub-processor list.
 - DICOM import: `GET https://trainox.ai/api/v1/medical/config/` then
   `POST https://trainox.ai/api/v1/projects/<id>/medical/imports/` (multipart `file`, `confirm_deidentified=true`,
   `Idempotency-Key`) → poll `…/medical/imports/<iid>/` (`queued → running → done | partial | failed | cancelled`)
@@ -81,7 +87,7 @@
 
 ## Answers
 
-- **What is Trainox?** Trainox is a tool for building computer-vision datasets and training detection and segmentation models on them. You upload images, label them with boxes or outlines, let a model pre-label the rest, split the data into train, validation and test, and train a YOLO11 model. Then you download the weights. There is also a REST API for everything.
+- **What is Trainox?** Trainox is a tool for building computer-vision datasets and training detection, classification, and medical segmentation models on them. You upload images, label them with boxes or outlines, let a model pre-label the rest, split the data into train, validation and test, and train a permissive D-FINE (Apache-2.0) model. Then you download the .safetensors or ONNX weights. There is also a REST API for everything.
 - **How many images do I need to label before training?** A few hundred per class is usually enough for a first useful model. The point of the first run is not accuracy. It is to get a model good enough to pre-label the rest, so the remaining thousands become review work instead of drawing work.
 - **What is the difference between object detection and segmentation?** Detection puts a rectangle around each object. Segmentation traces its outline. Detection is cheaper to label, faster to train, and enough for counting, finding and cropping. Segmentation is what you need when the shape matters: measuring area, separating objects that overlap, or anything that is not roughly rectangular.
 - **What is auto-labelling, and can I trust it?** Auto-labelling runs a model over your unlabelled images and suggests annotations. In Trainox those suggestions never enter the dataset on their own. They wait in a review queue until you approve or reject them. Treat it as a fast first pass that removes the drawing, not the judgement.

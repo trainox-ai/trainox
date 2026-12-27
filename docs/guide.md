@@ -1,6 +1,6 @@
 # Trainox guide
 
-Trainox is a tool for building computer-vision datasets and training models on them. You upload images. You label them with boxes or outlines. A model pre-labels the rest for you, and you approve or reject its work. Then you split the data and train a YOLO11 model on a GPU, without writing a training script. The weights are yours to download. Everything is also available over a REST API.
+Trainox is a tool for building computer-vision datasets and training 100% permissive models on them. You upload images. You label them with boxes, outlines, or picture-level classes. A model pre-labels the rest for you, and you approve or reject its work. Then you split the data and train D-FINE (Apache-2.0), Mask R-CNN v2 (BSD-3-Clause), MobileNetV3-Large / ConvNeXt-Tiny (BSD-3-Clause), or medical UNet2D / ResNet34-UNet (Research Use Only) on a GPU, without writing a training script. The .safetensors weights and pure ONNX exports are yours to download. Everything is also available over a REST API, CLI, Python SDK, and MCP server.
 
 ## Quick start: from images to a trained model
 
@@ -44,7 +44,7 @@ The two studios are separate on purpose. A box model and an outline model are di
 Labelling by hand is the expensive part. After the first few hundred images it is mostly unnecessary. Trainox has two automatic lanes:
 
 - Auto-label predicts bounding boxes. It can use an open-vocabulary model, where you describe the object in words. Or it can use a model you trained earlier in this project.
-- Auto-segment predicts outlines. With a detection model it finds boxes first, then SAM3 turns each box into an outline. With a segmentation model it skips that second step: the model draws the outline itself, in one pass instead of two.
+- Auto-segment predicts outlines. A trained Mask R-CNN v2 model extracts polygons in a single pass; with a detection or open-vocabulary model (D-FINE or OWLv2) it finds boxes first, then SAM 2.1 turns each box into an outline.
 
 Nothing automatic goes straight into your dataset. It lands in a review queue and waits for you to approve or reject it. That is not caution for its own sake. A pre-label nobody looked at is a label you cannot trust, and a model trained on it will be wrong in exactly the way you did not check.
 
@@ -87,7 +87,7 @@ dogs-2026-09-04_12-13_mAP50-87
 
 That name is fixed when the model is trained and never changes. Not if you rename the project, and not if you delete it. So a file you downloaded three months ago still matches what the app calls it.
 
-From the Models page you can download the weights as a .pt file, run the model on one image to see how it behaves, or make it the project's active model so the automatic lanes use it by default.
+From the Models page you can download the .safetensors weights, export to ONNX (with pure onnxruntime snippets and license attribution), run the model on one image to see how it behaves, or make it the project's active model so the automatic lanes use it by default.
 
 Trained weights outlive their project. Archive or delete a project and its models stay. Training costs GPU time, and unlike images, a run cannot be re-done for free.
 
@@ -142,7 +142,7 @@ trainox_cli.py drives the same API from a terminal. It is two files that sit nex
 Signing in. The key is asked for once and remembered in ~/.trainox/config.json (on Windows, C:\Users\you\.trainox\config.json). Every later command reads it from there.
 
 ```
-python trainox_cli.py login --base-url https://trainox.ai/api/v1 python trainox_cli.py whoami python trainox_cli.py doctor # python, config, server, version, clock, key — exit 0 when all is well python trainox_cli.py wait 812 # follow any job to the end, one line per step python trainox_cli.py logout
+python trainox_cli.py login --base-url https://trainox.ai/api/v1 python trainox_cli.py whoami python trainox_cli.py doctor # python, config, server, version, clock, key — exit 0 when all is well python trainox_cli.py storage # check storage usage, allowance and paid-storage status python trainox_cli.py wait 812 # follow any job to the end, one line per step python trainox_cli.py logout
 ```
 
 Install the full SDK, CLI and MCP server from https://github.com/trainox-ai/trainox (https://github.com/trainox-ai/trainox) (Python 3.10+; includes copy-paste editor configs and examples): pipx install git+https://github.com/trainox-ai/trainox.git (pip install git+https://github.com/trainox-ai/trainox.git also works), or download the two standalone files directly with curl -O https://trainox.ai/cli/trainox.py and curl -O https://trainox.ai/cli/trainox_cli.py. An agent can use the same commands as MCP tools by pointing the client at trainox-mcp — the tools, their arguments, their errors and their exit codes are generated from the same table as the commands (the MCP page has the configuration snippets, and ten tested recipes are on the recipes page).
@@ -333,7 +333,7 @@ Storage has a free allowance. Past it you can turn on metered storage and upload
 
 ## Frequently asked questions
 
-What is Trainox? — Trainox is a tool for building computer-vision datasets and training detection and segmentation models on them. You upload images, label them with boxes or outlines, let a model pre-label the rest, split the data into train, validation and test, and train a YOLO11 model. Then you download the weights. There is also a REST API for everything.
+What is Trainox? — Trainox is a tool for building computer-vision datasets and training detection, classification, and medical segmentation models on them. You upload images, label them with boxes or outlines, let a model pre-label the rest, split the data into train, validation and test, and train a permissive D-FINE (Apache-2.0) model. Then you download the .safetensors or ONNX weights. There is also a REST API for everything.
 
 How many images do I need to label before training? — A few hundred per class is usually enough for a first useful model. The point of the first run is not accuracy. It is to get a model good enough to pre-label the rest, so the remaining thousands become review work instead of drawing work.
 
@@ -347,11 +347,11 @@ What is mAP50? — Mean average precision at an IoU threshold of 0.50. It is the
 
 Why do I need a test split if I already have validation? — Validation is checked every epoch and decides which checkpoint is kept. So the run is partly tuned to it and its score reads high. The test split is scored once, at the end, and nothing in the run was chosen using it. That is what makes it an honest estimate of how the model behaves on data it has never seen.
 
-Which YOLO11 model size should I choose? — Start with n or s. They train in a fraction of the time and produce small files. On a few thousand images they are usually within a point or two of the big ones. Move up to m, l or x only after a small model has clearly stopped improving with more data.
+Which model size tier should I choose? — Start with fast or balanced (D-FINE Nano / Small). They train quickly and produce compact files (fast is phone/edge eligible via NMS-free ONNX). Move up to accurate (D-FINE Large) only after smaller tiers stop improving with more data.
 
 Can I import an existing YOLO dataset? — Yes. Upload a .zip with your images, the matching labels folder and a data.yaml. It is imported with the annotations and class names already attached.
 
-What format are the trained weights? — A standard PyTorch .pt file. It loads with Ultralytics YOLO or with plain PyTorch. It is yours: download it and run it anywhere. It does not need Trainox to run.
+What format are the trained weights? — A permissive .safetensors checkpoint (trainox-safetensors/1, zero pickle) plus optional NMS-free ONNX export (.onnx) with LICENSE_NOTICE.txt and sidecar.json. It is yours under Apache-2.0 / BSD-3-Clause / MIT: download it and run it anywhere without depending on Trainox.
 
 How do I pay for GPU time? — You top up with USDT, on the TRON or Ethereum network. No card and no bank transfer. You send a deposit, it is detected on-chain, and it becomes credits — any amount on the shown network. Deposits under 1 USDT are credited too, without an e-mail; the deposit history on the Credits page lists every one. This works the same way from anywhere, whether or not international cards work where you are. An institution that pays by invoice or purchase order files a request on the Credits page; staff grants the credits once the invoice is settled.
 
@@ -374,7 +374,7 @@ Can I train on more than one dataset at once? — Yes. Splits belong to the imag
 | mAP50 | Mean average precision at IoU 0.50. The headline accuracy score for detection. |
 | Mask | A traced outline of an object rather than a rectangle. The segmentation equivalent of a bounding box. |
 | Pre-labelling | Letting a model propose annotations so you review rather than draw. Also called auto-labelling. |
-| SAM3 | A foundation segmentation model that turns a box, a point or a prompt into an outline. Used by Auto-segment when the model you picked predicts boxes rather than masks. |
+| SAM 2.1 | An Apache-2.0 foundation segmentation model that turns a box or a point into an outline. Used by Smart Select, Auto-segment, and slice/video mask propagation. |
 | Split | Which of train, validation or test an image belongs to. |
-| Weights | The trained model file. A .pt you can download and run anywhere. |
-| YOLO | A family of fast single-pass detection and segmentation models. Trainox trains YOLO11. |
+| Weights | The trained model file. A permissive .safetensors checkpoint or exported ONNX file you can download and run anywhere without copyleft obligations. |
+| D-FINE | An Apache-2.0 real-time object detector trained in Fast, Balanced, and Accurate tiers with NMS-free ONNX export. |

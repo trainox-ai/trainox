@@ -2,7 +2,7 @@
 
 Every command on the command line is a tool, generated from the same table.
 
-The MCP server gives an agent the same 244 commands as the command line, as tools. It is generated from the one command table, so a tool's name, its arguments, its errors and its exit codes are the command's: nothing is written twice and nothing can drift. A tool call runs the command in a child process and gives the agent back the one JSON document that command prints.
+The MCP server gives an agent the same 247 commands as the command line, as tools. It is generated from the one command table, so a tool's name, its arguments, its errors and its exit codes are the command's: nothing is written twice and nothing can drift. A tool call runs the command in a child process and gives the agent back the one JSON document that command prints.
 
 ## Install it
 
@@ -99,10 +99,10 @@ Resources are what an agent should read before acting; prompts are recipes it ca
 
 | recipe | steps | arguments | what it does |
 |---|---|---|---|
-| first_model | 9 | project, epochs (optional) | project → pictures → classes → labels → estimate → train → wait → download. Nothing is spent before `trainox_estimate` says what it costs. |
+| first_model | 9 | project, epochs (optional) | project → pictures → classes → labels → estimate → train (D-FINE Apache-2.0 fast\|balanced\|accurate) → wait → download (.safetensors). Nothing is spent before `trainox_estimate` says what it costs. |
 | check_the_data | 7 | project | the health report, then the pictures behind one finding, then the fix, then the re-check. A finding counts its own unit (boxes, masks, pictures) and carries a saved list you can open. |
 | auto_label_and_review | 7 | project, threshold (optional) | auto-labelling writes SUGGESTIONS, never labels: nothing is a label until `trainox_approve` accepts it. |
-| describe_and_find | 5 | project, prompt | the plan is a free dry run: the objects, the attributes, the relations it can check by position, and the words it cannot check at all. Read it before spending. |
+| describe_and_find | 5 | project, prompt | the plan is a free dry run (OWLv2 Apache-2.0 open-vocabulary + SAM 2.1): the objects, the attributes, the relations it can check by position, and the words it cannot check at all. Read it before spending. |
 | split_and_version | 5 | project, ratio (optional) | scores measured on different test pictures cannot be compared, so the split is frozen and the version is a byte-reproducible snapshot with a fingerprint. |
 | predict_and_fetch | 4 | project, source | a folder, a zip or a video is a job; the results stay on the server for a while and `trainox_results` says until when. |
 | export_the_dataset | 4 | project, format (optional) | free, and a job: the archive is built on the server and kept for a while. |
@@ -113,6 +113,7 @@ Resources are what an agent should read before acting; prompts are recipes it ca
 | reader_agreement_gold | 8 | project, set (optional) | V102 P5 — the same pictures, read blind by 2-5 members; the disagreement measured (kappa, IoU, Dice), the resolution written as ordinary gold labels, the gold set promoted as the test-split candidate. Blindness is the server's: nobody can read another seat's labels while the set is open. |
 | troubleshoot | 5 | — | the order of checks when a call fails: reachability, the key, the job, the code. |
 | connect_your_pacs | 9 | project, pacs_url | A DICOMweb server (Orthanc, dcm4chee) connected read-only; one series fetched and pushed through the SAME medical import an upload gets — whitelist de-identification, the report, your release. The secret lives in your environment, is sealed at rest, and is never answered back. |
+| check_model_rights | 3 | project, model | Inspect the approved 100% permissive catalog (Apache-2.0 / BSD-3-Clause / MIT, zero Objects365) and verify an individual trained model's commercial, RUO, phone-demo, and attribution rights before embedding or publishing. |
 
 The same ten recipes, written out step by step, are at https://trainox.ai/guide/recipes/.
 

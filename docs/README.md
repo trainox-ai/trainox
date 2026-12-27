@@ -34,3 +34,5 @@ curl -sS -o docs/llms.txt https://trainox.ai/llms.txt
 curl -sS -o docs/guide.md https://trainox.ai/guide.md
 for p in quickstart cli python mcp recipes errors api; do curl -sSf -o docs/$p.md https://trainox.ai/guide/$p.md; done
 ```
+- [models-and-licenses.md](models-and-licenses.md) — Permissive model catalog, licenses & export profiles
+- [integrity-changelog.md](integrity-changelog.md) — Scientific & medical integrity guarantees (V131C)

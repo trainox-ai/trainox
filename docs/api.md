@@ -47,6 +47,7 @@ GET  <outputs[].url>                                            → the file (a 
 | POST | /api/v1/jobs/admin/patterns/review/ | browser | Staff only: {key, note} — mark one report row reviewed, with a note other staff read. |
 | GET | /api/v1/jobs/admin/users/ | browser | Users, grouped-by-email with their projects inside. |
 | GET | /api/v1/jobs/admin/users/{pk}/ | browser | One user, completely. ?jobs= how many job rows (default 100, max 500). |
+| POST | /api/v1/jobs/admin/users/{pk}/grant/ | browser | Staff-only (human session only; denied to all API keys by apikeys/scope.py):. |
 | GET | /api/v1/jobs/admin/whoami/ | browser | Cheap gate for the frontend: any logged-in user may ask, staff get True. |
 | GET | /api/v1/jobs/admin/workers/ | browser | One row per worker that has heart-beat in the last ~90s, with its live. |
 | GET | /api/v1/jobs/medical-{iid}/ | read | V100 T3 — GET /jobs/medical-<n>/: a medical import in the job shape the Activity page reads. |
@@ -314,6 +315,7 @@ GET  <outputs[].url>                                            → the file (a 
 | GET | /api/v1/trained-models/{pk}/pack/ | read | The reproducibility pack of one trained model: the dataset version and its hashes, the split and its. |
 | GET | /api/v1/trained-models/{pk}/pack/verify/ | read | Does this pack still match the server? GET recomputes from the stored state and compares it with itself. |
 | POST | /api/v1/trained-models/{pk}/pack/verify/ | read | Does this pack still match the server? GET recomputes from the stored state and compares it with itself. |
+| GET | /api/v1/trained-models/{pk}/rights/ | read | Return the truthful rights record, deterministic LICENSE_NOTICE.txt, verbatim third-party. |
 | GET | /api/v1/trained-models/{pk}/thresholds/ | read | GET: what the picker renders. POST: store / clear the per-class thresholds Predict applies. |
 | POST | /api/v1/trained-models/{pk}/thresholds/ | write | GET: what the picker renders. POST: store / clear the per-class thresholds Predict applies. |
 
@@ -457,8 +459,8 @@ GET  <outputs[].url>                                            → the file (a 
 | method | path | scope | what it does |
 |---|---|---|---|
 | GET | /api/v1/billing/artifacts/{job_id}/download/ | read | Return a short-lived presigned URL to download a trained model. |
-| GET | /api/v1/billing/credit-requests/ | read | GET: my invoice / purchase-order requests, newest first (?status=). POST: file one (JSON: organisation, contact_name, billing_email, billing_address, credits, purpose, optional tax_id, po_number; Idempotency-Key honoured). A person on staff grants or declines; nothing is charged here. |
-| POST | /api/v1/billing/credit-requests/ | browser | GET: my invoice / purchase-order requests, newest first (?status=). POST: file one (JSON: organisation, contact_name, billing_email, billing_address, credits, purpose, optional tax_id, po_number; Idempotency-Key honoured). A person on staff grants or declines; nothing is charged here. |
+| GET | /api/v1/billing/credit-requests/ | read | List my credit requests or submit an invoice or research grant for staff review. |
+| POST | /api/v1/billing/credit-requests/ | browser | List my credit requests or submit an invoice or research grant for staff review. |
 | POST | /api/v1/billing/credit-requests/{pk}/cancel/ | browser | Withdraw one of my open invoice / purchase-order requests. A decided request cannot be cancelled (409). |
 | GET | /api/v1/billing/deposits/ | read | Your on-chain deposits, newest first — EVERY transfer to your deposit addresses that the scanner. |
 | GET | /api/v1/billing/keep-alive/{token}/ | browser | One-click magic link from the lifecycle emails. No login required. |
@@ -612,6 +614,12 @@ GET  <outputs[].url>                                            → the file (a 
 |---|---|---|---|
 | POST | /api/v1/model-try.{format}/ | browser | POST to run a model on one image; GET to poll it. |
 
+## models
+
+| method | path | scope | what it does |
+|---|---|---|---|
+| GET | /api/v1/models/capabilities/ | read | List approved 100% permissive model families, size tiers, licenses, pretraining posture,. |
+
 ## notifications
 
 | method | path | scope | what it does |
@@ -673,11 +681,11 @@ GET  <outputs[].url>                                            → the file (a 
 
 | method | path | scope | what it does |
 |---|---|---|---|
-| POST | /api/v1/uploads/ | write |  |
-| DELETE | /api/v1/uploads/{upload_id}/ | write |  |
-| GET | /api/v1/uploads/{upload_id}/ | read |  |
-| PUT | /api/v1/uploads/{upload_id}/chunks/{index}/ | write |  |
-| POST | /api/v1/uploads/{upload_id}/complete/ | write |  |
+| POST | /api/v1/uploads/ | write | POST: start a resumable chunked upload session for a dataset or images ZIP. |
+| DELETE | /api/v1/uploads/{upload_id}/ | write | GET: inspect a chunked upload session status and uploaded chunks; DELETE: abort and remove staging files. |
+| GET | /api/v1/uploads/{upload_id}/ | read | GET: inspect a chunked upload session status and uploaded chunks; DELETE: abort and remove staging files. |
+| PUT | /api/v1/uploads/{upload_id}/chunks/{index}/ | write | PUT: upload one numbered byte chunk for an open chunked upload session. |
+| POST | /api/v1/uploads/{upload_id}/complete/ | write | POST: finalize all chunks of an upload session and queue the import job. |
 
 ## worker-tokens
 

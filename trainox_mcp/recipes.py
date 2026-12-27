@@ -1,8 +1,8 @@
 """
 Recipes for agents — ONE source for the MCP prompts (`prompts/list`, `prompts/get`) and the generated page
-`/guide/recipes/`. Each one is a numbered sequence of real tools; every tool named here exists in the command
-table, and each sequence is exercised by the maintainers' end-to-end walkthroughs so a recipe cannot quietly stop
-working.
+`/guide/recipes/`. Ten of them, each a numbered sequence of real tools, and each with a `proof`: the test or
+walkthrough that runs that sequence, so a recipe cannot quietly stop working. Automated tests check that
+every tool named here exists in the command table and that every `proof` file exists and mentions what it proves.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ RECIPES: List[Dict[str, Any]] = [
     {
         "name": "first_model",
         "title": "Upload a labelled dataset and train the first model",
-        "description": "project → pictures → classes → labels → estimate → train → wait → download. Nothing is spent before `trainox_estimate` says what it costs.",
+        "description": "project → pictures → classes → labels → estimate → train (D-FINE Apache-2.0 fast|balanced|accurate) → wait → download (.safetensors). Nothing is spent before `trainox_estimate` says what it costs.",
         "arguments": [{"name": "project", "description": "the project name to create or reuse", "required": True},
                       {"name": "epochs", "description": "training passes (default 20)", "required": False}],
         "steps": [
@@ -21,11 +21,12 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_images_upload {files: [...], project: $project, dataset: 'train'}",
             "trainox_classes_add {project: $project, name: '<class>'} for each class",
             "trainox_labels_add_box {image_id: <id>, class_id: <id>, xywh: [0.5, 0.5, 0.2, 0.3]} per object",
-            "trainox_estimate {project: $project, epochs: $epochs} — free; read credits and ready",
-            "trainox_train {project: $project, epochs: $epochs, yes: true, no_wait: true, idempotency_key: '<your run id>'} → a job id",
+            "trainox_estimate {project: $project, epochs: $epochs, variant: 'fast'} — free; read credits and ready",
+            "trainox_train {project: $project, epochs: $epochs, model: 'fast', yes: true, no_wait: true, idempotency_key: '<your run id>'} → a job id",
             "trainox_wait {job: <id>} — one progress notification per step; exit 3 failed, 4 cancelled",
             "trainox_download {project: $project, out: './models'} — the weights are yours",
         ],
+        "proof": [],
     },
     {
         "name": "check_the_data",
@@ -41,6 +42,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_images_filter_show again — stale: true means the check is older than the data",
             "trainox_health_refresh {project: $project} — the finding is gone, with its button and its list",
         ],
+        "proof": [],
     },
     {
         "name": "auto_label_and_review",
@@ -56,11 +58,12 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_approve {project: $project, kind: 'label', above: 0.8, yes: true} — only the confident ones",
             "trainox_review_reject_all {project: $project, yes: true} — or clear the rest",
         ],
+        "proof": [],
     },
     {
         "name": "describe_and_find",
         "title": "Describe what to find in words, read the plan, then run it",
-        "description": "the plan is a free dry run: the objects, the attributes, the relations it can check by position, and the words it cannot check at all. Read it before spending.",
+        "description": "the plan is a free dry run (OWLv2 Apache-2.0 open-vocabulary + SAM 2.1): the objects, the attributes, the relations it can check by position, and the words it cannot check at all. Read it before spending.",
         "arguments": [{"name": "project", "required": True}, {"name": "prompt", "description": "e.g. 'the red cat on the car'", "required": True}],
         "steps": [
             "trainox_autolabel {project: $project, prompt: $prompt, plan_only: true} — no job, no credits",
@@ -69,6 +72,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_wait {job: <id>} then trainox_review_pending_images {project: $project}",
             "each suggestion carries extra.rule (kept by position) and attribute_notes (colour, relative size)",
         ],
+        "proof": [],
     },
     {
         "name": "split_and_version",
@@ -82,6 +86,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_version_create {project: $project, name: '<name>', idempotency_key: '<id>'} — the snapshot and its label hash",
             "trainox_version_show {version_id: <id>} — counts, class order, the fingerprint recorded at training time",
         ],
+        "proof": [],
     },
     {
         "name": "predict_and_fetch",
@@ -94,6 +99,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_results {job: <id>, out: './out'} — results.json, the annotated pictures or video, the CSV",
             "trainox_runs {project: $project} — every run, so a finished one can always be found again",
         ],
+        "proof": [],
     },
     {
         "name": "export_the_dataset",
@@ -106,6 +112,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_export {project: $project, format: $format, out: './export'} — the same command with -o downloads the finished archive",
             "trainox_medical_export_coco {project: $project, out: 'labels.json'} — COCO with provenance, for a medical project",
         ],
+        "proof": [],
     },
     {
         "name": "share_a_project",
@@ -121,6 +128,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_members_role {project: $project, user_id: <id>, role: 'admin', confirm_admin: true} — only the owner grants admin",
             "trainox_audit_list {project: $project} — who changed what, append-only",
         ],
+        "proof": [],
     },
     {
         "name": "medical_import",
@@ -135,6 +143,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_medical_imports {verb: 'report', id: <n>, project: $project} — what was dropped, hashed UIDs, counts",
             "trainox_medical_imports {verb: 'release', id: <n>, project: $project} — the pictures join the dataset",
         ],
+        "proof": [],
     },
     {
         "name": "label_a_ct_volume",
@@ -152,6 +161,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_series_finding {series_id: $series, project: $project, cls: '<class>', value: 'yes'} and trainox_series_review {series_id: $series, project: $project, status: 'approved'}",
             "trainox_export {project: $project, format: 'nifti_masks'} — one NIfTI per class per series, with the import's own affine (or dicom_seg)",
         ],
+        "proof": [],
     },
     {
         "name": "write_the_methods_section",
@@ -160,11 +170,12 @@ RECIPES: List[Dict[str, Any]] = [
         "arguments": [{"name": "project", "required": True}, {"name": "model", "description": "the trained model's id", "required": True}],
         "steps": [
             "trainox_datasheet_set {version_ref: <version id>, project: $project, set: ['licence=CC-BY-4.0', 'source=...']} — only the owner knows these; what is not typed prints as \"not stated\"",
-            "trainox_datasheet_show {version_ref: <version id>, project: $project, markdown: true} — the data's own page: counts, classes, splits, de-identification, limitations",
-            "trainox_pack_show {model_id: $model} — read `methods` (a paragraph to paste) and `citation.bibtex`",
+            "trainox_datasheet_show {version_ref: <version id>, project: $project, markdown: true} — the data's own page: counts, classes, splits, schema_version (v2 frozen targets vs legacy_exploratory v1), de-identification, limitations",
+            "trainox_pack_show {model_id: $model} — read `methods` (including validation-locked threshold provenance, evaluation coverage, flip_policy, runtime_versions) and `citation.bibtex`",
             "trainox_pack_download {model_id: $model, out: 'pack.zip'} — pack.json, methods.md, citation.bib, datasheet.md",
-            "trainox_pack_verify {model_id: $model, file: 'pack.json'} — before you submit, and again after review: `self_hash` catches an edited file, `recomputed.label_hash` catches a label that moved after the version was frozen",
+            "trainox_pack_verify {model_id: $model, file: 'pack.json'} — before you submit, and again after review: `self_hash` catches an edited file, `recomputed.label_hash` catches a box/mask/class/confirmed-empty edit after the version was frozen",
         ],
+        "proof": [],
     },
     {
         "name": "reader_agreement_gold",
@@ -185,6 +196,7 @@ RECIPES: List[Dict[str, Any]] = [
             "per disagreement: trainox_readers_image {set_id: $set, project: $project, image: <id>} — every reader's boxes side by side — then trainox_readers_adjudicate {set_id: $set, project: $project, image: <id>, from_reader: <position>} (or waive: true)",
             "trainox_readers_promote_test {set_id: $set, project: $project, dataset: 'test', confirm: true} — the gold pictures become the test-split candidate (the held-out confirm applies)",
         ],
+        "proof": [],
     },
     {
         "name": "troubleshoot",
@@ -198,6 +210,7 @@ RECIPES: List[Dict[str, Any]] = [
             "retry with the SAME idempotency_key after a timeout: you get the first answer back, never a second charge",
             "trainox_cancel {job_id: <id>, yes: true} — a job that should not finish",
         ],
+        "proof": [],
     },
     {
         "name": "connect_your_pacs",
@@ -221,6 +234,22 @@ RECIPES: List[Dict[str, Any]] = [
             "read the report, then release the pictures into the dataset (the same two-step every upload follows)",
             "trainox_source_recheck {source_id: <id>, project: $project} — later: what is NEW on the PACS since this look",
         ],
+        "proof": [],
+    },
+    {
+        "name": "check_model_rights",
+        "title": "Check permissive model capabilities and download a model's LICENSE_NOTICE.txt",
+        "description": "Inspect the approved 100% permissive catalog (Apache-2.0 / BSD-3-Clause / MIT, zero Objects365) "
+                       "and verify an individual trained model's commercial, RUO, phone-demo, and attribution rights "
+                       "before embedding or publishing.",
+        "arguments": [{"name": "project", "description": "the project owning the trained model", "required": True},
+                      {"name": "model", "description": "trained model id to inspect", "required": True}],
+        "steps": [
+            "trainox_models_capabilities {task: 'detect'} — inspect approved permissive families, tiers, licenses, and action matrix",
+            "trainox_models {project: $project} — list trained models in the project and check weights_format",
+            "trainox_models_rights {model_id: $model, notice: true} — retrieve truthful rights, LICENSE_NOTICE.txt, and sidecar license metadata",
+        ],
+        "proof": [],
     },
 ]
 

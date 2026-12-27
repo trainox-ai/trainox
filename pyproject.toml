@@ -13,7 +13,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "trainox-mcp"
 dynamic = ["version"]
-description = "Trainox from a terminal, a script or an AI agent: the Python SDK, the trainox CLI and the Trainox MCP server for computer-vision dataset labeling, active learning and YOLO training."
+description = "Trainox from a terminal, a script or an AI agent: the Python SDK, the trainox CLI and the Trainox MCP server for computer-vision dataset labeling, active learning and permissive model training (.safetensors & ONNX)."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

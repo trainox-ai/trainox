@@ -17,7 +17,7 @@ tx.wait_for(job["id"])
 tx.download_model(project_id=project["id"], out="weights.pt")
 ```
 
-## class Trainox — 306 methods
+## class Trainox — 309 methods
 
 Everything you can do with a Trainox API key.
 
@@ -34,7 +34,7 @@ Everything you can do with a Trainox API key.
 | create_version(project_id: int, name: str='', note: str='', idempotency_key: Optional[str]=None, include_rejected: bool=False) -> dict | Freeze the current labeled pictures and their labels as a new version (or get the latest identical one back with deduplicated=True). |
 | compare_versions(project_id: int, version_id: int, other_id: int) -> dict | Pictures / classes added and removed, instances by class, between two versions. |
 | resolve_version(project_id: int, ref) -> dict | A version by number ('3', 'v3'), by id ('#41') or 'latest'. |
-| augmentation_preview(project_id: int, image_ids: List[int], augment: str='standard', augment_custom: Optional[Dict[str, float]]=None, allow_flips: bool=False, seed: int=0) -> dict | Up to six of the project's pictures with an augmentation preset applied and their boxes moved with them (drawn on the server, nothing stored): {examples: [{image_id, data_url, transform, boxes}], note, truncated}. |
+| augmentation_preview(project_id: int, image_ids: List[int], augment: str='standard', augment_custom: Optional[Dict[str, float]]=None, allow_flips: bool=False, seed: int=0, allow_anatomical_flips: bool=False) -> dict | Up to six of the project's pictures with an augmentation preset applied and their boxes moved with them (drawn on the server, nothing stored): {examples: [{image_id, data_url, transform, boxes}], note, truncated}. |
 | active_estimate(project_id: int, model_id: int, kind: str='next', splits: Optional[List[str]]=None) -> dict | What a "label next" (kind next) or "label mistakes" (kind mistakes) check would cost (nothing starts). |
 | active_start(project_id: int, model_id: int, kind: str='next', limit: int=50, splits: Optional[List[str]]=None, idempotency_key: Optional[str]=None) -> dict | Start a check (SPENDS CREDITS like a prediction). An identical one on unchanged data is returned instead (deduplicated=True). The run follows the job: queued → running → succeeded (then `items`) \| failed \| canceled. |
 | active_run(project_id: int, run_id: int) -> dict | One check: status, then the ranked `items` with reasons, `images_path` (the gallery filter), `stale`. |
@@ -127,7 +127,7 @@ Everything you can do with a Trainox API key.
 | model_download_url(artifact_id: int) -> dict | A short-lived link to one model's .pt file. |
 | download_model(artifact_id: int, save_to: str, on_progress: Optional[Callable[[int, int], None]]=None) -> str | Save a trained model to disk. Returns the path actually written. |
 | download_model_sidecar(artifact_id: int, save_to: str) -> str | V104.10 — save an EXPORTED model's sidecar JSON (class order, picture size, thresholds, the check against the original) next to the file. Returns the path written. Raises TrainoxError(code="no_sidecar") for a model that has none — a trained .pt, which carries its own class names. |
-| estimate(project_id: int, epochs: int=50, variant: str='n', task: str='detect', imgsz: int=640, **extra) -> Estimate | What a training run would cost, and whether you can afford it. |
+| estimate(project_id: int, epochs: int=50, variant: str='fast', task: str='detect', imgsz: int=640, arch: str='', allow_anatomical_flips: bool=False, **extra) -> Estimate | What a training run would cost, and whether you can afford it. |
 | upload_predict_input(project_id: int, path: str, on_progress: Optional[Callable[[int, int], None]]=None) -> PredictInput | Upload one image, a .zip of images, or a VIDEO to predict over. `write`. |
 | predict_input(input_id: int) -> PredictInput |  |
 | delete_predict_input(input_id: int) -> None |  |
@@ -200,9 +200,11 @@ Everything you can do with a Trainox API key.
 | search_images(project_id: int, *, text: str='', like: Optional[int]=None, limit: int=50, relative: Optional[float]=None, dataset: Optional[int]=None) -> dict | Find pictures like a description, or like another picture. |
 | duplicate_images(project_id: int, *, threshold: Optional[float]=None, dataset: Optional[int]=None) -> dict | Groups of pictures the model cannot tell apart — what to look at before splitting. |
 | diverse_images(project_id: int, *, n: int=50, unlabeled: bool=False, dataset: Optional[int]=None) -> dict | The n pictures least like each other: the ones to label first. |
+| model_capabilities(task: Optional[str]=None) -> dict | Approved 100% permissive model families, tiers, licenses, pretraining posture, and rights matrix. |
+| model_rights(model_id: int, *, include_ort_web: bool=False) -> dict | Truthful rights record, deterministic LICENSE_NOTICE.txt, third-party SPDX texts, and export license block for one trained model artifact. |
 | export_formats() -> dict | Every deployment format this server offers, what each one needs installed on a worker, the licence of each runtime, and the warnings that belong to it (a TensorRT engine is built for ONE card). |
 | model_exports(artifact_id: int) -> dict | The exports of one trained model: their jobs, their sanity numbers, and the file each one produced. |
-| export_model(artifact_id: int, *, fmt: str='onnx', imgsz: Optional[int]=None, half: bool=False, opset: Optional[int]=None, idempotency_key: Optional[str]=None) -> dict | Convert a trained model to ONNX, a TensorRT engine, Core ML or TFLite (a job; costs no credits). |
+| export_model(artifact_id: int, *, fmt: str='onnx', imgsz: Optional[int]=None, half: bool=False, opset: Optional[int]=None, profile: str='standard_onnx', idempotency_key: Optional[str]=None) -> dict | Convert a trained permissive .safetensors model (all 4 tasks: detect, segment, classification, segmentation-medical RUO) to ONNX (a job; costs no credits). |
 | model_pack(artifact_id: int) -> dict | The reproducibility pack of a trained model: the dataset version and its hashes, the split and its fingerprint, the training config and why it ended, the metrics, a Methods paragraph, a citation, and a content hash over all of it. The same model always gives the same document. |
 | download_model_pack(artifact_id: int, save_to: str) -> dict | The pack as a zip (pack.json, methods.md, citation.bib, README.md, and the version's datasheet). |
 | verify_model_pack(artifact_id: int, pack: Optional[Dict[str, Any]]=None) -> dict | Does a pack still match the server? Without a document it recomputes from the stored state (a changed label shows up as a recomputed-hash mismatch); with one it compares that document field by field. |
@@ -223,11 +225,11 @@ Everything you can do with a Trainox API key.
 | revoke_data_source(project_id: int, source_id: int) -> dict | Cut a source off; the row and its import history stay. |
 | runs_on(project_id: int) -> dict | V102 P12.2 — where this project's GPU work runs, with the owner's machines as one sentence. |
 | set_runs_on(project_id: int, runs_on: str) -> dict | Pin the project's GPU work to the owner's own workers ("own_worker") or back to the platform fleet ("platform"). Owner only; binds at lease time. |
-| train(project_id: int, epochs: int=50, variant: str='n', task: str='detect', imgsz: int=640, base_artifact_id: int=0, acknowledged_warnings: Optional[List[str]]=None, idempotency_key: Optional[str]=None, **extra) -> Job | Start a training run. SPENDS CREDITS. Needs a `run` key. |
+| train(project_id: int, epochs: int=50, variant: str='fast', task: str='detect', imgsz: int=640, arch: str='', base_artifact_id: int=0, acknowledged_warnings: Optional[List[str]]=None, idempotency_key: Optional[str]=None, allow_anatomical_flips: bool=False, **extra) -> Job | Start a training run. SPENDS CREDITS. Needs a `run` key. |
 | scope_preview(project_id: int, kind: str='auto_label', scope: str='unlabeled', splits=None, pipeline: str='', dataset_id: int=0, prompt: str='') -> dict | How many images a run WOULD cover, and roughly what it would cost. |
 | auto_label(project_id: int, threshold: float=0.35, scope: str='unlabeled', pipeline: str='', prompt: str='', dataset_id: int=0, splits=None, idempotency_key: Optional[str]=None, **extra) -> Job | Have a model draw boxes. SPENDS CREDITS. Needs a `run` key. |
 | plan_prompt(project_id: int, prompt: str, kind: str='label') -> dict | V102 P2 — what a "Describe what to find" description will do, as a DRY RUN (no job, no credits): {"vocabulary", "detector_phrases", "relations" (each with `support` geometric \| unsupported), "attributes", "unsupported", "summary", "warnings", "predicates"}. `kind` = "label" (boxes) or "segment" (outlines). Refusals: prompt_empty (400), prompt_unsupported (422, with the words). READ scope. |
-| auto_segment(project_id: int, threshold: float=0.35, scope: str='unlabeled', pipeline: str='', prompt: str='', dataset_id: int=0, splits=None, idempotency_key: Optional[str]=None, **extra) -> Job | Same as auto_label but produces outlines. SPENDS CREDITS. |
+| auto_segment(project_id: int, threshold: float=0.35, scope: str='unlabeled', pipeline: str='', prompt: str='', dataset_id: int=0, splits=None, idempotency_key: Optional[str]=None, **extra) -> Job | Same as auto_label but produces outlines (e.g. pipeline="builtin:pipeline:prompt_seg_owlv2_sam21" for OWLv2 + SAM 2.1). SPENDS CREDITS. |
 | suggestion(suggestion_id: int, kind: str='label') -> dict | One auto-label / auto-segment suggestion (`kind` label \| segment). |
 | replace_suggestion(suggestion_id: int, fields: dict, kind: str='label') -> dict | PUT: the whole suggestion (label, box, status) — update_suggestion() is the PATCH form. |
 | delete_suggestion(suggestion_id: int, kind: str='label') -> None |  |
@@ -296,7 +298,8 @@ Everything you can do with a Trainox API key.
 | delete_label(label_id: int) -> None |  |
 | relabel(*, to_class: int, from_class: int=0, dataset_id: int=0, image_ids: Optional[List[int]]=None, label_ids: Optional[List[int]]=None) -> dict | Change the class of many labels at once: every label of `from_class` in a dataset, or the labels of given pictures, or given label ids → `to_class`. |
 | delete_classes(class_ids: List[int]) -> dict | Delete several classes at once (their labels go with them). |
-| set_active_model(project_id: int, artifact_id: Optional[int]) -> dict | Choose the trained model a project predicts with (None = none). |
+| set_active_model(project_id: int, artifact_id: Optional[int]) -> dict | Make a trained model the project default for Auto-Label, Auto-Seg, and /detect/ (None clears it). |
+| set_default_model(project_id: int, artifact_id: Optional[int]) -> dict | Make a trained model the project default for Auto-Label, Auto-Seg, and /detect/ (None clears it). |
 | upload_model(path: str, *, project_id: int=0) -> dict | Upload your own .pt weights as a model of a project (billed against your storage, not as pictures). |
 | restore_image(image_id: int) -> dict |  |
 | restore_images(image_ids: List[int]) -> dict |  |
@@ -353,6 +356,7 @@ Every failure is a TrainoxError with `message` (one sentence), `hint` (what to d
 | MODEL_EXPIRED | artifact_expired |
 | NO_MODEL_YET | no_model_yet |
 | NO_CLASS_NAMES | no_class_names |
+| TASK_MISMATCH | task_mismatch |
 | AMBIGUOUS | ambiguous_name |
 | NOT_JSON | not_json |
 | STORAGE_FULL | storage_quota_exceeded |
@@ -368,6 +372,7 @@ Every failure is a TrainoxError with `message` (one sentence), `hint` (what to d
 | DEID_ATTESTATION_REQUIRED | deid_attestation_required |
 | CONSENT_REQUIRED | consent_required |
 | DICOM_REQUIRES_MEDICAL | dicom_requires_medical_project |
+| MEDICAL_VAL_SERIES_MISSING | medical_val_series_missing |
 | DEPENDENCY_MISSING | dependency_missing |
 | WSI_NOT_ENABLED | wsi_not_enabled |
 | NOT_ACTIVE | not_active |
