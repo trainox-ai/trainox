@@ -1,16 +1,23 @@
 # trainox-mcp — the Trainox MCP server
 
-Every tool is one CLI command. The server reads `commands.json` (the command table generated from the real CLI
-parser and shipped inside this package), exposes each command as `trainox_<noun>_<verb>` with the command's own
-arguments as a JSON Schema, and runs it as `trainox <command> … --json` in a child process. The one JSON document
-the CLI prints is the tool's structured result; a non-zero exit is `is_error` with the CLI's
-`{"error": {code, message, hint, next_action, status}}` body plus `exit`, `exit_meaning` and a `retry` policy.
-Same names, same arguments, same error catalog, same exit codes as the CLI and the REST API.
+Install the Python SDK, `trainox` CLI, and `trainox-mcp` MCP server from the public GitHub repository
+(https://github.com/trainox-ai/trainox, Python 3.10+; includes copy-paste editor configs and examples):
 
 ```bash
 pipx install git+https://github.com/trainox-ai/trainox.git
-export TRAINOX_API_KEY=tx_live_...        # or run `trainox login` once
-trainox-mcp                                # stdio (desktop agents and IDEs) — the default
+# or: pip install git+https://github.com/trainox-ai/trainox.git
+```
+
+Every tool is one CLI command. The server reads `commands.json` (the command table generated from the real
+parser), exposes each command as `trainox_<noun>_<verb>` with the command's own
+arguments as a JSON Schema, and runs it as `trainox <command> … --json` in a child process. The one JSON
+document the CLI prints is the tool's structured result; a non-zero exit is `is_error` with the CLI's
+`{"error": {code, message, hint, next_action, status}}` body plus `exit`, `exit_meaning` and a `retry` policy.
+Same names, same arguments, same error catalog, same exit codes as the CLI and the API.
+
+```bash
+trainox-mcp                                             # stdio (desktop and IDE agents)
+python -m trainox_mcp --transport http --port 8765      # local loopback HTTP only (never expose publicly)
 trainox-mcp --version
 ```
 
@@ -21,23 +28,23 @@ Options: `--base-url URL` (the API the CLI child talks to; default `https://trai
 ## The key
 
 Never a tool input, never on a command line, never logged. The CLI child reads `TRAINOX_API_KEY` or the saved login
-(`trainox login`), exactly as the CLI does. Scopes are the key's: a `read` key cannot start a job, and the refusal
-says so (`needs_bigger_scope`, exit 6). Give an agent the smallest scope that does the job, and a per-key credit
-ceiling when it may spend.
+(`trainox login`), exactly as the CLI does. Scopes are the key's: a `read` key cannot start a job, and
+the refusal says so (`needs_bigger_scope`, exit 6). Give an agent the smallest scope that does the job, and a per-key
+credit ceiling when it may spend.
 
 ## Local only
 
 `trainox-mcp` is a **local, single-tenant** tool: it acts with the key in its own environment for whoever talks to it.
 
 - Use **stdio** (the default). The agent starts the server as a child process; nothing listens on the network.
-- `--transport http` exists for local tooling only. It binds to the loopback interface by default and has **no
-  authentication of its own**. Never pass `--host 0.0.0.0`, never expose the port on a public interface, and never
+- `--transport http` exists for local tooling only. It binds to the loopback interface (`localhost`) by default and has
+  **no authentication of its own**. Never bind it to all network interfaces, never expose the port publicly, and never
   put it behind a public reverse proxy — anyone who reaches it can spend the credits of the key it runs with.
 
 ## Configuration
 
-Copy-paste configs for Claude Desktop, Claude Code, Cursor and Windsurf are in [`../mcp/`](../mcp/). Claude Code in one
-line:
+Copy-paste configs for Claude Desktop, Claude Code, Cursor, Windsurf, VS Code Copilot, Cline, and Gemini CLI are in
+[`../mcp/`](../mcp/). Claude Code in one line:
 
 ```bash
 claude mcp add trainox -e TRAINOX_API_KEY=$TRAINOX_API_KEY -- trainox-mcp

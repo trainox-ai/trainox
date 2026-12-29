@@ -14,7 +14,7 @@ helmet = tx.create_class(project["id"], "helmet")
 tx.add_box(image_id=501, class_id=helmet["id"], x=0.5, y=0.5, w=0.2, h=0.3)
 job = tx.train(project["id"], epochs=50)        # spends credits — see estimate() first
 tx.wait_for(job["id"])
-tx.download_model(project_id=project["id"], out="weights.pt")
+tx.download_model(tx.latest_model(project["id"])["id"], ".")  # preserves server .safetensors filename
 ```
 
 ## class Trainox — 309 methods
@@ -80,7 +80,7 @@ Everything you can do with a Trainox API key.
 | invite_info(token: str) -> dict | What accepting an invitation means (project, role, medical terms) — only for the invited address. |
 | decline_invite(token: str) -> dict | Decline an invitation sent to your address (the link stops working). |
 | accept_invite(token: str, *, accept_terms: bool=False) -> dict | Accept an invitation (or an ownership transfer) while signed in as the invited address. A medical project also needs accept_terms=True (research use only). |
-| onboarding() -> dict | The getting-started checklist, computed from what the account holds: steps (done / not), the current one, `next_step` as a sentence, and whether it is hidden. |
+| onboarding(project_id: Optional[int]=None, task: Optional[str]=None) -> dict | The getting-started & guided-continuation state, computed live from the project and task. |
 | onboarding_set_dismissed(dismissed: bool) -> dict | Hide (True) or show again (False) the checklist in the app. Needs a `write` key. |
 | finetune_check(project_id: int, base_artifact_id: int, *, task: str='', epochs: Optional[int]=None, imgsz: Optional[int]=None, variant: str='', lr0: Optional[float]=None, augment: str='', acknowledged: Optional[List[str]]=None) -> dict | V102.14.22 — what you should be told before continuing from a model. |
 | sample_create(*, medical: bool=False, kind: str='', idempotency_key: Optional[str]=None, wait: bool=True, on_step: Optional[Callable[['Job'], None]]=None, poll_seconds: float=2.0, timeout_seconds: int=1800) -> dict | Create a sample project drawn from a fixed seed, labeled and split. No credits; the pictures count toward the picture allowance. |
@@ -124,9 +124,9 @@ Everything you can do with a Trainox API key.
 | trained_models(project_id: Optional[int]=None) -> List[dict] | Models you have trained. Pass a project id to narrow it. |
 | latest_model(project_id: int) -> dict | The newest model of a project that can still be downloaded. |
 | resolve_model(project_id: int, name_or_id) -> dict | Turn what a person typed into one trained model of this project. |
-| model_download_url(artifact_id: int) -> dict | A short-lived link to one model's .pt file. |
+| model_download_url(artifact_id: int) -> dict | A short-lived link to one model's weights file (.safetensors, legacy .pt, or exported .onnx). |
 | download_model(artifact_id: int, save_to: str, on_progress: Optional[Callable[[int, int], None]]=None) -> str | Save a trained model to disk. Returns the path actually written. |
-| download_model_sidecar(artifact_id: int, save_to: str) -> str | V104.10 — save an EXPORTED model's sidecar JSON (class order, picture size, thresholds, the check against the original) next to the file. Returns the path written. Raises TrainoxError(code="no_sidecar") for a model that has none — a trained .pt, which carries its own class names. |
+| download_model_sidecar(artifact_id: int, save_to: str) -> str | V104.10 — save an EXPORTED model's sidecar JSON (class order, picture size, thresholds, the check against the original) next to the file. Returns the path written. Raises TrainoxError(code="no_sidecar") for a model that has none — a trained .safetensors checkpoint, which carries its own manifest and class names. |
 | estimate(project_id: int, epochs: int=50, variant: str='fast', task: str='detect', imgsz: int=640, arch: str='', allow_anatomical_flips: bool=False, **extra) -> Estimate | What a training run would cost, and whether you can afford it. |
 | upload_predict_input(project_id: int, path: str, on_progress: Optional[Callable[[int, int], None]]=None) -> PredictInput | Upload one image, a .zip of images, or a VIDEO to predict over. `write`. |
 | predict_input(input_id: int) -> PredictInput |  |

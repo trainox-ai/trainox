@@ -1,0 +1,21 @@
+include LICENSE
+include README.md
+include pyproject.toml
+include commands.json
+include trainox.py
+include trainox_cli.py
+include trainox_mcp/*.py
+include trainox_mcp/commands.json
+include trainox_mcp/README.md
+global-exclude test_*.py *_test.py *.pyc *.pyo
+prune tests
+prune examples
+prune docs
+prune mcp
+prune .github
+prune .git
+prune __pycache__
+prune build
+prune dist
+prune out
+prune backup

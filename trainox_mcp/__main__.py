@@ -15,7 +15,7 @@ from .server import Settings, http_app, serve_stdio
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="trainox-mcp", description="Trainox MCP server — every tool is one CLI command.")
     p.add_argument("--transport", choices=["stdio", "http"], default="stdio")
-    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--host", default="localhost")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--path", default="/mcp", help="the streamable-HTTP endpoint path")
     p.add_argument("--base-url", default="", metavar="URL", help="the API address for the CLI child (default: its own / TRAINOX_BASE_URL)")

@@ -64,12 +64,12 @@ One rule when splitting by hand: keep related images on the same side. Frames fr
 
 ## Training a model
 
-Training runs on a GPU worker. Progress shows up in Activity. You pick the task (boxes or outlines) and the model size. Everything else has a sensible default.
+Training runs on a GPU worker. Progress shows up in Activity. You pick the task (boxes, outlines, image classes, or medical slices) and a permissive model tier. Everything else has a sensible default.
 
-Model size is the main trade-off. Bigger is not automatically better:
+Model tier is the main trade-off. Bigger is not automatically better:
 
-- n (nano) and s (small) — fast to train, small files, run on modest hardware. Start here. On a few thousand images they are often within a point or two of the big models.
-- m / l / x — more capacity, slower, more GPU memory. Worth it when you have a lot of data and the small models have clearly stopped improving. Not before.
+- fast and balanced — quick to train, compact .safetensors and ONNX files (fast D-FINE-Nano and MobileNetV3-Large are phone/edge eligible). Start here. Legacy CLI aliases n / s map to these tiers.
+- accurate — more capacity, slower, more GPU memory (legacy CLI aliases m / l / x map cleanly to permissive tiers). Worth it when you have a lot of data and smaller tiers have stopped improving.
 
 If a run is interrupted — a power cut, a driver fault, a worker restart — it resumes from its last checkpoint instead of starting over.
 
@@ -163,7 +163,7 @@ You can also run the GPU work on your own machine (V102 P12): python trainox_cli
 
 Medical imaging has its own verbs — python trainox_cli.py medical …, python trainox_cli.py series …, python trainox_cli.py eval report — described in the medical section (#medical).
 
-The address of the API lives in one variable, BASE_URL, at the top of trainox_cli.py. The copy you download points at https://trainox.ai/api/v1, so it works for a real account out of the box. Against a local server pass --base-url http://127.0.0.1:8000/api/v1 once to login (it is remembered along with the key), or set TRAINOX_BASE_URL in the environment.
+The address of the API lives in one variable, BASE_URL, at the top of trainox_cli.py. The copy you download points at https://trainox.ai/api/v1, so it works for a real account out of the box. Against a local server pass --base-url http://localhost:8000/api/v1 once to login (it is remembered along with the key), or set TRAINOX_BASE_URL in the environment.
 
 Finding things. Neither switch needs an id you had to look up: -p takes a project name, an id, or a unique part of a name, and -m takes a model name, an id, or latest.
 
@@ -171,13 +171,13 @@ Finding things. Neither switch needs an id you had to look up: -p takes a projec
 python trainox_cli.py projects python trainox_cli.py models python trainox_cli.py models -p helmets python trainox_cli.py artifacts download-url 66 # a signed link to a trained model's weights
 ```
 
-Training. On train, -m is the model size — n, s, m, l or x — not a model name.
+Training. On train, -m is the permissive model tier — fast, balanced, or accurate (legacy aliases n, s, m, l, x are also accepted) — not a model name.
 
 ```
-python trainox_cli.py train -p helmets -m s -e 50 python trainox_cli.py estimate -p helmets -m s -e 50 # costs nothing
+python trainox_cli.py train -p helmets -m fast -e 50 python trainox_cli.py estimate -p helmets -m fast -e 50 # costs nothing
 ```
 
-Fine-tuning continues one of your own models with --from. The size and the task come from the model you are continuing — an s carries on as an s, and a detector carries on detecting — so -m is refused rather than quietly ignored, because the two could contradict the file being loaded.
+Fine-tuning continues one of your own models with --from. The tier and the task come from the model you are continuing — a fast checkpoint carries on as fast, and a detector carries on detecting — so -m is refused rather than quietly ignored, because the two could contradict the file being loaded.
 
 ```
 python trainox_cli.py train -p helmets --from latest -e 20
@@ -197,10 +197,10 @@ python trainox_cli.py approve -p helmets --kind label --above 0.8 python trainox
 
 val and test cannot be bulk-approved, and this is not a setting. Your val split picks which checkpoint you keep and your test split is the exam the model sits afterwards. Both only mean something if a person looked at the labels. Approving them in bulk means accepting boxes a model wrote that nobody checked, and then measuring that same model against them — the score comes out high and means nothing. The server refuses it; there is no flag that turns it off. Approve those two splits one image at a time in the app.
 
-Downloading weights. -o takes a folder or a full .pt path, and a Windows drive path is fine.
+Downloading weights. -o takes a folder (such as ., which preserves the server's .safetensors filename) or an explicit file path, and a Windows drive path is fine.
 
 ```
-python trainox_cli.py download -p helmets -m latest -o ./weights python trainox_cli.py download -p helmets -m latest -o D:\models\helmets.pt python trainox_cli.py download --model-id 42 -o ./weights
+python trainox_cli.py download -p helmets -o . python trainox_cli.py download -p helmets -m latest -o D:\models\helmets.safetensors python trainox_cli.py download --model-id 42 -o ./weights
 ```
 
 Trying a model on one picture. predict sends a local image, gets coordinates back, and draws them on a copy on your machine — the server returns numbers, not a rendered picture. When it finds something it writes &lt;name&gt;_predictions.json into -o, plus &lt;name&gt;_predicted.jpg when Pillow is installed. A run that finds nothing tells you so and writes no files.
@@ -277,10 +277,10 @@ Working together. members invites people to a project as admin, editor or viewer
 python trainox_cli.py roles python trainox_cli.py members invite ada@example.com --role editor -p helmets python trainox_cli.py members spending 42 --on --monthly-cap 200 -p helmets python trainox_cli.py allowance show -p helmets python trainox_cli.py spending request -p helmets --cap 500 python trainox_cli.py spending approve 7 -p helmets --cap 300 python trainox_cli.py members list -p helmets python trainox_cli.py invites accept 12 python trainox_cli.py audit list -p helmets --group data python trainox_cli.py audit trace 981 -p helmets
 ```
 
-Getting started. onboarding show lists what is done and what is next; sample create makes a labeled, split sample project drawn by Trainox (no photos); catalog lists public datasets and the importer for each.
+Getting started. onboarding show [--project P] [--task T] lists project- and task-scoped steps and blockers; sample create makes a labeled, split sample project drawn by Trainox (no photos); catalog lists public datasets and the importer for each.
 
 ```
-python trainox_cli.py onboarding show python trainox_cli.py sample create python trainox_cli.py catalog
+python trainox_cli.py onboarding show --project helmets --task detect python trainox_cli.py sample create python trainox_cli.py catalog
 ```
 
 Notifications. notifications lists what the bell shows (finished or failed training, ready results, low credits, storage warnings) and switches the e-mail of each event on or off.

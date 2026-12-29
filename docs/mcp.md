@@ -19,7 +19,7 @@ From the source files instead (or standalone via `curl -O https://trainox.ai/cli
 
 ## Point your agent at it
 
-Two transports: stdio (the default, for an agent on the same machine) and streamable HTTP (`--transport http --host 127.0.0.1 --port 8765`, served at /mcp). The HTTP server has no authentication of its own — it acts with the key in its environment for whoever reaches the port, so put your own front door in front of it.
+Two transports: stdio (the default, for an agent on the same machine) and streamable HTTP (`--transport http --host localhost --port 8765`, served at /mcp). The HTTP server has no authentication of its own — it acts with the key in its environment for whoever reaches the port, so put your own front door in front of it.
 
 ```
 # Claude Code
@@ -88,7 +88,7 @@ Resources are what an agent should read before acting; prompts are recipes it ca
 
 | resource | what it is |
 |---|---|
-| trainox://commands | every tool / command with routes, scopes, args, exit and error codes (cli/commands.json) |
+| trainox://commands | every tool / command with routes, scopes, args, exit and error codes (commands.json) |
 | trainox://guide/cli | every command, flag, scope and exit code — Markdown from the server |
 | trainox://guide/errors | every error code: meaning, cause, fix, next_action, CLI exit |
 | trainox://guide/quickstart | the first ten minutes |

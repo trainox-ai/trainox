@@ -7,8 +7,10 @@
 - Image annotation: bounding boxes and segmentation masks
 - Automatic pre-labelling, with a human review queue before anything is kept
 - Dataset organisation: projects, datasets, classes, and train/validation/test splits
+- Dataset import & export: supports YOLO-format annotation `.zip`s (`class cx cy w h .txt` + `data.yaml`) and COCO JSON as input/output dataset formats (file layouts carry no model license), kept strictly separate from permissive model training
 - Training 100% permissive models on a GPU worker across all 4 tasks: Apache-2.0 D-FINE object detection (`fast` / `balanced` / `accurate`), BSD-3-Clause Mask R-CNN v2 instance segmentation (`fast` / `balanced` / `accurate`), BSD-3-Clause MobileNetV3-Large / ConvNeXt-Tiny & MIT Scratch CNN classification, and Research Use Only medical UNet2D / ResNet34-UNet 2D/2.5D segmentation
 - Downloadable zero-pickle `.safetensors` weights and ONNX exports (`standard_onnx` across all 4 tasks + `<10 MB` `phone_pwa` FP16 on D-FINE-Nano & MobileNetV3-Large) that run anywhere under permissive licenses (Apache-2.0 / BSD-3-Clause / MIT), with `LICENSE_NOTICE.txt` & `THIRD_PARTY_LICENSES.txt` attribution and zero runtime dependency on Trainox
+- Access: invite-only pilot (request pilot access via the sign-in screen)
 - Deploy & Predict: run a trained model over a dataset, a zip of pictures or a video, with
   a cost estimate first and three result files (JSON, annotated pictures or video, CSV)
 - A REST API covering everything the interface does

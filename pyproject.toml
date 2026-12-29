@@ -1,11 +1,13 @@
-# One distribution for the doors a developer or an agent uses: the Python library (`import trainox`), the CLI
-# (`trainox …`, the same program as `python trainox_cli.py …`) and the MCP server (`trainox-mcp`).
+# One distribution for all three developer/agent doors: the Python SDK (`import trainox`),
+# the `trainox` CLI (`trainox ...`), and the `trainox-mcp` MCP server.
 #
-#   pipx install git+https://github.com/trainox-ai/trainox.git
-#   pip install  git+https://github.com/trainox-ai/trainox.git
+#   uvx trainox-mcp                                                # zero-install MCP server
+#   pipx install trainox-mcp                                       # isolated CLI + MCP server
+#   pip install trainox-mcp                                        # Python SDK + CLI + MCP
+#   pipx install git+https://github.com/trainox-ai/trainox.git     # Git fallback (Python 3.10+)
 #
-# The version is read from the library, so the wheel, `trainox --version`, `trainox-mcp --version` and the
-# server's `cli_version` can never disagree.
+# The version is read dynamically from `trainox.__version__`, so the package,
+# `trainox --version`, `trainox-mcp --version`, and `commands.json` never disagree.
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
@@ -13,14 +15,33 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "trainox-mcp"
 dynamic = ["version"]
-description = "Trainox from a terminal, a script or an AI agent: the Python SDK, the trainox CLI and the Trainox MCP server for computer-vision dataset labeling, active learning and permissive model training (.safetensors & ONNX)."
+description = "Trainox Python SDK, CLI, and MCP server for reproducible computer-vision datasets, active learning, Research Use Only medical imaging (DICOM/NIfTI), and 100% permissive model training (.safetensors & ONNX)."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Trainox", email = "support@trainox.ai" }]
 keywords = [
-  "trainox", "mcp", "model-context-protocol", "computer-vision", "yolo", "object-detection",
-  "segmentation", "annotation", "labeling", "active-learning", "dicom", "nifti", "sdk", "cli", "agents",
+  "trainox",
+  "mcp",
+  "model-context-protocol",
+  "mcp-server",
+  "computer-vision",
+  "object-detection",
+  "instance-segmentation",
+  "image-classification",
+  "dfine",
+  "sam2",
+  "owlv2",
+  "safetensors",
+  "onnx",
+  "active-learning",
+  "data-labeling",
+  "dicom",
+  "nifti",
+  "medical-imaging",
+  "python-sdk",
+  "cli",
+  "ai-agents",
 ]
 classifiers = [
   "Environment :: Console",
@@ -30,27 +51,34 @@ classifiers = [
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
   "Topic :: Scientific/Engineering :: Image Recognition",
+  "Topic :: Scientific/Engineering :: Medical Science Apps.",
 ]
 dependencies = [
-  "requests>=2.25",       # the library's only need
-  "mcp>=2.0,<3",          # the MCP server (stdio + streamable HTTP)
-  "anyio>=4",             # the server's child-process runner
-  "jsonschema>=4",        # tool arguments are checked before any command runs
+  "requests>=2.25",       # Python SDK HTTP client
+  "mcp>=2.0,<3",          # MCP server (stdio + local streamable HTTP)
+  "anyio>=4",             # async subprocess runner
+  "jsonschema>=4",        # input schema validation before running CLI commands
 ]
 
 [project.optional-dependencies]
-http = ["uvicorn>=0.27"]  # only for `trainox-mcp --transport http` (local use only)
+http = ["uvicorn>=0.27"]  # optional, only for local `trainox-mcp --transport http`
 
 [project.urls]
 Homepage = "https://trainox.ai"
 Documentation = "https://trainox.ai/guide/"
+"API Reference" = "https://trainox.ai/guide/api/"
+"MCP Guide" = "https://trainox.ai/guide/mcp/"
+"Models & Licenses" = "https://trainox.ai/guide/models-and-licenses/"
+"Integrity Changelog" = "https://trainox.ai/guide/integrity-changelog/"
 Repository = "https://github.com/trainox-ai/trainox"
+Changelog = "https://github.com/trainox-ai/trainox/releases"
 Issues = "https://github.com/trainox-ai/trainox/issues"
-"API reference" = "https://trainox.ai/guide/api/"
-"CLI reference" = "https://trainox.ai/guide/cli/"
-"MCP guide" = "https://trainox.ai/guide/mcp/"
 
 [project.scripts]
 trainox = "trainox_cli:main"
@@ -64,7 +92,7 @@ version = { attr = "trainox.__version__" }
 
 [tool.setuptools.packages.find]
 include = ["trainox_mcp*"]
-exclude = ["trainox_mcp.test_*"]
+exclude = ["trainox_mcp.test_*", "tests*"]
 
 [tool.setuptools.package-data]
 trainox_mcp = ["commands.json", "README.md"]

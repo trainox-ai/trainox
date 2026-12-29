@@ -952,9 +952,9 @@ usage: trainox_cli.py download [-h] [-p NAME] [-m NAME] [--model-id ID]
 | -p --project | take the newest model of this project |
 | -m --model | which model of that project (name, id, or 'latest'). Needs -p. See the `models` command |
 | --model-id | take this exact model by id, without naming a project (see the `models` command) |
-| -o --out | folder or .pt path (default: this folder) |
+| -o --out | folder or file path (default: . — preserves the server's .safetensors filename) |
 
-scope: read · example: python trainox_cli.py download -p helmets -o weights.pt
+scope: read · example: python trainox_cli.py download -p helmets -o .
 
 ## estimate
 
@@ -2438,23 +2438,27 @@ scope: write · example: python trainox_cli.py notifications read --all
 
 ## onboarding
 
-the getting-started checklist: show [--hide | --show]
+project- & task-scoped getting-started checklist: show [--project P] [--task T] [--hide | --show]
 
 ### onboarding show
 
-each step done or not, from what the account holds
+each step done or not, scoped to a project and task
 
 ```
-usage: trainox_cli.py onboarding show [-h] [--hide] [--show] [--key TX_KEY]
+usage: trainox_cli.py onboarding show [-h] [-p PROJECT]
+                                      [--task {detect,segment,classify,segmentation-medical}]
+                                      [--hide] [--show] [--key TX_KEY]
                                       [--base-url URL] [--debug] [--json]
 ```
 
 | option | meaning |
 |---|---|
+| -p --project | project name or id to scope progress to |
+| --task | task to check readiness for (inferred from the project when omitted) (one of: detect, segment, classify, segmentation-medical) |
 | --hide | hide the checklist in the app (write key) |
 | --show | show it in the app again (write key) |
 
-scope: read · example: python trainox_cli.py onboarding show
+scope: read · example: python trainox_cli.py onboarding show --project helmets --task detect
 
 ## pack
 

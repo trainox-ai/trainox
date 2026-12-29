@@ -1,7 +1,7 @@
 """
 Recipes for agents — ONE source for the MCP prompts (`prompts/list`, `prompts/get`) and the generated page
 `/guide/recipes/`. Ten of them, each a numbered sequence of real tools, and each with a `proof`: the test or
-walkthrough that runs that sequence, so a recipe cannot quietly stop working. Automated tests check that
+walkthrough that runs that sequence, so a recipe cannot quietly stop working. `test_agent_docs_v102.py` checks that
 every tool named here exists in the command table and that every `proof` file exists and mentions what it proves.
 """
 from __future__ import annotations

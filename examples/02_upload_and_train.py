@@ -37,9 +37,11 @@ def main() -> int:
     ap.add_argument("project", help="project name (created when it does not exist)")
     ap.add_argument("--labels", default="", help="YOLO .txt folder, data.yaml or a CSV to import after the upload")
     ap.add_argument("--epochs", type=int, default=50)
-    ap.add_argument("--variant", default="n", choices=["n", "s", "m", "l", "x"], help="model size (n = fastest)")
+    ap.add_argument("--variant", default="fast",
+                    choices=["fast", "balanced", "accurate", "n", "s", "m", "l", "x"],
+                    help="permissive D-FINE tier (fast = D-FINE-Nano, balanced = D-FINE-Small, accurate = D-FINE-Large)")
     ap.add_argument("--max-credits", type=int, default=0, help="refuse to start above this price (0 = no limit)")
-    ap.add_argument("--out", default="./models", help="where to save the trained .pt weights")
+    ap.add_argument("--out", default=".", help="folder (preserves server .safetensors filename) or explicit file path")
     ap.add_argument("--yes", action="store_true", help="actually start training (spends credits)")
     args = ap.parse_args()
 
@@ -61,7 +63,7 @@ def main() -> int:
     else:
         print("[2/5] no --labels given; using the labels already in the project")
 
-    print(f"[3/5] price quote: {args.epochs} epochs, YOLO variant '{args.variant}' (free)")
+    print(f"[3/5] price quote: {args.epochs} epochs, permissive D-FINE tier '{args.variant}' (free)")
     est = tx.estimate(up.project_id, epochs=args.epochs, variant=args.variant, task="detect")
     print(f"      ready={est.ready}  credits={est.credits}  ~{est.gpu_minutes:.0f} GPU min  "
           f"labelled={est.images_labeled}/{est.images_total}  classes={est.classes}  "

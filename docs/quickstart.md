@@ -6,9 +6,9 @@ Two quick starts: one for a person at a terminal, one for an agent that has noth
 
 ## For a person: from pictures to a trained model
 
-- Create a project (one per problem), add a dataset, upload pictures — a folder, or a YOLO zip that brings its labels.
-- Label a few hundred pictures in the Label studio (boxes) or the Seg studio (outlines); let Auto-label / Auto-segment propose the rest and review them.
-- Split into train / validation / test on purpose; Train; watch it in Activity; download the weights or run Predict on new pictures or a video.
+- Create a project (one per problem), add a dataset, upload pictures — a folder, or a YOLO-format annotation .zip that brings its labels.
+- Label a few hundred pictures in the Label studio (boxes or picture-level classes) or the Seg studio (outlines); let Auto-label / Auto-segment propose the rest and review them.
+- Split into train / validation / test on purpose; train a permissive model (D-FINE, Mask R-CNN v2, MobileNetV3/ConvNeXt, or UNet2D/ResNet34-UNet); watch it in Activity; download the .safetensors weights (or export ONNX) or run Predict on new pictures or a video.
 
 Install the full SDK, `trainox` CLI and `trainox-mcp` MCP server from https://github.com/trainox-ai/trainox (Python 3.10+; includes copy-paste editor configs and runnable examples) with `pipx install git+https://github.com/trainox-ai/trainox.git` (`pip install git+https://github.com/trainox-ai/trainox.git` also works), or fetch the two standalone files directly with curl below:
 
@@ -19,12 +19,12 @@ pip install requests
 curl -O https://trainox.ai/cli/trainox.py   # the library
 curl -O https://trainox.ai/cli/trainox_cli.py
 python trainox_cli.py login tx_live_…   # the key from Settings → API keys (scope: run)
-python trainox_cli.py upload ./photos -p helmets      # a folder of pictures; a YOLO zip brings its labels
+python trainox_cli.py upload ./photos -p helmets      # a folder of pictures; a YOLO-format zip brings its labels
 python trainox_cli.py classes add -p helmets helmet
 python trainox_cli.py label open 501 --open           # draw in the studio
 python trainox_cli.py estimate -p helmets --epochs 50
 python trainox_cli.py train -p helmets --epochs 50 -y # spends credits; watch it
-python trainox_cli.py download -p helmets -o weights.pt
+python trainox_cli.py download -p helmets -o .        # preserves server .safetensors filename
 python trainox_cli.py predict -p helmets ./new-photos -y
 python trainox_cli.py results 702 -o ./out
 ```
@@ -44,7 +44,7 @@ python trainox_cli.py labels add-polygon 502 --class 12 --points "0.1,0.1 0.5,0.
 python trainox_cli.py estimate -p helmets --epochs 20 --json
 python trainox_cli.py train -p helmets --epochs 20 -y --no-wait --json   # → a job id
 python trainox_cli.py status --job 801 --json                 # poll; exit 3 when it failed
-python trainox_cli.py download -p helmets -o weights.pt
+python trainox_cli.py download -p helmets -o .                                 # preserves server .safetensors filename
 python trainox_cli.py predict -p helmets ./new-photos -y --json
 python trainox_cli.py results 802 --json
 ```
@@ -60,7 +60,7 @@ cls = tx.create_class(p["id"], "helmet")
 tx.add_box(img["id"], cls["id"], 0.5, 0.5, 0.2, 0.3)
 job = tx.train(p["id"], epochs=20)
 tx.wait_for(job["id"])
-tx.download_model(project_id=p["id"], out="weights.pt")
+tx.download_model(tx.latest_model(p["id"])["id"], ".")  # preserves server .safetensors filename
 ```
 
 ## From zero to a detection in 5 minutes

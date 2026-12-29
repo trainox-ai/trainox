@@ -16,7 +16,7 @@ python examples/01_whoami_and_health.py
 | Script | What it does | Key scope | Spends credits |
 |---|---|---|---|
 | [`01_whoami_and_health.py`](01_whoami_and_health.py) | server health, SDK/server version, key scope, credit ceiling, balance | `read` | no |
-| [`02_upload_and_train.py`](02_upload_and_train.py) | resumable folder upload → optional YOLO label import → quote → train YOLO → download `.pt` | `run` | with `--yes` |
+| [`02_upload_and_train.py`](02_upload_and_train.py) | resumable folder upload → optional YOLO-format label import → quote → train permissive D-FINE → download `.safetensors` (`-o .`) | `run` | with `--yes` |
 | [`03_active_learning_auto_label.py`](03_active_learning_auto_label.py) | natural-language search → "label next" ranking → auto-label with your model → approve above a confidence line | `run` | with `--yes` |
 | [`04_detect_api.py`](04_detect_api.py) | the public detect API: one picture (file or URL) → job → detections and result files | `run` | yes (flat, per image) |
 | [`05_medical_dicom_nifti.py`](05_medical_dicom_nifti.py) | DICOM / NIfTI import with server-side de-identification, report, release — **research use only** | `write` | with `--yes` |

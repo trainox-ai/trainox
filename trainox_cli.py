@@ -1885,7 +1885,7 @@ def _fetch(tx: Trainox, artifact_id: int, out: str) -> int:
         say("")
     say(f"Saved to {path}  ({time.time() - started:.0f}s)")
     # V104.10 — an EXPORTED model is only half a deliverable without its sidecar (the class order, the picture size,
-    # the thresholds): it is saved next to the file. A trained .pt has none, and that is not an error.
+    # the thresholds): it is saved next to the file. A trained .safetensors model has none, and that is not an error.
     try:
         side = tx.download_model_sidecar(artifact_id, os.path.dirname(path) or ".")
         say(f"Saved the sidecar to {side}")
@@ -4450,19 +4450,37 @@ def cmd_invites(args) -> int:
 
 
 def cmd_onboarding(args) -> int:
-    """V101 F9 — `onboarding show [--hide | --show]`: the getting-started checklist from what the account holds."""
+    """V101 F9 / V132 — `onboarding show [--project P] [--task T] [--hide | --show]`: project- and
+    task-scoped getting-started / guided continuation state."""
     tx = client(args)
     if args.hide or args.show:
         out = tx.onboarding_set_dismissed(bool(args.hide))
     else:
-        out = tx.onboarding()
+        pid = None
+        if getattr(args, "project", None):
+            pid = tx.resolve_project(args.project)["id"]
+        out = tx.onboarding(project_id=pid, task=getattr(args, "task", None))
     if emit_json(args, out):
         return OK
-    say(f"Getting started · {out.get('done', 0)} of {out.get('total', 0)} done"
-        + (" · hidden in the app" if out.get("dismissed") else ""))
+    proj = out.get("project") if isinstance(out.get("project"), dict) else None
+    header = f"Getting started · {out.get('done', 0)} of {out.get('total', 0)} done"
+    if proj:
+        header += f" · project={proj.get('name')} ({out.get('task') or proj.get('task_type')})"
+    if out.get("dismissed"):
+        header += " · hidden in the app"
+    say(header)
+    if out.get("ruo_notice"):
+        say(f"  [RUO] {out['ruo_notice']}")
     for st in out.get("steps") or []:
         mark = "x" if st.get("done") else (">" if st.get("id") == out.get("current") else " ")
-        say(f"  [{mark}] {st['title']}" + ("" if st.get("done") else f" — {st.get('why', '')}"))
+        detail = ""
+        if not st.get("done"):
+            g = st.get("guidance") if isinstance(st.get("guidance"), dict) else None
+            detail = f" — {(g or {}).get('message') or st.get('why', '')}"
+        say(f"  [{mark}] {st['title']}{detail}")
+    blocker = out.get("blocker") if isinstance(out.get("blocker"), dict) else None
+    if blocker and not out.get("complete"):
+        say(f"  next action: {blocker.get('next_action') or blocker.get('deep_link')}")
     say(out.get("next_step", ""))
     return OK
 
@@ -4677,7 +4695,7 @@ COMMAND_META = {
     # V102 P9 — V101 F5 / F13 became real verbs when `models` became a group; their scopes were always read
     "models compare": ("read", "python trainox_cli.py models compare 66 67 -p helmets"),
     "models zoo": ("read", "python trainox_cli.py models zoo"),
-    "download": ("read", "python trainox_cli.py download -p helmets -o weights.pt"),
+    "download": ("read", "python trainox_cli.py download -p helmets -o ."),
     "predict": ("run", "python trainox_cli.py predict -p helmets --folder ./photos -y"),
     "detect": ("run", "python trainox_cli.py detect -p helmets -i ./one.jpg"),
     "runs": ("read", "python trainox_cli.py runs -p helmets"),
@@ -4705,7 +4723,7 @@ COMMAND_META = {
     "active show": ("read", "python trainox_cli.py active show 12 -p helmets --json"),
     "active dismiss": ("write", "python trainox_cli.py active dismiss 12 -p helmets --image 501 --kind class_mismatch --label 77"),
     "augment preview": ("read", "python trainox_cli.py augment preview -p helmets --images 501,502 --augment light -o ./preview"),
-    "onboarding show": ("read", "python trainox_cli.py onboarding show"),
+    "onboarding show": ("read", "python trainox_cli.py onboarding show --project helmets --task detect"),
     "sample create": ("write", "python trainox_cli.py sample create --wait --kind classes"),
     "catalog": ("read", "python trainox_cli.py catalog --json"),
     "review list": ("read", "python trainox_cli.py review list -p helmets --status needs_review"),
@@ -7419,7 +7437,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="take this exact model by id, without naming a "
                         "project (see the `models` command)")
     s.add_argument("-o", "--out", default=".", metavar="PATH",
-                   help="folder or .pt path (default: this folder)")
+                   help="folder or file path (default: . — preserves the server's .safetensors filename)")
     add_common(s)
     s.set_defaults(run=cmd_download)
 
@@ -8115,13 +8133,19 @@ def build_parser() -> argparse.ArgumentParser:
     add_idem(c)
     c.set_defaults(run=cmd_active)
 
-    ob = subs.add_parser("onboarding", help="the getting-started checklist: show [--hide | --show]")
+    ob = subs.add_parser("onboarding", help="project- & task-scoped getting-started checklist: show [--project P] [--task T] [--hide | --show]")
     obv = ob.add_subparsers(dest="verb")
-    c = obv.add_parser("show", help="each step done or not, from what the account holds")
+    c = obv.add_parser("show", help="each step done or not, scoped to a project and task")
+    c.add_argument("-p", "--project", default=None, help="project name or id to scope progress to")
+    c.add_argument("--task", choices=["detect", "segment", "classify", "segmentation-medical"], default=None,
+                   help="task to check readiness for (inferred from the project when omitted)")
     c.add_argument("--hide", action="store_true", help="hide the checklist in the app (write key)")
     c.add_argument("--show", action="store_true", help="show it in the app again (write key)")
     add_common(c)
     c.set_defaults(run=cmd_onboarding)
+    ob.add_argument("-p", "--project", default=None, help="project name or id to scope progress to")
+    ob.add_argument("--task", choices=["detect", "segment", "classify", "segmentation-medical"], default=None,
+                    help="task to check readiness for (inferred from the project when omitted)")
     add_common(ob)
     ob.set_defaults(run=cmd_onboarding, verb="show", hide=False, show=False)
     sp = subs.add_parser("sample", help="sample projects: create [--kind shapes|classes|slices] (synthetic, labeled, "

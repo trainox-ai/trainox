@@ -41,13 +41,14 @@ GET  <outputs[].url>                                            → the file (a 
 | GET | /api/v1/jobs/admin/early-access/ | browser | Staff only: list early-access requests (GET) or manually invite an email (POST). |
 | POST | /api/v1/jobs/admin/early-access/ | browser | Staff only: list early-access requests (GET) or manually invite an email (POST). |
 | PATCH | /api/v1/jobs/admin/early-access/{pk}/ | browser | Staff only: update status of an early-access request, optionally email or block domain/MX. |
+| GET | /api/v1/jobs/admin/funnel-ops/ | browser | V132 — staff-only human telemetry summary (API keys refused 403 via the API-key scope policy). |
 | GET | /api/v1/jobs/admin/jobs/ | browser | Every user's jobs, newest first, with live metrics on the running ones. |
 | POST | /api/v1/jobs/admin/jobs/{pk}/cancel/ | browser | Cancel ANY user's job. `?force=1` marks it canceled immediately and. |
 | GET | /api/v1/jobs/admin/patterns/ | browser | Staff only: suspicious patterns around free credits — accounts from one address, brand-new admins, projects that changed owner more than once, the same model uploaded by several accounts, new members at their cap. Read-only; masked e-mails; nothing is blocked. |
 | POST | /api/v1/jobs/admin/patterns/review/ | browser | Staff only: {key, note} — mark one report row reviewed, with a note other staff read. |
 | GET | /api/v1/jobs/admin/users/ | browser | Users, grouped-by-email with their projects inside. |
 | GET | /api/v1/jobs/admin/users/{pk}/ | browser | One user, completely. ?jobs= how many job rows (default 100, max 500). |
-| POST | /api/v1/jobs/admin/users/{pk}/grant/ | browser | Staff-only (human session only; denied to all API keys by apikeys/scope.py):. |
+| POST | /api/v1/jobs/admin/users/{pk}/grant/ | browser | Staff-only (human session only; denied to all API keys by the API-key scope policy):. |
 | GET | /api/v1/jobs/admin/whoami/ | browser | Cheap gate for the frontend: any logged-in user may ask, staff get True. |
 | GET | /api/v1/jobs/admin/workers/ | browser | One row per worker that has heart-beat in the last ~90s, with its live. |
 | GET | /api/v1/jobs/medical-{iid}/ | read | V100 T3 — GET /jobs/medical-<n>/: a medical import in the job shape the Activity page reads. |
@@ -636,8 +637,8 @@ GET  <outputs[].url>                                            → the file (a 
 
 | method | path | scope | what it does |
 |---|---|---|---|
-| GET | /api/v1/onboarding/ | read | The getting-started checklist: each step is done or not from what the account holds right now (project,. |
-| PATCH | /api/v1/onboarding/ | write | The getting-started checklist: each step is done or not from what the account holds right now (project,. |
+| GET | /api/v1/onboarding/ | read | The getting-started & guided-continuation state, computed live from the project and task. |
+| PATCH | /api/v1/onboarding/ | write | The getting-started & guided-continuation state, computed live from the project and task. |
 
 ## predict-runs
 

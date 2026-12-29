@@ -10,7 +10,7 @@ The tool names are the MCP names; on the command line the same step is `trainox 
 
 project → pictures → classes → labels → estimate → train (D-FINE Apache-2.0 fast|balanced|accurate) → wait → download (.safetensors). Nothing is spent before `trainox_estimate` says what it costs.
 
-MCP prompt: first_model · arguments: project, epochs (optional) · proved by: scripts/agent_walkthrough_mcp_v102.py, cli/test_product_cli_v101.py
+MCP prompt: first_model · arguments: project, epochs (optional)
 
 ```
 1. trainox_doctor — the server, the key and the versions, before anything else
@@ -28,7 +28,7 @@ MCP prompt: first_model · arguments: project, epochs (optional) · proved by: s
 
 the health report, then the pictures behind one finding, then the fix, then the re-check. A finding counts its own unit (boxes, masks, pictures) and carries a saved list you can open.
 
-MCP prompt: check_the_data · arguments: project · proved by: scripts/agent_walkthrough_mcp_v102.py, test_health_gallery_v1013.py
+MCP prompt: check_the_data · arguments: project
 
 ```
 1. trainox_health_refresh {project: $project} — a job; the report comes back with findings by severity
@@ -44,7 +44,7 @@ MCP prompt: check_the_data · arguments: project · proved by: scripts/agent_wal
 
 auto-labelling writes SUGGESTIONS, never labels: nothing is a label until `trainox_approve` accepts it.
 
-MCP prompt: auto_label_and_review · arguments: project, threshold (optional) · proved by: scripts/agent_walkthrough_v101.py, cli/test_review_v82.py
+MCP prompt: auto_label_and_review · arguments: project, threshold (optional)
 
 ```
 1. trainox_models {project: $project} — pick a model, or 'latest'
@@ -60,7 +60,7 @@ MCP prompt: auto_label_and_review · arguments: project, threshold (optional) ·
 
 the plan is a free dry run (OWLv2 Apache-2.0 open-vocabulary + SAM 2.1): the objects, the attributes, the relations it can check by position, and the words it cannot check at all. Read it before spending.
 
-MCP prompt: describe_and_find · arguments: project, prompt · proved by: scripts/agent_walkthrough_mcp_v102.py, test_prompt_api_v102.py
+MCP prompt: describe_and_find · arguments: project, prompt
 
 ```
 1. trainox_autolabel {project: $project, prompt: $prompt, plan_only: true} — no job, no credits
@@ -74,7 +74,7 @@ MCP prompt: describe_and_find · arguments: project, prompt · proved by: script
 
 scores measured on different test pictures cannot be compared, so the split is frozen and the version is a byte-reproducible snapshot with a fingerprint.
 
-MCP prompt: split_and_version · arguments: project, ratio (optional) · proved by: scripts/agent_walkthrough_mcp_v102.py, test_versions_v101.py
+MCP prompt: split_and_version · arguments: project, ratio (optional)
 
 ```
 1. trainox_split_state {project: $project} — what the splits hold now
@@ -88,7 +88,7 @@ MCP prompt: split_and_version · arguments: project, ratio (optional) · proved 
 
 a folder, a zip or a video is a job; the results stay on the server for a while and `trainox_results` says until when.
 
-MCP prompt: predict_and_fetch · arguments: project, source · proved by: cli/test_predict_batch_v94.py, test_public_api_v94.py
+MCP prompt: predict_and_fetch · arguments: project, source
 
 ```
 1. trainox_predict {project: $project, folder: $source, yes: true, no_wait: true} — or image / zip / video / dataset
@@ -101,7 +101,7 @@ MCP prompt: predict_and_fetch · arguments: project, source · proved by: cli/te
 
 free, and a job: the archive is built on the server and kept for a while.
 
-MCP prompt: export_the_dataset · arguments: project, format (optional) · proved by: cli/test_product_cli_v101.py, test_examples_v75.py
+MCP prompt: export_the_dataset · arguments: project, format (optional)
 
 ```
 1. trainox_export {project: $project, format: $format, no_wait: true, idempotency_key: '<id>'} — a job id (an identical export already on its way is reused)
@@ -114,7 +114,7 @@ MCP prompt: export_the_dataset · arguments: project, format (optional) · prove
 
 a role decides what a member may do; spending is per person, with a monthly cap; every change to the project is in the activity log.
 
-MCP prompt: share_a_project · arguments: project, email, role (optional) · proved by: scripts/agent_walkthrough_mcp_v102.py, test_team_audit_v1011.py
+MCP prompt: share_a_project · arguments: project, email, role (optional)
 
 ```
 1. trainox_members_invite {project: $project, email: $email, role: $role} — the address comes back masked
@@ -129,7 +129,7 @@ MCP prompt: share_a_project · arguments: project, email, role (optional) · pro
 
 a medical project de-identifies DICOM headers by whitelist on the server, reports what it dropped, and keeps the original out of storage. Research use only, no clinical claim.
 
-MCP prompt: medical_import · arguments: project, archive · proved by: test_medical_dicom_v96.py, cli/test_docs_v83.py
+MCP prompt: medical_import · arguments: project, archive
 
 ```
 1. trainox_project_modality {project: $project, modality: 'xray'} — or ct, mri, ultrasound, pathology
@@ -144,7 +144,7 @@ MCP prompt: medical_import · arguments: project, archive · proved by: test_med
 
 V102 P4: a volume is a stack of stored slices. Look at it in three planes, draw one mask, carry it along the stack, confirm what is right, and read the volume in mm³ — or export the masks as NIfTI / DICOM-SEG.
 
-MCP prompt: label_a_ct_volume · arguments: project, series · proved by: test_series_3d_v102.py, test_propagate_v102.py, test_export_masks_v102.py
+MCP prompt: label_a_ct_volume · arguments: project, series
 
 ```
 1. trainox_series_view {series_id: $series, project: $project} — the geometry, the three planes, what is measurable
@@ -162,7 +162,7 @@ MCP prompt: label_a_ct_volume · arguments: project, series · proved by: test_s
 
 V102 P6: one document per trained model with the dataset version and its hashes, the split fingerprint, the training configuration, the metrics, a Methods paragraph and a BibTeX entry — plus a datasheet for the data itself. Byte-stable, and verifiable later.
 
-MCP prompt: write_the_methods_section · arguments: project, model · proved by: test_pack_v102.py
+MCP prompt: write_the_methods_section · arguments: project, model
 
 ```
 1. trainox_datasheet_set {version_ref: <version id>, project: $project, set: ['licence=CC-BY-4.0', 'source=...']} — only the owner knows these; what is not typed prints as "not stated"
@@ -176,7 +176,7 @@ MCP prompt: write_the_methods_section · arguments: project, model · proved by:
 
 V102 P5 — the same pictures, read blind by 2-5 members; the disagreement measured (kappa, IoU, Dice), the resolution written as ordinary gold labels, the gold set promoted as the test-split candidate. Blindness is the server's: nobody can read another seat's labels while the set is open.
 
-MCP prompt: reader_agreement_gold · arguments: project, set (optional) · proved by: test_readers_v102.py
+MCP prompt: reader_agreement_gold · arguments: project, set (optional)
 
 ```
 1. trainox_readers_create {project: $project, name: '…', dataset: 'train', reader: [<user id>, <user id>]} — 2-5 members, any role; the picture list freezes here
@@ -193,7 +193,7 @@ MCP prompt: reader_agreement_gold · arguments: project, set (optional) · prove
 
 the order of checks when a call fails: reachability, the key, the job, the code.
 
-MCP prompt: troubleshoot · arguments: none · proved by: cli/test_discipline_v102.py, cli/trainox_mcp/test_mcp_v102.py
+MCP prompt: troubleshoot · arguments: none
 
 ```
 1. trainox_doctor — exit 7 the server cannot be reached (retry later; running jobs survive), 6 the key, role or terms, 1 the key was refused
@@ -207,7 +207,7 @@ MCP prompt: troubleshoot · arguments: none · proved by: cli/test_discipline_v1
 
 A DICOMweb server (Orthanc, dcm4chee) connected read-only; one series fetched and pushed through the SAME medical import an upload gets — whitelist de-identification, the report, your release. The secret lives in your environment, is sealed at rest, and is never answered back.
 
-MCP prompt: connect_your_pacs · arguments: project, pacs_url · proved by: test_sources_v102.py
+MCP prompt: connect_your_pacs · arguments: project, pacs_url
 
 ```
 1. trainox_source_add {name: 'the PACS', project: $project, kind: 'dicomweb', url: $pacs_url} — the address must be public: private and metadata ranges are refused (host_not_allowed)
@@ -225,7 +225,7 @@ MCP prompt: connect_your_pacs · arguments: project, pacs_url · proved by: test
 
 Inspect the approved 100% permissive catalog (Apache-2.0 / BSD-3-Clause / MIT, zero Objects365) and verify an individual trained model's commercial, RUO, phone-demo, and attribution rights before embedding or publishing.
 
-MCP prompt: check_model_rights · arguments: project, model · proved by: test_v130a_permissive_foundation.py
+MCP prompt: check_model_rights · arguments: project, model
 
 ```
 1. trainox_models_capabilities {task: 'detect'} — inspect approved permissive families, tiers, licenses, and action matrix

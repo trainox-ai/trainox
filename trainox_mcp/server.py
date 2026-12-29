@@ -181,6 +181,6 @@ async def serve_stdio(settings: Optional[Settings] = None) -> None:
         await server.run(read, write, server.create_initialization_options())
 
 
-def http_app(settings: Optional[Settings] = None, *, path: str = "/mcp", host: str = "127.0.0.1", json_response: bool = False):
+def http_app(settings: Optional[Settings] = None, *, path: str = "/mcp", host: str = "localhost", json_response: bool = False):
     server = build_server(settings)
     return server.streamable_http_app(streamable_http_path=path, host=host, json_response=json_response, stateless_http=False)

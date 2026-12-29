@@ -1,12 +1,17 @@
 # Trainox — SDK, CLI and MCP server
 
 **Trainox is a developer-first computer-vision dataset studio.** Label images with **SAM 2.1 Smart Select**, search your
-datasets in **natural language**, run **active learning** to label the right images first, and **train and export
-permissive detection, instance-segmentation, classification, and medical-segmentation models (.safetensors & ONNX)**, with native **DICOM / NIfTI medical imaging** support (research use only).
+datasets in **natural language (CLIP)**, pre-label with **OWLv2** and **active learning**, and **train and export 100%
+permissive detection (`D-FINE`), instance-segmentation (`Mask R-CNN v2`), classification (`MobileNetV3-Large` /
+`ConvNeXt-Tiny`), and medical-segmentation (`UNet2D` / `ResNet34-UNet`) models (`.safetensors` & ONNX)**, with native
+**DICOM / NIfTI medical imaging** support (research use only).
+
+Trainox supports importing **YOLO-format annotation ZIPs** (`class cx cy w h .txt` + `data.yaml`) and **COCO JSON**
+as dataset input formats while training exclusively on permissive (`Apache-2.0`, `BSD-3-Clause`, `MIT`) engines.
 
 This repository is the open-source client side of [Trainox](https://trainox.ai): the **Python SDK**, the **`trainox`
-CLI**, the **`trainox-mcp` MCP server** for AI agents, copy-paste MCP configs, runnable examples and a Markdown
-mirror of the docs. MIT-licensed.
+CLI**, the **`trainox-mcp` MCP server** (`247` tools) for AI agents, copy-paste MCP configs for 7 agent hosts,
+runnable examples, and a Markdown mirror of the docs. MIT-licensed.
 
 | | |
 |---|---|
@@ -21,33 +26,50 @@ mirror of the docs. MIT-licensed.
 
 ## 30-second quickstart
 
+Install from PyPI (Python 3.10+):
+
 ```bash
-pipx install git+https://github.com/trainox-ai/trainox.git   # installs `trainox`, `trainox-mcp` and the SDK
-export TRAINOX_API_KEY=tx_live_...                            # https://app.trainox.ai → Settings → API keys
-trainox doctor                                                # checks Python, server, versions, clock and key
-trainox whoami                                                # what this key may do, and the balance
+# Option 1: zero-install MCP server with uvx
+uvx trainox-mcp --version
+
+# Option 2: isolated global CLI + MCP server with pipx
+pipx install trainox-mcp
+
+# Option 3: Python SDK + CLI + MCP in a project virtual environment
+pip install trainox-mcp
+
+# Git fallback (install directly from GitHub)
+pipx install git+https://github.com/trainox-ai/trainox.git
 ```
 
-Train a first model:
+Authenticate and check your setup:
 
 ```bash
-trainox upload ./photos -p helmets              # a folder of images (a YOLO zip brings its labels)
-trainox estimate -p helmets --epochs 50         # free price quote
-trainox train -p helmets --epochs 50 -y         # spends credits; follows the job
-trainox download -p helmets -o weights.pt       # your .pt weights, no runtime dependency on Trainox
+export TRAINOX_API_KEY=tx_live_...          # https://app.trainox.ai → Settings → API keys
+trainox doctor                              # checks Python, server, versions, clock, and key
+trainox whoami                              # what this key may do, and the credit balance
 ```
 
-Give an AI agent the same powers:
+Train a first permissive model (importing either plain images or a YOLO-format annotation ZIP):
 
 ```bash
+trainox upload ./photos -p helmets          # folder of images (or a YOLO-format annotation zip)
+trainox estimate -p helmets --epochs 50     # free price quote
+trainox train -p helmets --epochs 50 -y     # trains permissive D-FINE (.safetensors); follows the job
+trainox download -p helmets -o .            # preserves server's .safetensors filename (zero runtime lock-in)
+```
+
+Give an AI agent the same powers (Claude Code 1-liner):
+
+```bash
+claude mcp add trainox -e TRAINOX_API_KEY=$TRAINOX_API_KEY -- uvx trainox-mcp
+# or, after `pipx install trainox-mcp`:
 claude mcp add trainox -e TRAINOX_API_KEY=$TRAINOX_API_KEY -- trainox-mcp
 ```
 
-`pip install git+https://github.com/trainox-ai/trainox.git` works too (Python 3.10+).
-
 ## Four equal doors
 
-Everything Trainox does is reachable four ways, with the same names, the same scopes and the same error catalog
+Everything Trainox does is reachable four ways, with the same names, the same scopes, and the same error catalog
 (`{code, message, hint, next_action}`):
 
 | Door | Use it from | Start here |
@@ -55,7 +77,7 @@ Everything Trainox does is reachable four ways, with the same names, the same sc
 | **REST API** | any language, `X-API-Key: tx_live_…` | [API reference](https://trainox.ai/guide/api/) · [OpenAPI](https://trainox.ai/api/v1/openapi.json) |
 | **CLI** — `trainox` | a terminal, shell scripts, CI | [`AGENT.md`](AGENT.md) · [CLI reference](https://trainox.ai/guide/cli/) |
 | **Python SDK** — `trainox.py` | Python programs and notebooks | [`examples/`](examples/) · [Python reference](https://trainox.ai/guide/python/) |
-| **MCP server** — `trainox-mcp` | Claude, Cursor, Windsurf and any MCP client | [`mcp/`](mcp/) · [MCP guide](https://trainox.ai/guide/mcp/) |
+| **MCP server** — `trainox-mcp` | Claude Desktop, Claude Code, Cursor, Windsurf, VS Code Copilot, Cline, Gemini CLI | [`mcp/`](mcp/) · [MCP guide](https://trainox.ai/guide/mcp/) |
 
 ```python
 import os
@@ -64,25 +86,26 @@ from trainox import Trainox, TrainoxError
 tx = Trainox(api_key=os.environ["TRAINOX_API_KEY"])          # https://trainox.ai/api/v1 by default
 try:
     up = tx.upload_folder("./photos", "helmets")              # resumable; finds or creates the project
-    quote = tx.estimate(up.project_id, epochs=50)              # free
+    quote = tx.estimate(up.project_id, epochs=50)             # free
     print(quote.credits, quote.ready, quote.reasons)
 except TrainoxError as e:
-    print(e.code, e.message, e.hint)                           # every failure is a sentence plus a fix
+    print(e.code, e.message, e.hint)                          # every failure is a sentence plus a fix
 ```
 
 ## What you can do
 
-- **Label:** boxes, outlines, and image classes in the browser, SAM 2.1 Smart Select, auto-label and auto-segment into a **review queue**,
-  with nothing kept until a person approves it.
-- **Find:** natural-language search ("a forklift at night"), look-alikes of one image, near-duplicates, and the most
-  diverse images to label first.
+- **Label:** boxes, outlines, and image classes in the browser, SAM 2.1 Smart Select, OWLv2 open-vocabulary auto-label,
+  and auto-segment into a **review queue**, with nothing kept until a person approves it.
+- **Find:** natural-language CLIP search ("a forklift at night"), look-alikes of one image, near-duplicates, and the
+  most diverse images to label first.
 - **Active learning:** "label next" ranks the images your model would learn most from; "label mistakes" finds labels
   that are probably wrong.
-- **Train:** 100% permissive models (Apache-2.0 / BSD-3-Clause / MIT — D-FINE, Mask R-CNN v2, MobileNetV3/ConvNeXt,
-  UNet2D/ResNet34-UNet 2.5D) on managed GPUs with validation-locked thresholds, price quotes before spend, frozen
-  dataset versions, train/val/test splits, and fine-tuning.
-- **Ship:** download zero-pickle `.safetensors` weights with license attribution, export to ONNX (including
-  `< 10 MB` phone-ready classifiers), batch-predict over images, zips, or video, or call the flat-priced **detect API**.
+- **Train:** 100% permissive models (`Apache-2.0` / `BSD-3-Clause` / `MIT` — `D-FINE`, `Mask R-CNN v2`,
+  `MobileNetV3-Large`/`ConvNeXt-Tiny`, `UNet2D`/`ResNet34-UNet` 2.5D) on managed GPUs with validation-locked thresholds,
+  price quotes before spend, frozen dataset versions, train/val/test splits, and fine-tuning.
+- **Ship:** download zero-pickle `.safetensors` weights (`trainox download -p <project> -o .`) with `LICENSE_NOTICE.txt`
+  attribution, export to ONNX (including `< 10 MB` `phone_pwa` FP16 models), batch-predict over images, zips, or video,
+  or call the flat-priced **detect API**.
 - **Medical imaging (research use only):** DICOM and NIfTI import with automatic server-side de-identification,
   series and volume views, mask propagation across slices, blind multi-reader studies, and evaluation reports for papers.
 
@@ -92,7 +115,7 @@ Every API key has one fixed scope and an optional credit ceiling:
 
 | Scope | Allows | Examples |
 |---|---|---|
-| `read` | look | list projects, images, labels and jobs; price quotes; search |
+| `read` | look | list projects, images, labels, and jobs; price quotes; search; download weights |
 | `write` | `read` + change your data | create projects, upload images, add labels, approve suggestions |
 | `run` | `write` + spend credits | train, auto-label, active-learning checks, predict, detect |
 
@@ -109,7 +132,7 @@ Every API key has one fixed scope and an optional credit ceiling:
 | [`trainox_mcp/`](trainox_mcp/) | the `trainox-mcp` MCP server: every CLI command as a tool, plus resources and recipe prompts |
 | [`commands.json`](commands.json) | the machine-readable command catalog (commands, args, scopes, routes, exit codes, MCP schemas) |
 | [`AGENT.md`](AGENT.md) | complete CLI reference written for AI agents |
-| [`mcp/`](mcp/) | MCP configs for Claude Desktop, Claude Code, Cursor and Windsurf |
+| [`mcp/`](mcp/) | copy-paste stdio MCP configs for Claude Desktop, Claude Code, Cursor, Windsurf, VS Code Copilot, Cline, and Gemini CLI |
 | [`examples/`](examples/) | runnable SDK scripts: health, upload & train, active learning, detect API, DICOM/NIfTI |
 | [`docs/`](docs/) | Markdown mirror of https://trainox.ai/guide/ and `llms.txt` |
 
@@ -128,3 +151,5 @@ Every API key has one fixed scope and an optional credit ceiling:
 - Vulnerabilities: see [`SECURITY.md`](SECURITY.md)
 - License: [MIT](LICENSE). It covers this repository (SDK, CLI, MCP server, examples, docs). The hosted Trainox service is
   governed by its terms at https://trainox.ai.
+
+<!-- mcp-name: io.github.trainox-ai/trainox-mcp -->

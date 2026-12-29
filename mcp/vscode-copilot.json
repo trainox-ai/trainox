@@ -1,0 +1,20 @@
+{
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "trainox_api_key",
+      "description": "Trainox API key (https://app.trainox.ai -> Settings -> API keys)",
+      "password": true
+    }
+  ],
+  "servers": {
+    "trainox": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["trainox-mcp"],
+      "env": {
+        "TRAINOX_API_KEY": "${input:trainox_api_key}"
+      }
+    }
+  }
+}

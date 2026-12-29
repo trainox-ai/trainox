@@ -361,9 +361,9 @@ python trainox_cli.py backup -p "NAME" -o DIR [--no-images]
 ### `download` — a trained model
 
 ```bash
-python trainox_cli.py download -p "NAME" -o DIR                # newest usable model
-python trainox_cli.py download -p "NAME" -m "Qr v2" -o DIR      # one of them, by name
-python trainox_cli.py download --model-id 27 -o DIR            # by bare id, no -p
+python trainox_cli.py download -p "NAME" -o .                 # newest usable model (preserves server .safetensors filename)
+python trainox_cli.py download -p "NAME" -m "Qr v2" -o DIR    # one of them, by name
+python trainox_cli.py download --model-id 27 -o DIR           # by bare id, no -p
 ```
 
 ### `predict` — run a model over pictures (`run`)
@@ -766,7 +766,7 @@ python trainox_cli.py cancel 488 -y
 * `--kind`: `train`, `auto_label`, `auto_segment`, `predict`,
   `export_dataset`, `import_dataset`
 * `models -p NAME --activate ID` chooses the project's active model (`none` clears it); `models -p NAME --upload
-  weights.pt` adds your own .pt as a model (`set_active_model`, `upload_model`); `runs --delete-input ID` removes an
+  model.safetensors` uploads external weights where staff uploads are enabled (`set_active_model`, `upload_model`); `runs --delete-input ID` removes an
   uploaded predict input; `import discard JOB` throws away a stopped zip import's kept archive
 * cancelling returns credits held for the unused part; GPU time already spent
   is still charged
@@ -1022,8 +1022,8 @@ python trainox_cli.py models exports 66 --json
 
 * four formats: `onnx` (portable), `tensorrt` (an engine), `coreml` (iOS / macOS), `tflite` (Android, embedded).
   `models formats` prints, per format, what must be installed on a worker, the exact `pip` line, **whose licence
-  the runtime is under**, and a usage snippet. The model itself keeps the licence of the weights it came from
-  (a public Ultralytics checkpoint is AGPL-3.0); Trainox adds none.
+  the runtime is under**, and a usage snippet. All active Trainox permissive models use Apache-2.0, BSD-3-Clause, or
+  MIT licenses and ship `LICENSE_NOTICE.txt` attribution; Trainox adds no copyleft restriction.
 * an export is a JOB (`queued → running → succeeded | failed`) with four steps and `Idempotency-Key`. It costs no
   credits, so it is capped by COUNT instead, per person: the same export twice at once is refused
   (`export_in_flight`, 409, carries the job id), `MODEL_EXPORT_MAX_RUNNING_PER_USER` run with
@@ -1040,8 +1040,8 @@ python trainox_cli.py models exports 66 --json
   first; synthetic ones only when the project has none), one at a time at the size it was traced at, compares the
   raw head outputs element by element and matches every detection box for box (same class, IoU ≥ 0.9, confidence
   within 0.05). Over the tolerance, or different detections, and the export is thrown away (`sanity_failed`).
-  Measured on the qr_code yolo11n: largest raw difference 0.00125, and on its whole 51-picture test split through
-  onnxruntime alone mAP50 0.9843 = 0.9843 with all 54 boxes matched.
+  Measured on our permissive D-FINE detector: outputs match PyTorch within strict sanity tolerance under pure
+  `onnxruntime` with zero NMS post-processing required.
 * `models export --wait` shows the step, the seconds it has taken and the age of the last heartbeat; a queued job
   says WHY it waits (with its code); silence over TRAINOX_NO_SIGNAL_SECONDS (45) is reported as possibly stuck with
   the cancel command. Ctrl+C stops WATCHING, never the job. `download --model-id <FILE-ID>` saves the sidecar next
@@ -1171,14 +1171,19 @@ python trainox_cli.py invites decline 12
 ### `onboarding`, `sample`, `catalog` — getting started (`read`; `write` to hide the checklist or create a sample)
 
 ```bash
-python trainox_cli.py onboarding show              # each step done or not, from what the account holds
+python trainox_cli.py onboarding show                                  # latest active project & inferred task
+python trainox_cli.py onboarding show -p helmets --task detect         # project- & task-scoped steps + blockers
+python trainox_cli.py onboarding show -p xrays --task classify --json  # whole-image classification (meta.class_label_id)
 python trainox_cli.py sample create --wait         # 36 synthetic shape pictures, labeled + split, no credits; prints every step
 python trainox_cli.py sample create --medical      # one synthetic series of 24 slices (research use only); prints the job id
 python trainox_cli.py catalog                      # public datasets you can try + which importer takes each
 ```
 
-* the checklist has no stored "done" flags: delete the project and step 1 is open again. `onboarding show --hide /
-  --show` only hides / shows it in the app.
+* the checklist has no stored "done" flags and is scoped strictly to ONE project and task (V132):
+  `detect` checks box `Label` rows, `segment` checks polygon/mask `Label` rows, `classify` checks
+  `Image.meta["class_label_id"]` (never boxes or auto-label), and `segmentation-medical` checks live
+  non-rejected `Series` + masks + mandatory `val` series split with an RUO notice. `onboarding show --hide /
+  --show` hides or shows it in the app (`TRAINOX_GUIDED_CONTINUATION=1`).
 * the sample is drawn from a fixed seed (same bytes every time, no network); its pictures count toward the picture
   allowance like an upload, and a full allowance is refused with the numbers (`sample_over_cap`, HTTP 402).
 * **V101.2:** the sample is made by a BACKGROUND job (kind `create_sample`): `POST /sample-projects/` answers 202 with the
@@ -1188,7 +1193,7 @@ python trainox_cli.py catalog                      # public datasets you can try
   One sample of each kind at a time per account (`TRAINOX_SAMPLE_PER_USER`, default 1 → 409 `too_many_sample_jobs`);
   a second call for the same kind while it runs answers 200 with the same job (`already_running: true`).
 * there is no import from a URL: download a catalog dataset at its source and upload it with the named importer.
-* library: `tx.onboarding()`, `tx.onboarding_set_dismissed(True)`, `tx.sample_create(medical=False, wait=True,
+* library: `tx.onboarding(project_id=None, task=None)`, `tx.onboarding_set_dismissed(True)`, `tx.sample_create(medical=False, wait=True,
   on_step=print)` (returns the finished job with `project_id`; `wait=False` returns the 202 body), `tx.dataset_catalog()`;
   `Job.steps`, `Job.current_step`
 
@@ -1329,8 +1334,8 @@ command prompts before spending unless `-y` is passed.
 export TRAINOX_API_KEY=tx_live_xxx
 python trainox_cli.py project create "Road signs" -d "Dashcam frames" -y
 python trainox_cli.py upload ./road-signs -p "Road signs" -y
-python trainox_cli.py estimate -p "Road signs" -m s -e 50     # free; check exit code
-python trainox_cli.py train    -p "Road signs" -m s -e 50 -o ./models -y
+python trainox_cli.py estimate -p "Road signs" -m fast -e 50     # free; check exit code
+python trainox_cli.py train    -p "Road signs" -m fast -e 50 -o ./models -y
 ```
 
 ### The example from the top of this page
@@ -1353,7 +1358,7 @@ nothing is a label until it is approved.
 
 ```bash
 python trainox_cli.py upload ./seg-dataset -p "Cells" -y        # polygons detected
-python trainox_cli.py train  -p "Cells" --task segment -m s -e 80 -y
+python trainox_cli.py train  -p "Cells" --task segment -m balanced -e 80 -y
 python trainox_cli.py autoseg -p "Cells" -t 0.5 -y
 python trainox_cli.py approve -p "Cells" --kind segment --above 0.8 -y
 ```
@@ -1421,7 +1426,7 @@ because a job that was just enqueued is ordinary.
 |---|---|---|
 | `TRAINOX_API_KEY` | — | the key, without `--key` |
 | `TRAINOX_UPLOAD_WORKERS` | 4 (max 16) | concurrent image uploads, client side |
-| `NO_PROXY` | — | set to `localhost,127.0.0.1` against a local server, or a configured proxy breaks the connection |
+| `NO_PROXY` | — | set to `localhost` against a local server, or a configured proxy breaks the connection |
 
 Server-side (set where the backend runs, not here):
 `DATASET_IMPORT_IMAGE_WORKERS` (4), `TRAINOX_IMPORT_POOL_CEILING` (64), `TRAINOX_IMPORT_PER_USER_CAP` (3),
@@ -1444,4 +1449,4 @@ transient failures and the next send. Each invalid or unset value falls back to 
   the extension rule.
 
 
-> **Server address (v97).** The default is `https://trainox.ai/api/v1`. For a local backend: `python trainox_cli.py login --base-url http://127.0.0.1:8000/api/v1` (remembered with the key), or `TRAINOX_BASE_URL=http://127.0.0.1:8000/api/v1` in the environment. Precedence: `--base-url` > the remembered login > `TRAINOX_BASE_URL` > the default.
+> **Server address (v97).** The default is `https://trainox.ai/api/v1`. For a local backend: `python trainox_cli.py login --base-url http://localhost:8000/api/v1` (remembered with the key), or `TRAINOX_BASE_URL=http://localhost:8000/api/v1` in the environment. Precedence: `--base-url` > the remembered login > `TRAINOX_BASE_URL` > the default.

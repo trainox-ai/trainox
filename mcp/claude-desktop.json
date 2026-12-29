@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "trainox": {
-      "command": "trainox-mcp",
-      "args": [],
+      "command": "uvx",
+      "args": ["trainox-mcp"],
       "env": {
         "TRAINOX_API_KEY": "${TRAINOX_API_KEY}"
       }

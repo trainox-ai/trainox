@@ -4553,7 +4553,10 @@
       "error_codes": [
         "bad_dismissed",
         "bad_medical",
-        "bad_sample_kind"
+        "bad_onboarding_task",
+        "bad_project",
+        "bad_sample_kind",
+        "not_found"
       ],
       "example": "python trainox_cli.py catalog --json",
       "exit_codes": [
@@ -7033,7 +7036,7 @@
             "-o",
             "--out"
           ],
-          "help": "folder or .pt path (default: this folder)",
+          "help": "folder or file path (default: . — preserves the server's .safetensors filename)",
           "metavar": "PATH",
           "multiple": false,
           "nargs": null,
@@ -7079,7 +7082,7 @@
         "unknown_task",
         "unreadable_image"
       ],
-      "example": "python trainox_cli.py download -p helmets -o weights.pt",
+      "example": "python trainox_cli.py download -p helmets -o .",
       "exit_codes": [
         0,
         1,
@@ -7117,7 +7120,7 @@
             },
             "out": {
               "default": ".",
-              "description": "folder or .pt path (default: this folder)",
+              "description": "folder or file path (default: . — preserves the server's .safetensors filename)",
               "type": "string"
             },
             "project": {
@@ -20017,6 +20020,44 @@
       "args": [
         {
           "choices": null,
+          "const": null,
+          "default": null,
+          "dest": "project",
+          "flags": [
+            "-p",
+            "--project"
+          ],
+          "help": "project name or id to scope progress to",
+          "metavar": null,
+          "multiple": false,
+          "nargs": null,
+          "positional": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "choices": [
+            "detect",
+            "segment",
+            "classify",
+            "segmentation-medical"
+          ],
+          "const": null,
+          "default": null,
+          "dest": "task",
+          "flags": [
+            "--task"
+          ],
+          "help": "task to check readiness for (inferred from the project when omitted)",
+          "metavar": null,
+          "multiple": false,
+          "nargs": null,
+          "positional": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "choices": null,
           "const": true,
           "default": false,
           "dest": "hide",
@@ -20051,17 +20092,31 @@
       "docs": {
         "agent": "cli/AGENT.md#onboarding",
         "api": [
-          "/guide/api/#onboarding"
+          "/guide/api/#onboarding",
+          "/guide/api/#projects"
         ],
         "cli": "/guide/cli/#cli-onboarding-show",
         "errors": "/guide/errors/"
       },
       "error_codes": [
         "bad_dismissed",
+        "bad_has",
         "bad_medical",
-        "bad_sample_kind"
+        "bad_onboarding_task",
+        "bad_project",
+        "bad_sample_kind",
+        "bad_threshold",
+        "class_in_use",
+        "dataset_not_empty",
+        "heldout_bulk_approve",
+        "heldout_delete_confirm",
+        "heldout_move_confirm",
+        "not_found",
+        "storage_quota_exceeded",
+        "trained_model_unavailable",
+        "unreadable_image"
       ],
-      "example": "python trainox_cli.py onboarding show",
+      "example": "python trainox_cli.py onboarding show --project helmets --task detect",
       "exit_codes": [
         0,
         1,
@@ -20070,10 +20125,14 @@
         6,
         7
       ],
-      "help": "each step done or not, from what the account holds",
+      "help": "each step done or not, scoped to a project and task",
       "library": [
+        "find_project",
         "onboarding",
-        "onboarding_set_dismissed"
+        "onboarding_set_dismissed",
+        "projects",
+        "resolve_project",
+        "upload_folder"
       ],
       "mcp": {
         "expose": true,
@@ -20084,9 +20143,23 @@
               "description": "hide the checklist in the app (write key)",
               "type": "boolean"
             },
+            "project": {
+              "description": "project name or id to scope progress to",
+              "type": "string"
+            },
             "show": {
               "description": "show it in the app again (write key)",
               "type": "boolean"
+            },
+            "task": {
+              "description": "task to check readiness for (inferred from the project when omitted)",
+              "enum": [
+                "detect",
+                "segment",
+                "classify",
+                "segmentation-medical"
+              ],
+              "type": "string"
             }
           },
           "required": [],
@@ -20109,10 +20182,16 @@
           "method": "PATCH",
           "path": "/api/v1/onboarding/",
           "scope": "write"
+        },
+        {
+          "group": "projects",
+          "method": "GET",
+          "path": "/api/v1/projects/",
+          "scope": "read"
         }
       ],
       "scope": "read",
-      "usage": "trainox_cli.py onboarding show [-h] [--hide] [--show] [--key TX_KEY]\n                                      [--base-url URL] [--debug] [--json]",
+      "usage": "trainox_cli.py onboarding show [-h] [-p PROJECT]\n                                      [--task {detect,segment,classify,segmentation-medical}]\n                                      [--hide] [--show] [--key TX_KEY]\n                                      [--base-url URL] [--debug] [--json]",
       "verb": "show"
     },
     {
@@ -28261,7 +28340,10 @@
       "error_codes": [
         "bad_dismissed",
         "bad_medical",
-        "bad_sample_kind"
+        "bad_onboarding_task",
+        "bad_project",
+        "bad_sample_kind",
+        "not_found"
       ],
       "example": "python trainox_cli.py sample create --wait --kind classes",
       "exit_codes": [
@@ -38736,7 +38818,7 @@
     ],
     "resources": [
       {
-        "description": "every tool / command with routes, scopes, args, exit and error codes (cli/commands.json)",
+        "description": "every tool / command with routes, scopes, args, exit and error codes (commands.json)",
         "mime": "application/json",
         "name": "The command table",
         "uri": "trainox://commands"
@@ -38826,7 +38908,7 @@
       "command": "images filter-show",
       "tool": "trainox_images_filter_show"
     },
-    "version": "1.4.0"
+    "version": "1.4.1"
   },
   "routes_without_cli": [
     {
@@ -38902,5 +38984,5 @@
       "scope": "read"
     }
   ],
-  "version": "1.4.0"
+  "version": "1.4.1"
 }

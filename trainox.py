@@ -58,19 +58,20 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import time
 import zipfile
 from uuid import uuid4
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterator, List, Optional
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 try:
     import requests
 except ImportError:  # pragma: no cover
     raise SystemExit("This library needs `requests`.  pip install requests")
 
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 __all__ = ["Trainox", "TrainoxError", "Account", "UploadResult",
            "ImportResult", "BackupResult", "Job", "Estimate", "ReviewQueue"]
 
@@ -93,15 +94,76 @@ USER_AGENT = f"trainox-python/{__version__} (+https://trainox.ai)"
 _BAD_IN_FILENAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
-def _safe_filename(name: str, fallback: str = "model.pt") -> str:
+def _safe_filename(name: str, fallback: str = "model.safetensors") -> str:
     """Make one path segment that every desktop operating system accepts."""
     cleaned = _BAD_IN_FILENAME.sub("_", str(name or "")).strip(" .")
     # CON, PRN, AUX, NUL, COM1-9, LPT1-9 are reserved on Windows even with an
-    # extension: a file called "aux.pt" cannot be created there at all.
+    # extension: a file called "aux.safetensors" cannot be created there at all.
     stem = cleaned.split(".")[0].upper()
     if stem in {"CON", "PRN", "AUX", "NUL"} or re.fullmatch(r"(COM|LPT)[1-9]", stem):
         cleaned = "_" + cleaned
     return cleaned[:150] or fallback
+
+
+_DOWNLOAD_CTX = threading.local()
+
+
+def _filename_from_content_disposition(header: str) -> str:
+    """Extract a safe basename from an HTTP Content-Disposition header.
+
+    Supports RFC 5987 (`filename*=UTF-8''...`) and quoted/unquoted `filename=...`.
+    Returns "" when the header carries no usable filename.
+    """
+    raw = str(header or "").strip()
+    if not raw:
+        return ""
+    m_ext = re.search(r"filename\*\s*=\s*(?:[^']*)'[^']*'([^;\r\n]+)", raw, re.I)
+    if m_ext:
+        candidate = unquote(m_ext.group(1).strip().strip('"'))
+    else:
+        m_q = re.search(r'filename\s*=\s*"([^"\r\n]+)"', raw, re.I)
+        if m_q:
+            candidate = m_q.group(1).strip()
+        else:
+            m_u = re.search(r"filename\s*=\s*([^;\r\n]+)", raw, re.I)
+            candidate = m_u.group(1).strip().strip('"') if m_u else ""
+    if not candidate:
+        return ""
+    # Strip any path prefix (POSIX or Windows) before sanitizing the basename.
+    base = re.split(r"[/\\]", candidate)[-1]
+    return _safe_filename(base, fallback="")
+
+
+def _filename_from_url(url: str) -> str:
+    """Infer a safe weights filename from a presigned URL's query or path."""
+    if not url:
+        return ""
+    parts = urlsplit(str(url))
+    qs = parse_qs(parts.query)
+    for key in ("response-content-disposition", "content-disposition"):
+        vals = qs.get(key)
+        if vals:
+            name = _filename_from_content_disposition(vals[0])
+            if name:
+                return name
+    base = unquote(parts.path.rstrip("/").split("/")[-1]) if parts.path else ""
+    if base and os.path.splitext(base)[1].lower() in _FILE_SUFFIXES:
+        return _safe_filename(base, fallback="")
+    return ""
+
+
+def _is_explicit_file_target(save_to, *, exists=os.path.isdir, path=os.path) -> bool:
+    """True iff `save_to` explicitly names a target file path rather than a folder."""
+    raw = path.expanduser(str(save_to or "").strip().strip('"'))
+    if not raw:
+        return False
+    ends_with_separator = raw.endswith(("/", "\\")) or (
+        path.sep and raw.endswith(path.sep))
+    is_file = (path.splitext(raw)[1].lower() in _FILE_SUFFIXES
+               and not ends_with_separator)
+    if is_file and exists(raw):
+        return False
+    return is_file
 
 
 # Extensions that mean "this is the file to write", not "this is the folder to
@@ -1636,11 +1698,19 @@ class Trainox:
         project also needs accept_terms=True (research use only)."""
         return self._post(f"/invites/{token}/accept/", {"accept_terms": bool(accept_terms)})
 
-    # -- V101 F9 — getting started --------------------------------------------
-    def onboarding(self) -> dict:
-        """The getting-started checklist, computed from what the account holds: steps (done / not), the current one,
-        `next_step` as a sentence, and whether it is hidden."""
-        return self._get("/onboarding/")
+    # -- V101 F9 / V132 — getting started & guided project continuation -------
+    def onboarding(self, project_id: Optional[int] = None, task: Optional[str] = None) -> dict:
+        """The getting-started & guided-continuation state, computed live from the project and task.
+
+        Pass `project_id` to scope progress strictly to one project (fixing cross-project bleed) and
+        optional `task` (`detect`, `segment`, `classify`, `segmentation-medical`) to inspect
+        task-specific annotation, split, training, and evaluation blockers."""
+        q: Dict[str, Any] = {}
+        if project_id is not None:
+            q["project_id"] = int(project_id)
+        if task:
+            q["task"] = str(task).strip()
+        return self._get("/onboarding/", **q)
 
     def onboarding_set_dismissed(self, dismissed: bool) -> dict:
         """Hide (True) or show again (False) the checklist in the app. Needs a `write` key."""
@@ -2464,7 +2534,7 @@ class Trainox:
         return f"This project's models: {lines}"
 
     def model_download_url(self, artifact_id: int) -> dict:
-        """A short-lived link to one model's .pt file.
+        """A short-lived link to one model's weights file (.safetensors, legacy .pt, or exported .onnx).
 
         Returns {"url", "expires_in", "filename"}. Free — you already paid for
         the training run. The link points at storage, not at the API, and it
@@ -2472,23 +2542,27 @@ class Trainox:
         not store it.
         """
         d = self._get(f"/billing/models/{artifact_id}/download/") or {}
-        return {"url": d.get("url", ""),
+        url = d.get("url", "")
+        api_name = (d.get("filename") or "").strip()
+        filename = api_name or _filename_from_url(url) or f"model_{artifact_id}.safetensors"
+        return {"url": url,
                 "expires_in": int(d.get("expires_in") or 0),
-                "filename": d.get("filename") or f"model_{artifact_id}.pt"}
+                "filename": filename}
 
     def download_model(self, artifact_id: int, save_to: str,
                        on_progress: Optional[Callable[[int, int], None]] = None
                        ) -> str:
         """Save a trained model to disk. Returns the path actually written.
 
-        save_to may be a FOLDER or a FILE path:
+        save_to may be a FOLDER or an explicit FILE path:
 
-            download_model(31, "D:/models")        -> D:/models/<server name>.pt
-            download_model(31, "D:/models/dog.pt") -> exactly that
+            download_model(31, ".")                             -> ./<server name>.safetensors
+            download_model(31, "D:/models")                     -> D:/models/<server name>.safetensors
+            download_model(31, "D:/models/dog.safetensors")     -> exactly that
 
-        A path with no ".pt" on the end is treated as a folder and created if
-        it is missing, because "save it in D:\\models" is what people mean far
-        more often than "save it AS the file D:\\models".
+        A directory target (such as `.` or an existing folder) preserves the
+        server's filename from the download metadata or HTTP Content-Disposition
+        header, so permissive `.safetensors` checkpoints keep their true suffix.
 
         on_progress(bytes_so_far, total_bytes) is called as it downloads;
         total is 0 when the storage service does not send a length.
@@ -2500,14 +2574,19 @@ class Trainox:
                 hint="Check trained_models() — the row may show "
                      "download_available=False.",
                 code=Code.MODEL_UNAVAILABLE)
+        explicit_file = _is_explicit_file_target(save_to, exists=os.path.isdir)
         dest = self._destination(save_to, link["filename"])
-        self._download_to(link["url"], dest, on_progress=on_progress)
-        return dest
+        _DOWNLOAD_CTX.dir_target = None if explicit_file else (os.path.dirname(dest) or ".")
+        try:
+            actual = self._download_to(link["url"], dest, on_progress=on_progress)
+        finally:
+            _DOWNLOAD_CTX.dir_target = None
+        return actual or dest
 
     def download_model_sidecar(self, artifact_id: int, save_to: str) -> str:
         """V104.10 — save an EXPORTED model's sidecar JSON (class order, picture size, thresholds, the check against
         the original) next to the file. Returns the path written. Raises TrainoxError(code="no_sidecar") for a
-        model that has none — a trained .pt, which carries its own class names."""
+        model that has none — a trained .safetensors checkpoint, which carries its own manifest and class names."""
         d = self._get(f"/billing/models/{int(artifact_id)}/download/", part="sidecar") or {}
         if not d.get("url"):
             raise TrainoxError("This model has no sidecar file.", code="no_sidecar",
@@ -2534,11 +2613,11 @@ class Trainox:
 
     def _download_to(self, url: str, dest: str,
                      on_progress: Optional[Callable[[int, int], None]] = None
-                     ) -> None:
+                     ) -> Optional[str]:
         """Stream a URL to a file, writing beside it and renaming at the end.
 
         Writing straight to the destination means an interrupted download
-        leaves a .pt that looks finished and loads as a corrupt model. Writing
+        leaves a weights file that looks finished and loads as corrupt. Writing
         to `<dest>.part` and renaming only after the last byte means the file
         at `dest` either is not there or is whole.
         """
@@ -2546,12 +2625,20 @@ class Trainox:
         # URL carries its own signature and has no business seeing the key.
         same_host = urlsplit(url).netloc == urlsplit(self.base_url).netloc
         headers = {"Authorization": f"Api-Key {self.api_key}"} if same_host else {}
+        dir_target = getattr(_DOWNLOAD_CTX, "dir_target", None)
         part = dest + ".part"
         counter = {"got": 0, "total": 0, "started": 0}
         try:
             with requests.get(url, headers=headers, stream=True,
                               timeout=self.timeout) as r:
                 r.raise_for_status()
+                if dir_target:
+                    cd_name = _filename_from_content_disposition(
+                        r.headers.get("Content-Disposition", "")
+                    )
+                    if cd_name:
+                        dest = os.path.join(dir_target, cd_name)
+                        part = dest + ".part"
                 counter["started"] = 1
                 counter["total"] = int(r.headers.get("Content-Length") or 0)
                 with open(part, "wb") as fh:
@@ -2566,6 +2653,7 @@ class Trainox:
                 raise TrainoxError(_stopped_early(counter),
                                    hint=_TRY_AGAIN, code=Code.UNREACHABLE)
             os.replace(part, dest)
+            return dest
         except requests.RequestException as exc:
             # A connection that dies mid-file arrives here rather than at the
             # length check above, and the raw text of that exception is

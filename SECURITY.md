@@ -39,8 +39,8 @@ MCP server (`trainox_mcp/`), examples and documentation. Server-side issues in t
 
 - Use the default **stdio** transport. The AI client starts the server as a child process and nothing listens on the
   network.
-- `--transport http` has **no authentication of its own** and binds to the loopback interface by default. Never bind
-  it to `0.0.0.0` or a public interface, never forward or tunnel its port, and never put it behind a public reverse
+- `--transport http` has **no authentication of its own** and binds to the loopback interface (`localhost`) by default. Never bind
+  it to all network interfaces or a public interface, never forward or tunnel its port, and never put it behind a public reverse
   proxy. Doing so hands your key's permissions and credits to anyone who can reach it.
 - The key is never a tool argument, never on a child process's command line, and never logged.
 - Give an agent the smallest scope it needs and a credit ceiling. Destructive tools are annotated
