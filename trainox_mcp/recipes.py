@@ -148,7 +148,7 @@ RECIPES: List[Dict[str, Any]] = [
     {
         "name": "label_a_ct_volume",
         "title": "Label a CT volume: three planes, one drawn mask, measurements in millimetres",
-        "description": "V102 P4: a volume is a stack of stored slices. Look at it in three planes, draw one mask, carry it along the stack, confirm what is right, and read the volume in mm³ — or export the masks as NIfTI / DICOM-SEG.",
+        "description": "A volume is a stack of stored slices. Look at it in three planes, draw one mask, carry it along the stack, confirm what is right, and read the volume in mm³ — or export the masks as NIfTI / DICOM-SEG.",
         "arguments": [{"name": "project", "required": True}, {"name": "series", "description": "the series id", "required": True}],
         "steps": [
             "trainox_series_view {series_id: $series, project: $project} — the geometry, the three planes, what is measurable",
@@ -166,7 +166,7 @@ RECIPES: List[Dict[str, Any]] = [
     {
         "name": "write_the_methods_section",
         "title": "Write the Methods section: a pack a reviewer can check",
-        "description": "V102 P6: one document per trained model with the dataset version and its hashes, the split fingerprint, the training configuration, the metrics, a Methods paragraph and a BibTeX entry — plus a datasheet for the data itself. Byte-stable, and verifiable later.",
+        "description": "One document per trained model with the dataset version and its hashes, the split fingerprint, the training configuration, the metrics, a Methods paragraph and a BibTeX entry — plus a datasheet for the data itself. Byte-stable, and verifiable later.",
         "arguments": [{"name": "project", "required": True}, {"name": "model", "description": "the trained model's id", "required": True}],
         "steps": [
             "trainox_datasheet_set {version_ref: <version id>, project: $project, set: ['licence=CC-BY-4.0', 'source=...']} — only the owner knows these; what is not typed prints as \"not stated\"",
@@ -180,7 +180,7 @@ RECIPES: List[Dict[str, Any]] = [
     {
         "name": "reader_agreement_gold",
         "title": "Two radiologists, one gold standard",
-        "description": "V102 P5 — the same pictures, read blind by 2-5 members; the disagreement measured "
+        "description": "The same pictures, read blind by 2-5 members; the disagreement measured "
                        "(kappa, IoU, Dice), the resolution written as ordinary gold labels, the gold set "
                        "promoted as the test-split candidate. Blindness is the server's: nobody can read "
                        "another seat's labels while the set is open.",

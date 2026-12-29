@@ -71,7 +71,7 @@ try:
 except ImportError:  # pragma: no cover
     raise SystemExit("This library needs `requests`.  pip install requests")
 
-__version__ = "1.4.1"
+__version__ = "1.4.2"
 __all__ = ["Trainox", "TrainoxError", "Account", "UploadResult",
            "ImportResult", "BackupResult", "Job", "Estimate", "ReviewQueue"]
 
@@ -945,6 +945,10 @@ class Trainox:
             body = {}
         if not isinstance(body, dict):
             body = {"detail": str(body)[:300]}
+        if status == 429 and "retry_after" not in body and getattr(r, "headers", None):
+            ra = r.headers.get("Retry-After")
+            if ra and str(ra).strip().isdigit():
+                body["retry_after"] = int(str(ra).strip())
 
         detail = str(body.get("detail") or "").strip()
         code = str(body.get("code") or "")
@@ -979,14 +983,20 @@ class Trainox:
                     hint=f"Create a '{needed}' key in Settings -> API keys. A "
                          "key's scope cannot be widened after it is issued.",
                     code=Code.NEEDS_BIGGER_SCOPE, status=status, detail=body)
-            if "not available to API keys" in detail:
+            if "not available to API keys" in detail or "API keys cannot use" in detail:
                 return TrainoxError(
                     "That action cannot be done with an API key at all.",
                     hint="Things like changing your password, managing keys and "
                          "the wallet are deliberately browser-only. Sign in to "
                          "the web app instead.",
                     code=Code.NOT_FOR_KEYS, status=status, detail=body)
+            if status == 403 and code == "key_scope":
+                return TrainoxError(
+                    detail or "This API key's scope does not allow this request.",
+                    hint=str(body.get("hint") or "Create an API key with the required scope at https://app.trainox.ai/app/settings."),
+                    code=Code.NEEDS_BIGGER_SCOPE, status=status, detail=body)
             return TrainoxError(detail or "The server refused this request.",
+                                hint=str(body.get("hint") or "Create a new API key at https://app.trainox.ai/app/settings (Settings -> API keys)."),
                                 code=Code.BAD_KEY, status=status, detail=body)
 
         # ---- 402 : money -------------------------------------------------

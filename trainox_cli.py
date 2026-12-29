@@ -71,7 +71,7 @@ EXIT_BY_CODE = {
     "api_key_limit_reached": OVER_CAP, "storage_quota_exceeded": OVER_CAP, "storage_quota": OVER_CAP,
     "image_limit_reached": OVER_CAP, "rate_limited": OVER_CAP, "daily_limit": OVER_CAP, "too_many_imports": OVER_CAP,
     "too_many_models": OVER_CAP, "too_many_open": OVER_CAP, "over_cap": OVER_CAP, "storage_pool_full": OVER_CAP,
-    "spending_not_allowed": FORBIDDEN, "role_forbidden": FORBIDDEN, "needs_bigger_scope": FORBIDDEN,
+    "spending_not_allowed": FORBIDDEN, "role_forbidden": FORBIDDEN, "needs_bigger_scope": FORBIDDEN, "key_scope": FORBIDDEN,
     "not_available_to_keys": FORBIDDEN, "terms_not_accepted": FORBIDDEN, "consent_required": FORBIDDEN,
     "deid_attestation_required": FORBIDDEN, "research_terms_required": FORBIDDEN, "key_project_mismatch": FORBIDDEN,
     # V102.11.8 — a wait that ran out is NOT a failure: the job is still queued and will finish. 2 is the
@@ -310,9 +310,15 @@ def get_key(args) -> str:
     if saved:
         return saved
     if not interactive():
-        raise SystemExit(
-            "No API key, and no terminal to ask on.\n"
-            "Run `python trainox_cli.py login` once, or pass --key.")
+        raise TrainoxError(
+            "No Trainox API key is configured.",
+            hint="Set TRAINOX_API_KEY=tx_live_... in your environment (or MCP config), "
+                 "create a key at https://app.trainox.ai/app/settings, or run `trainox login` once.",
+            code=Code.NO_KEY,
+            detail={
+                "next_action": "Create an API key at https://app.trainox.ai/app/settings (Settings -> API keys), set TRAINOX_API_KEY, and retry.",
+            },
+        )
     # Check it BEFORE saving. Saving first and finding out later is how a key
     # that never worked ends up on disk, used silently by every command after
     # it, under a message that promised it was set up.
@@ -584,8 +590,22 @@ def show_error(exc: TrainoxError, project: str = "") -> int:
     if JSON_MODE:
         # V100 T9 — under --json the refusal is the R-AGENT body on stdout (the exit code is unchanged)
         body = exc.detail if isinstance(exc.detail, dict) else {}
-        err = {"code": exc.code or "", "message": exc.message, "hint": exc.hint or "",
-               "next_action": str(body.get("next_action") or ""), "status": exc.status or 0}
+        rc = exit_for(exc)
+        next_action = str(body.get("next_action") or "")
+        hint = exc.hint or str(body.get("hint") or "")
+        if not next_action:
+            if exc.code in (Code.NO_KEY, Code.BAD_KEY, "invalid_key"):
+                next_action = "Set TRAINOX_API_KEY from https://app.trainox.ai/app/settings (Settings -> API keys) or run `trainox login`, then retry."
+            elif exc.code in (Code.NEEDS_BIGGER_SCOPE, "key_scope", Code.NOT_FOR_KEYS) or rc == FORBIDDEN:
+                next_action = "Create an API key with the required scope at https://app.trainox.ai/app/settings (GET /api/v1/api-keys/self/ shows current scope)."
+            elif exc.code in (Code.NO_CREDITS, Code.KEY_CEILING) or exc.status == 402:
+                next_action = "Check your balance with `trainox whoami` (GET /api/v1/billing/me/), reduce run size, or top up credits."
+            elif exc.code == Code.RATE_LIMITED or exc.status == 429 or rc == OVER_CAP:
+                next_action = "Wait for retry.after_seconds and repeat the request (reuse Idempotency-Key on write/run calls)."
+        if not hint and exc.code == Code.NO_KEY:
+            hint = "Set TRAINOX_API_KEY=tx_live_... or create a key at https://app.trainox.ai/app/settings."
+        err = {"code": exc.code or "", "message": exc.message, "hint": hint,
+               "next_action": next_action, "status": exc.status or 0}
         # V102 P4 — a refusal's own NUMBERS travel too: `credit_cap_reached` carries the cap, `too_many_slices` the
         # limit, `propagate_in_flight` the job id, a 429 its Retry-After. An agent needs them to decide what next.
         for key, value in (body or {}).items():
@@ -594,7 +614,7 @@ def show_error(exc: TrainoxError, project: str = "") -> int:
             if isinstance(value, (int, float, bool, str)) and not isinstance(value, bool) or isinstance(value, bool):
                 err[key] = value
         print(json.dumps({"error": err}, indent=2, ensure_ascii=False, default=str), file=sys.stdout)
-        return exit_for(exc)
+        return rc
     warn("")
     warn(exc.message)
     replacement = CLI_HINTS.get(exc.code)

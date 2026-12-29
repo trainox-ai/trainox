@@ -10,7 +10,8 @@ Trainox supports importing **YOLO-format annotation ZIPs** (`class cx cy w h .tx
 as dataset input formats while training exclusively on permissive (`Apache-2.0`, `BSD-3-Clause`, `MIT`) engines.
 
 This repository is the open-source client side of [Trainox](https://trainox.ai): the **Python SDK**, the **`trainox`
-CLI**, the **`trainox-mcp` MCP server** (`247` tools) for AI agents, copy-paste MCP configs for 7 agent hosts,
+CLI**, the **`trainox-mcp` MCP server** (`247` CLI catalog tools + `trainox_tools_search` & `trainox_cli_call` +
+5 `--toolset` profiles + 4 offline `trainox://` resources) for AI agents, copy-paste MCP configs for 7 agent hosts,
 runnable examples, and a Markdown mirror of the docs. MIT-licensed.
 
 | | |
@@ -29,8 +30,8 @@ runnable examples, and a Markdown mirror of the docs. MIT-licensed.
 Install from PyPI (Python 3.10+):
 
 ```bash
-# Option 1: zero-install MCP server with uvx
-uvx trainox-mcp --version
+# Option 1: zero-install MCP server with uvx (safe read + quote onboarding profile)
+uvx trainox-mcp --toolset essential
 
 # Option 2: isolated global CLI + MCP server with pipx
 pipx install trainox-mcp
@@ -45,7 +46,7 @@ pipx install git+https://github.com/trainox-ai/trainox.git
 Authenticate and check your setup:
 
 ```bash
-export TRAINOX_API_KEY=tx_live_...          # https://app.trainox.ai → Settings → API keys
+export TRAINOX_API_KEY=tx_live_...          # https://app.trainox.ai/app/settings -> API keys
 trainox doctor                              # checks Python, server, versions, clock, and key
 trainox whoami                              # what this key may do, and the credit balance
 ```
@@ -59,13 +60,29 @@ trainox train -p helmets --epochs 50 -y     # trains permissive D-FINE (.safeten
 trainox download -p helmets -o .            # preserves server's .safetensors filename (zero runtime lock-in)
 ```
 
-Give an AI agent the same powers (Claude Code 1-liner):
+Give an AI agent the same powers (Claude Code 1-liner with the safe `essential` toolset):
 
 ```bash
-claude mcp add trainox -e TRAINOX_API_KEY=$TRAINOX_API_KEY -- uvx trainox-mcp
+claude mcp add trainox -e TRAINOX_API_KEY=$TRAINOX_API_KEY -- uvx trainox-mcp --toolset essential
 # or, after `pipx install trainox-mcp`:
-claude mcp add trainox -e TRAINOX_API_KEY=$TRAINOX_API_KEY -- trainox-mcp
+claude mcp add trainox -e TRAINOX_API_KEY=$TRAINOX_API_KEY -- trainox-mcp --toolset essential
 ```
+
+## MCP toolset profiles & offline resources
+
+Keep your agent's context window small with `--toolset <profile>` (or `TRAINOX_MCP_TOOLSET`):
+
+| Profile | Tools exposed | Best for |
+|---|---|---|
+| `essential` | 16 read-only inspection & quote tools + `trainox_tools_search` & `trainox_cli_call` | Safe onboarding (zero write/run catalog tools by default) |
+| `core` | ~44 common end-to-end vision workflow tools + 2 meta-tools | Daily labeling, review, split, training & export |
+| `readonly` | All `scope == "read"` tools + search & read-only escape hatch | Pairing with a `read`-scoped API key |
+| `medical` | RUO volumetric/2.5D DICOM & NIfTI workflows + 2 meta-tools | Research Use Only medical imaging |
+| `full` | All 247 catalog tools + 2 meta-tools (default) | Backward-compatible full catalog |
+
+- Every tool carries deterministic MCP `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
+- Four offline resources work with **zero network and no API key**: `trainox://quickstart`, `trainox://models-and-licenses`, `trainox://errors`, `trainox://commands`.
+- Hiding tools via `--toolset` is a UX guard, never a security boundary: the Trainox server always enforces your API key's real `read`, `write`, or `run` scope.
 
 ## Four equal doors
 
@@ -75,9 +92,9 @@ Everything Trainox does is reachable four ways, with the same names, the same sc
 | Door | Use it from | Start here |
 |---|---|---|
 | **REST API** | any language, `X-API-Key: tx_live_…` | [API reference](https://trainox.ai/guide/api/) · [OpenAPI](https://trainox.ai/api/v1/openapi.json) |
-| **CLI** — `trainox` | a terminal, shell scripts, CI | [`AGENT.md`](AGENT.md) · [CLI reference](https://trainox.ai/guide/cli/) |
-| **Python SDK** — `trainox.py` | Python programs and notebooks | [`examples/`](examples/) · [Python reference](https://trainox.ai/guide/python/) |
-| **MCP server** — `trainox-mcp` | Claude Desktop, Claude Code, Cursor, Windsurf, VS Code Copilot, Cline, Gemini CLI | [`mcp/`](mcp/) · [MCP guide](https://trainox.ai/guide/mcp/) |
+| **CLI** — `trainox` | a terminal, shell scripts, CI | [`AGENT.md`](https://github.com/trainox-ai/trainox/blob/main/AGENT.md) · [CLI reference](https://trainox.ai/guide/cli/) |
+| **Python SDK** — `trainox.py` | Python programs and notebooks | [`examples/`](https://github.com/trainox-ai/trainox/tree/main/examples) · [Python reference](https://trainox.ai/guide/python/) |
+| **MCP server** — `trainox-mcp` | Claude Desktop, Claude Code, Cursor, Windsurf, VS Code Copilot, Cline, Gemini CLI | [`mcp/`](https://github.com/trainox-ai/trainox/tree/main/mcp) · [MCP guide](https://trainox.ai/guide/mcp/) |
 
 ```python
 import os
@@ -121,26 +138,27 @@ Every API key has one fixed scope and an optional credit ceiling:
 
 - Set a **per-key credit ceiling** for any key that may spend; `trainox whoami` shows spent vs. limit.
 - Spending commands quote first and ask for confirmation (`-y` in scripts); retries are safe via `Idempotency-Key`.
-- Give agents the smallest scope they need. See [`SECURITY.md`](SECURITY.md).
+- Give agents the smallest scope they need. See [`SECURITY.md`](https://github.com/trainox-ai/trainox/blob/main/SECURITY.md).
 
 ## Repository layout
 
 | Path | What it is |
 |---|---|
-| [`trainox.py`](trainox.py) | Python SDK: one file, depends only on `requests` |
-| [`trainox_cli.py`](trainox_cli.py) | the `trainox` CLI (also runs as `python trainox_cli.py`) |
-| [`trainox_mcp/`](trainox_mcp/) | the `trainox-mcp` MCP server: every CLI command as a tool, plus resources and recipe prompts |
-| [`commands.json`](commands.json) | the machine-readable command catalog (commands, args, scopes, routes, exit codes, MCP schemas) |
-| [`AGENT.md`](AGENT.md) | complete CLI reference written for AI agents |
-| [`mcp/`](mcp/) | copy-paste stdio MCP configs for Claude Desktop, Claude Code, Cursor, Windsurf, VS Code Copilot, Cline, and Gemini CLI |
-| [`examples/`](examples/) | runnable SDK scripts: health, upload & train, active learning, detect API, DICOM/NIfTI |
-| [`docs/`](docs/) | Markdown mirror of https://trainox.ai/guide/ and `llms.txt` |
+| [`trainox.py`](https://github.com/trainox-ai/trainox/blob/main/trainox.py) | Python SDK: one file, depends only on `requests` |
+| [`trainox_cli.py`](https://github.com/trainox-ai/trainox/blob/main/trainox_cli.py) | the `trainox` CLI (also runs as `python trainox_cli.py`) |
+| [`trainox_mcp/`](https://github.com/trainox-ai/trainox/tree/main/trainox_mcp) | the `trainox-mcp` MCP server: 5 toolset profiles, meta-tools, offline resources, and recipe prompts |
+| [`server.json`](https://github.com/trainox-ai/trainox/blob/main/server.json) | Official MCP Registry manifest (`io.github.trainox-ai/trainox-mcp`, local `stdio` only) |
+| [`commands.json`](https://github.com/trainox-ai/trainox/blob/main/commands.json) | the machine-readable command catalog (commands, args, scopes, routes, exit codes, MCP schemas) |
+| [`AGENT.md`](https://github.com/trainox-ai/trainox/blob/main/AGENT.md) | complete CLI reference written for AI agents |
+| [`mcp/`](https://github.com/trainox-ai/trainox/tree/main/mcp) | copy-paste stdio MCP configs for Claude Desktop, Claude Code, Cursor, Windsurf, VS Code Copilot, Cline, and Gemini CLI |
+| [`examples/`](https://github.com/trainox-ai/trainox/tree/main/examples) | runnable SDK scripts: health, upload & train, active learning, detect API, DICOM/NIfTI |
+| [`docs/`](https://github.com/trainox-ai/trainox/tree/main/docs) | Markdown mirror of https://trainox.ai/guide/ and `llms.txt` |
 
 ## For AI assistants
 
 - Start with https://trainox.ai/llms.txt; every guide page also exists as Markdown (`https://trainox.ai/guide/<page>.md`).
 - CLI and MCP tool names map one-to-one: `trainox images upload` ⇄ `trainox_images_upload`. Arguments and exit codes are in
-  [`commands.json`](commands.json).
+  [`commands.json`](https://github.com/trainox-ai/trainox/blob/main/commands.json).
 - Exit codes: `0` ok · `1` refused · `2` bad usage / partial · `3` job failed · `4` cancelled · `5` quota or limit ·
   `6` permission or terms · `7` server unreachable (retry with backoff).
 - Long work is a job (`queued → running → succeeded | failed | canceled`); follow it with `trainox wait <id>`.
@@ -148,8 +166,8 @@ Every API key has one fixed scope and an optional credit ceiling:
 ## Support, security and license
 
 - Questions and support: **support@trainox.ai**
-- Vulnerabilities: see [`SECURITY.md`](SECURITY.md)
-- License: [MIT](LICENSE). It covers this repository (SDK, CLI, MCP server, examples, docs). The hosted Trainox service is
+- Vulnerabilities: see [`SECURITY.md`](https://github.com/trainox-ai/trainox/blob/main/SECURITY.md)
+- License: [MIT](https://github.com/trainox-ai/trainox/blob/main/LICENSE). It covers this repository (SDK, CLI, MCP server, examples, docs). The hosted Trainox service is
   governed by its terms at https://trainox.ai.
 
 <!-- mcp-name: io.github.trainox-ai/trainox-mcp -->

@@ -10,8 +10,7 @@ from a command line. Everything an agent needs to turn a request like
 into the right commands, in the right order, is on this page. Nothing here
 requires knowledge of the platform that is not written down.
 
-Every command is `python trainox_cli.py <command> [options]`, run from the
-folder containing `trainox_cli.py` and `trainox.py`.
+Every command is `trainox <command> [options]` (after `pipx install trainox-mcp` or `pip install trainox-mcp` from PyPI; Git fallback: `pipx install git+https://github.com/trainox-ai/trainox.git`), or `python trainox_cli.py <command> [options]` from the folder containing `trainox_cli.py` and `trainox.py`. For AI coding agents via MCP, run `uvx trainox-mcp --toolset essential` (profiles: `essential`, `core`, `readonly`, `medical`, `full`; meta-tools: `trainox_tools_search`, `trainox_cli_call`; offline resources: `trainox://quickstart`, `trainox://models-and-licenses`, `trainox://errors`, `trainox://commands`).
 
 ## The two switches that appear everywhere
 

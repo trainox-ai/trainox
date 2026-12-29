@@ -1,0 +1,54 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.trainox-ai/trainox-mcp",
+  "title": "Trainox MCP Server",
+  "description": "Permissive CV datasets, active learning, RUO DICOM/NIfTI & .safetensors/ONNX training.",
+  "version": "1.4.2",
+  "websiteUrl": "https://trainox.ai",
+  "repository": {
+    "url": "https://github.com/trainox-ai/trainox",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "trainox-mcp",
+      "version": "1.4.2",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "named",
+          "name": "--toolset",
+          "description": "Toolset profile to expose: essential (safe read + quotes), core, readonly, medical (RUO), or full.",
+          "isRequired": false,
+          "default": "essential",
+          "choices": [
+            "essential",
+            "core",
+            "readonly",
+            "medical",
+            "full"
+          ]
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "TRAINOX_API_KEY",
+          "description": "Trainox API key from https://app.trainox.ai/app/settings (read, write, or run scope). Optional for offline resources and local catalog search.",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "TRAINOX_MCP_TOOLSET",
+          "description": "Default toolset profile when --toolset is omitted (essential, core, readonly, medical, or full).",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

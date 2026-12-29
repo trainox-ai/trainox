@@ -4,9 +4,9 @@ from __future__ import annotations
 import json
 import os
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from . import CLI_DIR
+from . import CLI_DIR, __version__
 
 def default_table() -> str:
     """Where the command table is: TRAINOX_COMMANDS, then the installed copy inside this package (the wheel carries
@@ -22,22 +22,32 @@ def default_table() -> str:
 DEFAULT_TABLE = default_table()
 
 
+OFFLINE_REVISION = "2026-12-29"
+
 INSTRUCTIONS = (
-    "Trainox: train, label and run computer-vision models. Every tool is one CLI command (`trainox_<noun>_<verb>`) with the "
-    "command's own arguments; the result is the command's JSON document. A failed call is is_error with "
-    "{error: {code, message, hint, next_action, status}, exit, exit_meaning, retry}: exit 5 = a quota or a limit (wait / top up), "
-    "6 = permission or terms, 7 = the server could not be reached (retry with backoff), 3 / 4 = the job failed / was cancelled. "
-    "Long operations are jobs: start them with no_wait and follow them with trainox_wait (progress notifications, one per step). "
-    "A creating or spending tool takes idempotency_key: repeat the same call with the same key to get the first answer back. "
-    "Resources: trainox://commands (the table), trainox://guide/{cli,errors,quickstart}, trainox://whoami, "
-    "trainox://projects/{id}, trainox://jobs/{id}, trainox://projects/{id}/health. Prompts are tested recipes."
+    "Trainox: 100% permissive (Apache-2.0 / BSD-3-Clause / MIT) computer-vision dataset studio, active learning, "
+    "Research Use Only (RUO) DICOM/NIfTI medical imaging, and .safetensors + ONNX model training. "
+    "Every catalog tool maps one-to-one to a CLI command (`trainox_<noun>_<verb>`) and returns JSON. "
+    "Start with `--toolset essential` (or `TRAINOX_MCP_TOOLSET=essential`) for a safe read-only onboarding surface; "
+    "other profiles are `core`, `readonly`, `medical`, and `full` (default). Use `trainox_tools_search` to discover "
+    "any command locally with zero network calls, and `trainox_cli_call` as a controlled escape hatch (the Trainox "
+    "server always enforces your API key's real read/write/run scope). "
+    "A failed call sets `is_error=true` with `{error: {code, message, hint, next_action, status}, exit, exit_meaning, "
+    "retry}`: exit 5 = quota/limit (wait / top up), 6 = permission or terms, 7 = unreachable (retry with backoff), "
+    "3 / 4 = job failed / cancelled. Long operations return a job; start with `no_wait` and follow with `trainox_wait`. "
+    "Offline zero-key resources: `trainox://quickstart`, `trainox://models-and-licenses`, `trainox://errors`, "
+    "`trainox://commands`. Dynamic resources: `trainox://guide/{cli,errors,quickstart}`, `trainox://whoami`, "
+    "`trainox://projects/{id}`, `trainox://jobs/{id}`, `trainox://projects/{id}/health`."
 )
 
 STATIC_RESOURCES = [
-    ("trainox://commands", "The command table", "every tool / command with routes, scopes, args, exit and error codes (commands.json)", "application/json"),
+    ("trainox://quickstart", "Offline quickstart", "Zero-network permissive quickstart (uvx/pipx, --toolset essential, .safetensors -o .)", "text/markdown"),
+    ("trainox://models-and-licenses", "Models & permissive licenses", "Zero-network 100% permissive model matrix (Apache-2.0 / BSD-3-Clause / MIT, RUO boundary)", "text/markdown"),
+    ("trainox://errors", "Offline error & exit-code guide", "Zero-network CLI/MCP exit codes (0..7), retry policy, and key error codes", "text/markdown"),
+    ("trainox://commands", "The command table", "Zero-network local command catalog (commands.json) with revision date and live CLI guide URL", "application/json"),
     ("trainox://guide/cli", "CLI reference", "every command, flag, scope and exit code — Markdown from the server", "text/markdown"),
     ("trainox://guide/errors", "Error catalog", "every error code: meaning, cause, fix, next_action, CLI exit", "text/markdown"),
-    ("trainox://guide/quickstart", "Quick start", "the first ten minutes", "text/markdown"),
+    ("trainox://guide/quickstart", "Quick start", "the first ten minutes — live Markdown from the server", "text/markdown"),
     ("trainox://whoami", "Who am I", "the key's account, scope and credits (runs `whoami`)", "application/json"),
 ]
 TEMPLATE_RESOURCES = [
@@ -47,8 +57,157 @@ TEMPLATE_RESOURCES = [
 ]
 # the flags every command takes and the server supplies (or forbids) itself — never tool inputs
 COMMON_DESTS = {"key", "base_url", "debug", "json"}
-DESTRUCTIVE_VERBS = {"delete", "purge", "reject-all", "reject-pending", "restore-all-images", "restore-all-projects",
-                     "discard", "archive", "cancel"}
+DESTRUCTIVE_VERBS = {
+    "delete", "purge", "revoke", "cancel", "remove", "discard", "reject",
+    "reject-all", "reject-pending", "untrack", "archive", "clear",
+    "abort-upload", "cancel-try", "leave", "restore-all-images", "restore-all-projects",
+}
+_DESTRUCTIVE_TOKENS = frozenset({
+    "delete", "purge", "revoke", "cancel", "remove", "discard", "reject",
+    "untrack", "clear", "abort",
+})
+
+
+def offline_resource_text(uri: str, catalog: Optional["Catalog"] = None) -> Optional[Tuple[str, str]]:
+    """Return `(text, mime_type)` for built-in zero-network, zero-key offline resources, else None."""
+    if uri == "trainox://commands":
+        tbl = dict((catalog.table if catalog is not None else load_table()) or {})
+        tbl["revision_date"] = OFFLINE_REVISION
+        tbl["live_url"] = "https://trainox.ai/guide/cli/"
+        return json.dumps(tbl, ensure_ascii=False), "application/json"
+
+    if uri == "trainox://quickstart":
+        md = f"""# Trainox Quickstart (Offline Resource)
+
+- **Revision:** `{OFFLINE_REVISION}` · **Package:** `trainox-mcp {__version__}`
+- **Live URL:** https://trainox.ai/guide/quickstart/
+
+## 1. Install & Run MCP (PyPI)
+
+```bash
+# Zero-install MCP server (recommended safe onboarding profile)
+uvx trainox-mcp --toolset essential
+
+# Isolated global CLI + MCP server
+pipx install trainox-mcp
+trainox-mcp --toolset essential
+
+# Python SDK + CLI + MCP in a project venv
+pip install trainox-mcp
+
+# Git fallback
+pipx install git+https://github.com/trainox-ai/trainox.git
+```
+
+## 2. Configure an API Key
+
+Create a least-privilege key (`read`, `write`, or `run`, with an optional credit ceiling) at
+https://app.trainox.ai/app/settings (Settings -> API keys):
+
+```bash
+export TRAINOX_API_KEY=tx_live_...
+trainox doctor
+trainox whoami
+```
+
+## 3. Permissive End-to-End Loop (.safetensors & ONNX)
+
+Trainox imports plain image folders, **YOLO-format annotation ZIPs** (`class cx cy w h .txt` + `data.yaml`),
+and **COCO JSON**, while training exclusively on 100% permissive engines (`D-FINE`, `Mask R-CNN v2`,
+`MobileNetV3-Large`/`ConvNeXt-Tiny`, `UNet2D`/`ResNet34-UNet` RUO):
+
+```bash
+trainox upload ./photos -p helmets          # folder or YOLO-format annotation ZIP
+trainox estimate -p helmets --epochs 50     # free price quote
+trainox train -p helmets --epochs 50 -y     # trains permissive D-FINE (.safetensors)
+trainox download -p helmets -o .            # preserves server's .safetensors filename
+```
+
+## 4. Toolset Profiles & Escape Hatch
+
+Set `--toolset <profile>` or `TRAINOX_MCP_TOOLSET=<profile>`:
+- `essential`: 16 read-only inspection & quote tools + `trainox_tools_search` & `trainox_cli_call`
+- `core`: common vision workflow (upload, review, split, versions, auto-label/seg, train, export, download)
+- `readonly`: strictly `scope == "read"` tools (pairs with a `read` API key)
+- `medical`: Research Use Only (RUO) volumetric / 2.5D DICOM & NIfTI workflows
+- `full`: all 247 catalog tools + 2 meta-tools (default)
+"""
+        return md, "text/markdown"
+
+    if uri == "trainox://models-and-licenses":
+        md = f"""# Trainox Models & Permissive Licenses (Offline Resource)
+
+- **Revision:** `{OFFLINE_REVISION}` · **Package:** `trainox-mcp {__version__}`
+- **Live URL:** https://trainox.ai/guide/models-and-licenses/
+- **Machine-readable API:** https://trainox.ai/api/v1/models/capabilities/
+
+Every active model, trainer, inference engine, and checkpoint on Trainox uses strictly permissive licenses
+(`Apache-2.0`, `BSD-3-Clause`, or `MIT`) — zero `ultralytics` (`AGPL-3.0`), zero `YOLO*` weights, zero `SAM 3`,
+zero `Objects365`-pretrained checkpoints, and zero `MedSAM 2`.
+
+| Capability | Model Family & Tiers | License | Output / Scope |
+|---|---|---|---|
+| Object detection (`detect`) | `D-FINE` (`-coco` checkpoints only; `fast` / `balanced` / `accurate`) | Apache-2.0 | `.safetensors` + NMS-free ONNX (`phone_pwa` < 10 MB on `fast`) |
+| Instance segmentation (`segment`) | Torchvision `Mask R-CNN v2` (`balanced` default / `fast`) | BSD-3-Clause | `.safetensors` + desktop/server ONNX |
+| Image classification (`classification`) | `MobileNetV3-Large` (`fast`, default), `ConvNeXt-Tiny` (`balanced`), `Scratch CNN` | BSD-3-Clause / MIT | `.safetensors` + ONNX (`phone_pwa` FP16 < 10 MB on `fast`) |
+| Medical segmentation (`segmentation-medical`) | `UNet2D` (`fast`, default), `ResNet34-UNet` 2D/2.5D (`balanced`) | MIT / BSD-3-Clause | `.safetensors` + ONNX · **Research Use Only (RUO)** |
+| Interactive segmentation (`interactive_segment`) | `SAM 2.1` | Apache-2.0 | Server-side assistant only |
+| Open-vocabulary auto-label (`open_vocab_detect`) | `OWLv2` (WebLI, zero Objects365) | Apache-2.0 | Server-side assistant only |
+| Semantic search (`semantic_search`) | OpenAI `CLIP` ViT-B/32 | MIT | Server-side assistant only |
+
+## Formats, Attribution & Medical RUO Boundary
+
+- **Zero-pickle `.safetensors` (`trainox-safetensors/1`):** all four trainable tasks persist weights as `.safetensors` with embedded JSON manifests (no Python pickle).
+- **Commercial attribution:** exports ship `sidecar.json`, `LICENSE_NOTICE.txt`, and `THIRD_PARTY_LICENSES.txt`; inspect any model via `trainox models rights <id>`.
+- **Dataset formats:** YOLO-format `.txt` + `data.yaml` ZIPs and COCO JSON are supported strictly as dataset import/export layouts (file formats carry no model license).
+- **Research Use Only (RUO):** medical projects and models are strictly for research, not medical devices, and must never be used for clinical diagnosis or treatment decisions.
+"""
+        return md, "text/markdown"
+
+    if uri == "trainox://errors":
+        exit_lines = "\n".join(
+            f"| `{code}` | {EXIT_MEANING_FALLBACK[str(code)]} | {'yes (~' + str(RETRY_POLICY[code].get('after_seconds', '')) + 's)' if RETRY_POLICY[code]['retry'] else 'no'} | {RETRY_POLICY[code]['why']} |"
+            for code in sorted(RETRY_POLICY)
+        )
+        md = f"""# Trainox Errors & Exit Codes (Offline Resource)
+
+- **Revision:** `{OFFLINE_REVISION}` · **Package:** `trainox-mcp {__version__}`
+- **Live URL:** https://trainox.ai/guide/errors/
+
+## Structured MCP Error Envelope
+
+Every failed tool call returns `isError: true` with JSON:
+
+```json
+{{
+  "error": {{"code": "...", "message": "...", "hint": "...", "next_action": "...", "status": 0}},
+  "exit": 1,
+  "exit_meaning": "...",
+  "retry": {{"retry": false, "why": "..."}}
+}}
+```
+
+## CLI / MCP Exit Codes (0..7) & Retry Policy
+
+| Exit | Meaning | Retry? | Guidance |
+|---|---|---|---|
+{exit_lines}
+
+## Key Error Codes
+
+- `no_key` (exit 1): No `TRAINOX_API_KEY` or saved `trainox login` found. Create a key at https://app.trainox.ai/app/settings and set `TRAINOX_API_KEY`.
+- `invalid_key` / `bad_key` (HTTP 401, exit 1): Key is wrong, revoked, expired, or at its credit ceiling. Create a new key in Settings -> API keys.
+- `key_scope` / `needs_bigger_scope` / `not_available_to_keys` (HTTP 403, exit 6): Key scope (`read`/`write`/`run`) is too narrow or endpoint is browser-only.
+- `insufficient_credits` / `api_key_limit_reached` (HTTP 402, exit 5): Balance or per-key credit ceiling reached; check `trainox whoami` or shorten the run.
+- `rate_limited` (HTTP 429, exit 5): Wait `retry.after_seconds` (`Retry-After`) and repeat with the same `idempotency_key`.
+- `legacy_ultralytics_retired` (HTTP 409): Pre-cutover `.pt` checkpoint is permanently read-only; retrain on permissive `.safetensors`.
+- `medical_val_series_missing` (HTTP 409): Medical project lacks a usable validation series (silent slice fallback is disabled).
+- `profile_readonly` (exit 6): Local MCP `--toolset readonly` UX guard blocked a non-read tool call.
+- `confirmation_required` (exit 2): Local MCP `--toolset essential` UX guard requires `confirm_mutation: true` on `trainox_cli_call` for `write`/`run` commands.
+"""
+        return md, "text/markdown"
+
+    return None
 
 EXIT_MEANING_FALLBACK = {
     "0": "success", "1": "the request was refused or failed", "2": "bad usage, or partial / findings",
@@ -88,24 +247,36 @@ class Catalog:
         self.exit_meaning: Dict[str, str] = dict(table.get("exit_codes") or EXIT_MEANING_FALLBACK)
 
     # ------------------------------------------------------------------ tools/list
-    def tool_specs(self) -> List[Dict[str, Any]]:
+    @staticmethod
+    def annotations_for(r: Dict[str, Any]) -> Dict[str, Any]:
+        verb = r["name"].split(" ")[-1]
+        schema = (r.get("mcp") or {}).get("input_schema") or {}
+        props = schema.get("properties") or {}
+        is_read = r.get("scope") == "read"
+        is_destructive = (not is_read) and (
+            verb in DESTRUCTIVE_VERBS
+            or any(tok in _DESTRUCTIVE_TOKENS for tok in verb.split("-"))
+        )
+        return {
+            "title": f"trainox {r['name']}",
+            "read_only_hint": is_read,
+            "destructive_hint": is_destructive,
+            "idempotent_hint": is_read or "idempotency_key" in props,
+            "open_world_hint": True,
+        }
+
+    def tool_specs(self, tool_names: Optional[Iterable[str]] = None) -> List[Dict[str, Any]]:
+        selected = list(self.by_tool.keys()) if tool_names is None else [n for n in tool_names if n in self.by_tool]
         out = []
-        for name, r in self.by_tool.items():
-            verb = r["name"].split(" ")[-1]
+        for name in selected:
+            r = self.by_tool[name]
             schema = dict((r.get("mcp") or {}).get("input_schema") or {"type": "object", "properties": {}})
-            props = schema.get("properties") or {}
             out.append({
                 "name": name,
                 "title": f"trainox {r['name']}",
                 "description": self._description(r),
                 "input_schema": schema,
-                "annotations": {
-                    "title": f"trainox {r['name']}",
-                    "read_only_hint": r.get("scope") == "read",
-                    "destructive_hint": verb in DESTRUCTIVE_VERBS,
-                    "idempotent_hint": r.get("scope") == "read" or "idempotency_key" in props,
-                    "open_world_hint": True,
-                },
+                "annotations": self.annotations_for(r),
                 "meta": {"command": r["name"], "scope": r.get("scope"), "exit_codes": r.get("exit_codes"),
                          "docs": (r.get("docs") or {}).get("cli"), "routes": [f"{x['method']} {x['path']}" for x in r.get("routes") or []]},
             })
@@ -238,8 +409,26 @@ def parse_cli_output(stdout: str, stderr: str, rc: int, exit_meaning: Dict[str, 
     if not isinstance(err, dict):
         tail = " ".join(stderr.strip().splitlines()[-3:]).strip() if stderr.strip() else ""
         err = {"code": "cli_exit_%d" % rc, "message": tail or f"the command exited with {rc}", "hint": "", "next_action": "", "status": 0}
-    out = error_doc(str(err.get("code") or ""), str(err.get("message") or ""), str(err.get("hint") or ""),
-                    str(err.get("next_action") or ""), int(err.get("status") or 0), rc, exit_meaning.get(str(rc), ""))
+    code_s = str(err.get("code") or "")
+    hint_s = str(err.get("hint") or "")
+    next_s = str(err.get("next_action") or "")
+    status_i = int(err.get("status") or 0)
+    if not hint_s:
+        if code_s == "no_key":
+            hint_s = "Set TRAINOX_API_KEY=tx_live_... or create a key at https://app.trainox.ai/app/settings."
+        else:
+            hint_s = str((RETRY_POLICY.get(rc) or RETRY_POLICY[1]).get("why") or "")
+    if not next_s:
+        if code_s in ("no_key", "bad_key", "invalid_key") or status_i == 401:
+            next_s = "Set a valid TRAINOX_API_KEY from https://app.trainox.ai/app/settings (Settings -> API keys) or run `trainox login`."
+        elif code_s in ("key_scope", "needs_bigger_scope", "not_available_to_keys") or status_i == 403 or rc == 6:
+            next_s = "Create an API key with the required scope at https://app.trainox.ai/app/settings (GET /api/v1/api-keys/self/ shows current scope)."
+        elif status_i in (402, 429) or rc == 5:
+            next_s = "Check balance/limits (`trainox whoami`) or wait retry.after_seconds before retrying."
+        else:
+            next_s = "Read error.hint and trainox://errors (or https://trainox.ai/guide/errors/)."
+    out = error_doc(code_s, str(err.get("message") or ""), hint_s,
+                    next_s, status_i, rc, exit_meaning.get(str(rc), ""))
     if job is not None:
         out["job"] = job
     if isinstance(doc, dict):

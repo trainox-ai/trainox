@@ -142,7 +142,7 @@ MCP prompt: medical_import · arguments: project, archive
 
 ## Label a CT volume: three planes, one drawn mask, measurements in millimetres
 
-V102 P4: a volume is a stack of stored slices. Look at it in three planes, draw one mask, carry it along the stack, confirm what is right, and read the volume in mm³ — or export the masks as NIfTI / DICOM-SEG.
+A volume is a stack of stored slices. Look at it in three planes, draw one mask, carry it along the stack, confirm what is right, and read the volume in mm³ — or export the masks as NIfTI / DICOM-SEG.
 
 MCP prompt: label_a_ct_volume · arguments: project, series
 
@@ -160,7 +160,7 @@ MCP prompt: label_a_ct_volume · arguments: project, series
 
 ## Write the Methods section: a pack a reviewer can check
 
-V102 P6: one document per trained model with the dataset version and its hashes, the split fingerprint, the training configuration, the metrics, a Methods paragraph and a BibTeX entry — plus a datasheet for the data itself. Byte-stable, and verifiable later.
+One document per trained model with the dataset version and its hashes, the split fingerprint, the training configuration, the metrics, a Methods paragraph and a BibTeX entry — plus a datasheet for the data itself. Byte-stable, and verifiable later.
 
 MCP prompt: write_the_methods_section · arguments: project, model
 
@@ -174,7 +174,7 @@ MCP prompt: write_the_methods_section · arguments: project, model
 
 ## Two radiologists, one gold standard
 
-V102 P5 — the same pictures, read blind by 2-5 members; the disagreement measured (kappa, IoU, Dice), the resolution written as ordinary gold labels, the gold set promoted as the test-split candidate. Blindness is the server's: nobody can read another seat's labels while the set is open.
+The same pictures, read blind by 2-5 members; the disagreement measured (kappa, IoU, Dice), the resolution written as ordinary gold labels, the gold set promoted as the test-split candidate. Blindness is the server's: nobody can read another seat's labels while the set is open.
 
 MCP prompt: reader_agreement_gold · arguments: project, set (optional)
 

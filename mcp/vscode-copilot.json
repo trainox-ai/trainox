@@ -3,7 +3,7 @@
     {
       "type": "promptString",
       "id": "trainox_api_key",
-      "description": "Trainox API key (https://app.trainox.ai -> Settings -> API keys)",
+      "description": "Trainox API key (https://app.trainox.ai/app/settings -> API keys)",
       "password": true
     }
   ],
@@ -11,7 +11,7 @@
     "trainox": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["trainox-mcp"],
+      "args": ["trainox-mcp", "--toolset", "essential"],
       "env": {
         "TRAINOX_API_KEY": "${input:trainox_api_key}"
       }

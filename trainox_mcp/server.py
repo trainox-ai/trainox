@@ -13,9 +13,20 @@ import mcp.types as T
 from mcp.server.lowlevel import Server
 
 from . import __version__
+from .profiles import META_TOOLS, meta_tool_specs, resolve_toolset, search_catalog, select_catalog_tools
 from .recipes import RECIPES, prompt_messages
 from .runner import run_cli
-from .table import INSTRUCTIONS, STATIC_RESOURCES, TEMPLATE_RESOURCES, Catalog, error_doc, load_table, parse_cli_output
+from .table import (
+    INSTRUCTIONS,
+    STATIC_RESOURCES,
+    TEMPLATE_RESOURCES,
+    Catalog,
+    error_doc,
+    load_table,
+    offline_resource_text,
+    parse_cli_output,
+    tool_name,
+)
 
 log = logging.getLogger("trainox_mcp")
 
@@ -25,6 +36,7 @@ class Settings:
     table_path: Optional[str] = None
     page_size: int = 50
     call_timeout: Optional[float] = None
+    toolset: Optional[str] = None      # None = resolve TRAINOX_MCP_TOOLSET or "full"
     env_extra: Dict[str, str] = field(default_factory=dict)
 
 
@@ -44,10 +56,32 @@ def _cursor_slice(items: List[Any], cursor: Optional[str], size: int):
     return page, nxt
 
 
+def _validate_schema(schema: Dict[str, Any], arguments: Dict[str, Any]) -> List[str]:
+    try:
+        import jsonschema
+    except ImportError:
+        props = set((schema.get("properties") or {}).keys())
+        errs = [f"'{k}' is a required property" for k in schema.get("required") or [] if k not in arguments]
+        errs += [f"unknown argument '{k}'" for k in arguments if k not in props]
+        return errs
+    v = jsonschema.Draft202012Validator(schema)
+    return [
+        f"{'/'.join(str(p) for p in e.path) or '<root>'}: {e.message}"
+        for e in sorted(v.iter_errors(arguments), key=lambda e: list(e.path))
+    ]
+
+
 def build_server(settings: Optional[Settings] = None) -> Server:
     settings = settings or Settings()
+    env_for_toolset = dict(os.environ)
+    env_for_toolset.update(settings.env_extra or {})
+    active_toolset = resolve_toolset(settings.toolset, env_for_toolset)
     catalog = Catalog(load_table(settings.table_path))
-    specs = catalog.tool_specs()
+    selected_names = select_catalog_tools(catalog, active_toolset)
+    selected_set = set(selected_names)
+    meta_specs = meta_tool_specs(active_toolset)
+    meta_by_name = {s["name"]: s for s in meta_specs}
+    specs = catalog.tool_specs(selected_names) + meta_specs
     by_name = {s["name"]: s for s in specs}
 
     def _tool(spec: Dict[str, Any]) -> T.Tool:
@@ -88,9 +122,181 @@ def build_server(settings: Optional[Settings] = None) -> Server:
     async def on_call_tool(ctx, params):
         name = params.name
         arguments = dict(params.arguments or {})
+
+        if name == "trainox_tools_search":
+            schema = meta_by_name[name]["input_schema"]
+            if isinstance(arguments.get("limit"), str):
+                try:
+                    arguments["limit"] = int(arguments["limit"])
+                except ValueError:
+                    pass
+            problems = _validate_schema(schema, arguments)
+            if problems:
+                return _result(
+                    error_doc(
+                        "bad_input",
+                        "Invalid arguments for trainox_tools_search: " + "; ".join(problems),
+                        "Pass optional query (string), domain (string), scope (read|write|run|browser), and limit (1..50).",
+                        "call trainox_tools_search again with valid arguments",
+                        0,
+                        2,
+                        catalog.exit_meaning.get("2", ""),
+                        problems=problems,
+                    ),
+                    True,
+                )
+            doc = search_catalog(
+                catalog,
+                selected_set,
+                active_toolset,
+                query=str(arguments.get("query") or ""),
+                domain=str(arguments.get("domain") or ""),
+                scope=str(arguments.get("scope") or ""),
+                limit=int(arguments.get("limit", 20)),
+            )
+            return _result(doc, False)
+
+        if name == "trainox_cli_call":
+            schema = meta_by_name[name]["input_schema"]
+            problems = _validate_schema(schema, arguments)
+            if problems:
+                return _result(
+                    error_doc(
+                        "bad_input",
+                        "Invalid arguments for trainox_cli_call: " + "; ".join(problems),
+                        "Pass `tool` (or `command`) and optional `arguments` object.",
+                        "call trainox_cli_call again with valid arguments",
+                        0,
+                        2,
+                        catalog.exit_meaning.get("2", ""),
+                        problems=problems,
+                    ),
+                    True,
+                )
+            raw_target = str(arguments.get("tool") or arguments.get("command") or "").strip()
+            if not raw_target:
+                return _result(
+                    error_doc(
+                        "bad_input",
+                        "trainox_cli_call requires `tool` or `command`.",
+                        "Use trainox_tools_search to find the exact tool name or CLI command.",
+                        "call trainox_tools_search",
+                        0,
+                        2,
+                        catalog.exit_meaning.get("2", ""),
+                    ),
+                    True,
+                )
+            if raw_target in META_TOOLS or tool_name(raw_target) in META_TOOLS:
+                return _result(
+                    error_doc(
+                        "bad_input",
+                        f"{raw_target!r} is a meta-tool and cannot be invoked recursively via trainox_cli_call.",
+                        "Call trainox_tools_search directly, or name a CLI catalog tool.",
+                        "call trainox_tools_search",
+                        0,
+                        2,
+                        catalog.exit_meaning.get("2", ""),
+                    ),
+                    True,
+                )
+            target_tool = raw_target if raw_target in catalog.by_tool else tool_name(raw_target)
+            row = catalog.by_tool.get(target_tool)
+            if row is None:
+                return _result(
+                    error_doc(
+                        "unknown_tool",
+                        f"No catalog tool named {raw_target!r}.",
+                        "Use trainox_tools_search to discover valid tool names and CLI commands.",
+                        "trainox_tools_search",
+                        0,
+                        2,
+                        catalog.exit_meaning.get("2", ""),
+                    ),
+                    True,
+                )
+            row_scope = str(row.get("scope") or "")
+            if active_toolset == "readonly" and row_scope != "read":
+                return _result(
+                    error_doc(
+                        "profile_readonly",
+                        f"Toolset 'readonly' blocks {target_tool} (scope={row_scope!r}).",
+                        "Switch to --toolset core (or full) and use an API key whose server-side scope allows this action.",
+                        'trainox_tools_search {"scope": "read"}',
+                        0,
+                        6,
+                        catalog.exit_meaning.get("6", ""),
+                    ),
+                    True,
+                )
+            if active_toolset == "essential" and row_scope != "read" and not bool(arguments.get("confirm_mutation")):
+                return _result(
+                    error_doc(
+                        "confirmation_required",
+                        f"Toolset 'essential' requires confirm_mutation=true before running {target_tool} (scope={row_scope!r}).",
+                        f"Confirm this {row_scope} action with the user, then re-call trainox_cli_call with confirm_mutation=true. "
+                        "Note: the Trainox server always enforces your API key's real permissions.",
+                        f'trainox_cli_call {{"tool": "{target_tool}", "arguments": {{...}}, "confirm_mutation": true}}',
+                        0,
+                        2,
+                        catalog.exit_meaning.get("2", ""),
+                        required_scope=row_scope,
+                    ),
+                    True,
+                )
+            target_args = dict(arguments.get("arguments") or {})
+            target_args = catalog.coerce(row, target_args)
+            t_problems = catalog.validate(row, target_args)
+            if t_problems:
+                return _result(
+                    error_doc(
+                        "bad_input",
+                        f"The arguments for {target_tool} do not match its schema: " + "; ".join(t_problems),
+                        "Inspect the tool schema via trainox_tools_search or trainox://commands.",
+                        f"call trainox_cli_call for {target_tool} with valid arguments",
+                        0,
+                        2,
+                        catalog.exit_meaning.get("2", ""),
+                        problems=t_problems,
+                    ),
+                    True,
+                )
+            argv = catalog.argv(row, target_args)
+            log.info("cli_call %s -> %s", target_tool, " ".join(argv))   # the key is never in argv
+            return await run_command(ctx, argv)
+
         spec = by_name.get(name)
         if spec is None:
-            return _result(error_doc("unknown_tool", f"No tool named {name!r}.", "List the tools; names are trainox_<noun>_<verb>.",
+            known_row = catalog.by_tool.get(name)
+            if known_row is not None:
+                row_scope = str(known_row.get("scope") or "")
+                if active_toolset == "readonly" and row_scope != "read":
+                    return _result(
+                        error_doc(
+                            "profile_readonly",
+                            f"Toolset 'readonly' blocks {name} (scope={row_scope!r}).",
+                            "Switch to --toolset core (or full) and use an API key whose scope permits this action.",
+                            'trainox_tools_search {"scope": "read"}',
+                            0,
+                            6,
+                            catalog.exit_meaning.get("6", ""),
+                        ),
+                        True,
+                    )
+                return _result(
+                    error_doc(
+                        "tool_not_in_toolset",
+                        f"Tool {name!r} is not loaded in toolset {active_toolset!r}.",
+                        "Invoke it via trainox_cli_call (passing confirm_mutation=true for write/run on essential) "
+                        "or start trainox-mcp with --toolset full.",
+                        f'trainox_cli_call {{"tool": "{name}", "arguments": {{...}}}}',
+                        0,
+                        2,
+                        catalog.exit_meaning.get("2", ""),
+                    ),
+                    True,
+                )
+            return _result(error_doc("unknown_tool", f"No tool named {name!r}.", "List the tools or call trainox_tools_search; names are trainox_<noun>_<verb>.",
                                      "tools/list", 0, 2, catalog.exit_meaning.get("2", "")), True)
         row = catalog.by_tool[name]
         arguments = catalog.coerce(row, arguments)   # a number where the CLI takes a string, and back
@@ -119,8 +325,10 @@ def build_server(settings: Optional[Settings] = None) -> Server:
         def text(t: str, mime: str) -> T.ReadResourceResult:
             return T.ReadResourceResult(contents=[T.TextResourceContents(uri=uri, mime_type=mime, text=t)])
 
-        if uri == "trainox://commands":
-            return text(json.dumps(catalog.table, ensure_ascii=False), "application/json")
+        offline = offline_resource_text(uri, catalog)
+        if offline is not None:
+            body_text, mime = offline
+            return text(body_text, mime)
         if uri.startswith("trainox://guide/"):
             slug = uri[len("trainox://guide/"):].strip("/")
             url = f"{_guide_base(settings.base_url)}/guide/{slug}.md"
@@ -170,6 +378,7 @@ def build_server(settings: Optional[Settings] = None) -> Server:
                     on_list_resources=on_list_resources, on_list_resource_templates=on_list_resource_templates,
                     on_read_resource=on_read_resource, on_list_prompts=on_list_prompts, on_get_prompt=on_get_prompt)
     server.trainox_catalog = catalog   # for tests and the conformance suite
+    server.trainox_toolset = active_toolset
     return server
 
 

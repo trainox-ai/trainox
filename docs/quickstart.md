@@ -10,10 +10,12 @@ Two quick starts: one for a person at a terminal, one for an agent that has noth
 - Label a few hundred pictures in the Label studio (boxes or picture-level classes) or the Seg studio (outlines); let Auto-label / Auto-segment propose the rest and review them.
 - Split into train / validation / test on purpose; train a permissive model (D-FINE, Mask R-CNN v2, MobileNetV3/ConvNeXt, or UNet2D/ResNet34-UNet); watch it in Activity; download the .safetensors weights (or export ONNX) or run Predict on new pictures or a video.
 
-Install the full SDK, `trainox` CLI and `trainox-mcp` MCP server from https://github.com/trainox-ai/trainox (Python 3.10+; includes copy-paste editor configs and runnable examples) with `pipx install git+https://github.com/trainox-ai/trainox.git` (`pip install git+https://github.com/trainox-ai/trainox.git` also works), or fetch the two standalone files directly with curl below:
+Install the full SDK, `trainox` CLI and `trainox-mcp` MCP server from PyPI (Python 3.10+, MIT) with `pipx install trainox-mcp` (`pip install trainox-mcp` and zero-install `uvx trainox-mcp --toolset essential` also work; Git fallback: `pipx install git+https://github.com/trainox-ai/trainox.git` from https://github.com/trainox-ai/trainox), or fetch the two standalone files directly with curl below:
 
 ```
-pipx install git+https://github.com/trainox-ai/trainox.git   # installs trainox, trainox-mcp and the SDK
+pipx install trainox-mcp                                    # installs trainox, trainox-mcp and the SDK from PyPI
+# or zero-install MCP server: uvx trainox-mcp --toolset essential
+# or Git fallback: pipx install git+https://github.com/trainox-ai/trainox.git
 # or download the two standalone files directly:
 pip install requests
 curl -O https://trainox.ai/cli/trainox.py   # the library

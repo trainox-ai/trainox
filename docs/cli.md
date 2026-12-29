@@ -2,12 +2,14 @@
 
 Generated from the command-line parser itself, so it cannot drift from the code.
 
-Everything the pages do is here too, with just an API key. Install the SDK, `trainox` CLI and `trainox-mcp` MCP server from https://github.com/trainox-ai/trainox (Python 3.10+; includes copy-paste editor configs and examples) via `pipx install git+https://github.com/trainox-ai/trainox.git` (`pip install git+https://github.com/trainox-ai/trainox.git` also works), or download the two standalone files directly with `curl -O https://trainox.ai/cli/trainox.py` and `curl -O https://trainox.ai/cli/trainox_cli.py`. Only drawing by hand needs the studio: `label open ID` / `seg open ID` print the exact page for one picture. Every command accepts --json: stdout is then exactly one JSON document (the answer, or {"error": {code, message, hint, next_action, status}} with the same exit code), every human line goes to stderr, and a command that starts a job prints the queued job and does not wait. --key, --base-url and --debug are on every command too; every --help ends with the API-key scope it needs and one example.
+Everything the pages do is here too, with just an API key. Install the SDK, `trainox` CLI and `trainox-mcp` MCP server from PyPI (Python 3.10+, MIT) via `pipx install trainox-mcp` (`pip install trainox-mcp` and `uvx trainox-mcp --toolset essential` also work; Git fallback: `pipx install git+https://github.com/trainox-ai/trainox.git` from https://github.com/trainox-ai/trainox), or download the two standalone files directly with `curl -O https://trainox.ai/cli/trainox.py` and `curl -O https://trainox.ai/cli/trainox_cli.py`. Only drawing by hand needs the studio: `label open ID` / `seg open ID` print the exact page for one picture. Every command accepts --json: stdout is then exactly one JSON document (the answer, or {"error": {code, message, hint, next_action, status}} with the same exit code), every human line goes to stderr, and a command that starts a job prints the queued job and does not wait. --key, --base-url and --debug are on every command too; every --help ends with the API-key scope it needs and one example.
 
 ```
-pipx install git+https://github.com/trainox-ai/trainox.git   # installs trainox, trainox-mcp and the SDK
-python trainox_cli.py login tx_live_…            # once; or export TRAINOX_API_KEY
-python trainox_cli.py <command> --help
+pipx install trainox-mcp                              # installs trainox, trainox-mcp and the SDK from PyPI
+# or zero-install MCP: uvx trainox-mcp --toolset essential
+# or Git fallback: pipx install git+https://github.com/trainox-ai/trainox.git
+trainox login tx_live_…                               # once; or export TRAINOX_API_KEY
+trainox <command> --help
 ```
 
 ## Exit codes

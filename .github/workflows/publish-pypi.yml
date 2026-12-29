@@ -51,6 +51,16 @@ jobs:
               f"mcp_server.version != trainox.__version__ {pkg_ver!r}"
           )
 
+          srv = json.load(open("server.json", encoding="utf-8"))
+          assert srv.get("name") == "io.github.trainox-ai/trainox-mcp", srv.get("name")
+          assert srv.get("version") == pkg_ver, (srv.get("version"), pkg_ver)
+          assert len(str(srv.get("description") or "")) <= 100, srv.get("description")
+          assert not srv.get("remotes"), "server.json must be strictly local stdio (no remotes)"
+          pkgs = srv.get("packages") or []
+          assert len(pkgs) == 1 and pkgs[0].get("registryType") == "pypi", pkgs
+          assert pkgs[0].get("identifier") == "trainox-mcp" and pkgs[0].get("version") == pkg_ver, pkgs[0]
+          assert (pkgs[0].get("transport") or {}).get("type") == "stdio", pkgs[0]
+
           ref = os.environ.get("GITHUB_REF", "")
           ref_name = os.environ.get("GITHUB_REF_NAME", "")
           if ref.startswith("refs/tags/v"):
@@ -97,11 +107,13 @@ jobs:
           assert 'BASE_URL = "https://trainox.ai/api/v1"' in cli_src, "trainox_cli.py BASE_URL drift"
           assert 'base_url: str = "https://trainox.ai/api/v1"' in sdk_src, "trainox.py default base_url drift"
 
-          # 3. Official MCP Registry ownership marker in README.md
+          # 3. Official MCP Registry ownership marker & zero relative links in README.md (for PyPI)
           readme = open("README.md", encoding="utf-8").read()
           assert any(line.strip() == OWNERSHIP_MARKER for line in readme.splitlines()), (
               f"README.md missing standalone ownership marker: {OWNERSHIP_MARKER}"
           )
+          rel_links = re.findall(r"\[[^\]]+\]\((?!https?://|mailto:|#)([^)]+)\)", readme)
+          assert not rel_links, f"README.md contains relative links that 404 on PyPI: {rel_links}"
 
           # 4. Validate all mcp/*.json configs
           mcp_jsons = [f for f in sorted(os.listdir("mcp")) if f.endswith(".json")]
@@ -164,7 +176,7 @@ jobs:
 
           with zipfile.ZipFile(wheel) as zf:
               wnames = zf.namelist()
-              for req in ("trainox.py", "trainox_cli.py", "trainox_mcp/__init__.py", "trainox_mcp/commands.json"):
+              for req in ("trainox.py", "trainox_cli.py", "trainox_mcp/__init__.py", "trainox_mcp/profiles.py", "trainox_mcp/commands.json"):
                   assert req in wnames, f"wheel missing {req}"
               assert any(n.endswith("/LICENSE") or n.endswith("/licenses/LICENSE") for n in wnames), (
                   f"wheel missing LICENSE in dist-info: {wnames}"
@@ -181,7 +193,7 @@ jobs:
           with tarfile.open(sdist, "r:gz") as tf:
               snames = tf.getnames()
               rel = [n.split("/", 1)[1] for n in snames if "/" in n]
-              for req in ("trainox.py", "trainox_cli.py", "commands.json", "trainox_mcp/commands.json", "README.md", "LICENSE", "PKG-INFO"):
+              for req in ("trainox.py", "trainox_cli.py", "commands.json", "trainox_mcp/commands.json", "server.json", "README.md", "LICENSE", "PKG-INFO"):
                   assert req in rel, f"sdist missing {req}"
               pkg_info_member = next(m for m in tf.getmembers() if m.name.endswith("/PKG-INFO"))
               pkg_info = tf.extractfile(pkg_info_member).read().decode("utf-8")
@@ -223,6 +235,7 @@ jobs:
           async def main():
               env = {k: v for k, v in os.environ.items() if k != "TRAINOX_API_KEY"}
               env["PYTHONUNBUFFERED"] = "1"
+              # Full profile handshake + offline resources
               params = StdioServerParameters(command=sys.argv[1], args=["--log-level", "WARNING"], cwd=os.getcwd(), env=env)
               async with stdio_client(params) as (read, write):
                   async with ClientSession(read, write) as session:
@@ -235,9 +248,25 @@ jobs:
                           cursor = page.next_cursor
                           if not cursor:
                               break
-              print(json.dumps({"server": init.server_info.name, "version": init.server_info.version, "tools": len(tools)}))
+                      for uri in ("trainox://quickstart", "trainox://models-and-licenses", "trainox://errors", "trainox://commands"):
+                          rr = await session.read_resource(uri)
+                          assert rr.contents and rr.contents[0].text, uri
+
+              # Essential profile handshake + local search
+              params_ess = StdioServerParameters(command=sys.argv[1], args=["--toolset", "essential", "--log-level", "WARNING"], cwd=os.getcwd(), env=env)
+              async with stdio_client(params_ess) as (read, write):
+                  async with ClientSession(read, write) as session:
+                      await session.initialize()
+                      ess_page = await session.list_tools()
+                      ess_names = [t.name for t in ess_page.tools]
+                      assert 14 <= len(ess_names) <= 20, len(ess_names)
+                      assert "trainox_tools_search" in ess_names and "trainox_cli_call" in ess_names
+                      sr = await session.call_tool("trainox_tools_search", {"query": "estimate"})
+                      assert not sr.is_error, sr
+
+              print(json.dumps({"server": init.server_info.name, "version": init.server_info.version, "tools": len(tools), "essential": len(ess_names)}))
               assert init.server_info.name == "trainox", init.server_info
-              assert len(tools) >= 240 and "trainox_wait" in tools and "trainox_download" in tools, len(tools)
+              assert len(tools) >= 249 and "trainox_wait" in tools and "trainox_download" in tools and "trainox_tools_search" in tools, len(tools)
 
           anyio.run(main)
           PY

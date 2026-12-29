@@ -2,34 +2,61 @@
 
 Every command on the command line is a tool, generated from the same table.
 
-The MCP server gives an agent the same 247 commands as the command line, as tools. It is generated from the one command table, so a tool's name, its arguments, its errors and its exit codes are the command's: nothing is written twice and nothing can drift. A tool call runs the command in a child process and gives the agent back the one JSON document that command prints.
+The MCP server gives an agent the same 247 commands as the command line, as tools — plus two ergonomics meta-tools (`trainox_tools_search` and `trainox_cli_call`) and five `--toolset` profiles so agents do not bloat their context window. It is generated from the one command table, so a tool's name, its arguments, its errors and its exit codes are the command's: nothing is written twice and nothing can drift. A tool call runs the command in a child process and gives the agent back the one JSON document that command prints.
 
 ## Install it
 
-One package from the public GitHub repository (https://github.com/trainox-ai/trainox, Python 3.10+) carries all three doors — the Python library, the `trainox` command and the `trainox-mcp` server, along with copy-paste editor configs and examples. pipx keeps them in an environment of their own (`pip install git+https://github.com/trainox-ai/trainox.git` also works):
+One PyPI package (`trainox-mcp`, Python 3.10+, MIT) carries all three doors — the Python SDK (`trainox`), the `trainox` CLI, and the `trainox-mcp` MCP server. Run zero-install with `uvx`, install globally with `pipx`, or install into a project venv with `pip` (the GitHub repository at https://github.com/trainox-ai/trainox also works as a Git fallback and carries copy-paste editor configs and examples):
 
 ```
-pipx install git+https://github.com/trainox-ai/trainox.git
+# Option 1: zero-install MCP server via uvx (recommended safe onboarding profile)
+uvx trainox-mcp --toolset essential
+
+# Option 2: isolated global CLI + MCP server via pipx
+pipx install trainox-mcp
 trainox login              # or: export TRAINOX_API_KEY=tx_live_…
 trainox doctor             # python, config, server, version, clock, key
 trainox-mcp --version
+
+# Option 3: Python SDK + CLI + MCP in a virtual environment
+pip install trainox-mcp
+
+# Git fallback (direct from GitHub)
+pipx install git+https://github.com/trainox-ai/trainox.git
 ```
 
 From the source files instead (or standalone via `curl -O https://trainox.ai/cli/trainox.py` and `curl -O https://trainox.ai/cli/trainox_cli.py` with the `trainox_mcp` folder beside them): `python -m trainox_mcp` works from that folder with nothing installed. `trainox <command>` and `python trainox_cli.py <command>` are the same program, so every example on https://trainox.ai/guide/cli/ works either way.
+
+## Toolset profiles, meta-tools and annotations
+
+Choose how many tools to load into the agent's context with `--toolset <profile>` or the `TRAINOX_MCP_TOOLSET` environment variable (`--toolset` overrides the env var; unknown profiles exit 2). Hiding tools via `--toolset` is a context-window and UX guard, never a security boundary: the Trainox server always enforces your API key's real `read`, `write`, or `run` scope.
+
+| profile | what it exposes | when to use |
+|---|---|---|
+| essential | 16 read-only inspection & quote tools + `trainox_tools_search` & `trainox_cli_call` (zero write/run catalog tools by default) | Safe onboarding and low-context daily inspection (recommended default for new agents) |
+| core | ~44 end-to-end vision workflow tools (upload, labels, review, split, versions, auto-label/seg, active learning, train, eval, predict, export, download) + 2 meta-tools | Standard detection, segmentation, and classification projects |
+| readonly | All read-only catalog tools (`scope == read`) + `trainox_tools_search` & read-only `trainox_cli_call` | Pairs with a `read`-scoped API key for auditing and reporting |
+| medical | Essential tools + RUO volumetric/2.5D tools (`medical`, `series`, `masks`, `readers`, `pack`, `datasheet`, `split`, `version`, `train`, `eval`, `export`) | Research Use Only (RUO) DICOM / NIfTI medical imaging workflows |
+| full | All 247 catalog tools + `trainox_tools_search` & `trainox_cli_call` (default when omitted) | Backward-compatible full catalog |
+
+- `trainox_tools_search`: local, zero-network search over the entire catalog by `query`, `domain`, or `scope` (`limit` 1..50). Annotated `readOnlyHint: true`, `openWorldHint: false`.
+- `trainox_cli_call`: controlled escape hatch to invoke any catalog command by `tool` (or `command`) + validated JSON `arguments` without loading all schemas. Under `readonly`, non-read calls fail locally with `profile_readonly`; under `essential`, `write`/`run` calls require `confirm_mutation: true` (`confirmation_required`).
+- `ToolAnnotations`: every tool emits deterministic MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) derived from the command table so hosts like Claude Code and Cursor can auto-approve safe read calls.
 
 ## Point your agent at it
 
 Two transports: stdio (the default, for an agent on the same machine) and streamable HTTP (`--transport http --host localhost --port 8765`, served at /mcp). The HTTP server has no authentication of its own — it acts with the key in its environment for whoever reaches the port, so put your own front door in front of it.
 
 ```
-# Claude Code
-claude mcp add trainox -e TRAINOX_API_KEY=$TRAINOX_API_KEY -- trainox-mcp
+# Claude Code (zero-install via uvx, safe essential profile)
+claude mcp add trainox -e TRAINOX_API_KEY=$TRAINOX_API_KEY -- uvx trainox-mcp --toolset essential
 
-# any client that takes a JSON configuration
+# any client that takes a JSON configuration (or copy from Settings -> API keys -> Connect AI Agent)
 {
   "mcpServers": {
     "trainox": {
-      "command": "trainox-mcp",
+      "command": "uvx",
+      "args": ["trainox-mcp", "--toolset", "essential"],
       "env": { "TRAINOX_API_KEY": "${TRAINOX_API_KEY}" }
     }
   }
@@ -40,7 +67,7 @@ The key is never a tool input, never a command-line argument and never logged. T
 
 ## The tools
 
-One tool per command, named trainox_<noun>_<verb>: `images filter-show` is `trainox_images_filter_show`. Signing in and out are not tools — the key is the agent's own business. Each tool carries the command's arguments as a JSON Schema, the API-key scope it needs, its documentation anchor, and hints: read-only, destructive (archive, cancel, delete, discard, purge, reject-all, reject-pending, restore-all-images, restore-all-projects), and idempotent when the command takes an idempotency_key. The list is paginated — ask for every page.
+One tool per command, named trainox_<noun>_<verb>: `images filter-show` is `trainox_images_filter_show`. Signing in and out are not tools — the key is the agent's own business. Each tool carries the command's arguments as a JSON Schema, the API-key scope it needs, its documentation anchor, and hints: read-only, destructive (abort-upload, archive, cancel, cancel-try, clear, delete, discard, leave, purge, reject, reject-all, reject-pending, remove, restore-all-images, restore-all-projects, revoke, untrack), and idempotent when the command takes an idempotency_key. The list is paginated — ask for every page.
 
 | tool | command | scope | what it does |
 |---|---|---|---|
@@ -58,7 +85,7 @@ One tool per command, named trainox_<noun>_<verb>: `images filter-show` is `trai
 | trainox_status | status | read | what is running |
 | trainox_review_summary | review summary | read | pending suggestions per dataset and class |
 | trainox_approve | approve | write | turn confident suggestions into real labels |
-| trainox_predict | predict | run | run one of your models over one image (free, instant) or over a dataset / zip / folder (SP |
+| trainox_predict | predict | run | run one of your models over one image (free, instant) or over a dataset / zip / folder (SPENDS CREDITS) |
 | trainox_results | results | read | summary + the three files of a finished predict job |
 | trainox_export | export | write | build a dataset archive and download it |
 | trainox_images_filter_show | images filter-show | read | what a saved-list token stands for (pictures, splits, expiry, out of date?) |
@@ -84,14 +111,17 @@ A failed call comes back as an error result carrying the same body as the API an
 
 ## Resources and recipes
 
-Resources are what an agent should read before acting; prompts are recipes it can follow, and each one is a tested walkthrough.
+Four first-class offline resources (`trainox://quickstart`, `trainox://models-and-licenses`, `trainox://errors`, `trainox://commands`) work with zero network access and no API key configured. Live resources and templates read current state; prompts are tested walkthrough recipes.
 
 | resource | what it is |
 |---|---|
-| trainox://commands | every tool / command with routes, scopes, args, exit and error codes (commands.json) |
+| trainox://quickstart | Zero-network permissive quickstart (uvx/pipx, --toolset essential, .safetensors -o .) |
+| trainox://models-and-licenses | Zero-network 100% permissive model matrix (Apache-2.0 / BSD-3-Clause / MIT, RUO boundary) |
+| trainox://errors | Zero-network CLI/MCP exit codes (0..7), retry policy, and key error codes |
+| trainox://commands | Zero-network local command catalog (commands.json) with revision date and live CLI guide URL |
 | trainox://guide/cli | every command, flag, scope and exit code — Markdown from the server |
 | trainox://guide/errors | every error code: meaning, cause, fix, next_action, CLI exit |
-| trainox://guide/quickstart | the first ten minutes |
+| trainox://guide/quickstart | the first ten minutes — live Markdown from the server |
 | trainox://whoami | the key's account, scope and credits (runs `whoami`) |
 | trainox://projects/{id} | the project row (runs `project show`) |
 | trainox://jobs/{id} | status, progress, message, steps (runs `status --job`) |
@@ -108,22 +138,22 @@ Resources are what an agent should read before acting; prompts are recipes it ca
 | export_the_dataset | 4 | project, format (optional) | free, and a job: the archive is built on the server and kept for a while. |
 | share_a_project | 6 | project, email, role (optional) | a role decides what a member may do; spending is per person, with a monthly cap; every change to the project is in the activity log. |
 | medical_import | 6 | project, archive | a medical project de-identifies DICOM headers by whitelist on the server, reports what it dropped, and keeps the original out of storage. Research use only, no clinical claim. |
-| label_a_ct_volume | 9 | project, series | V102 P4: a volume is a stack of stored slices. Look at it in three planes, draw one mask, carry it along the stack, confirm what is right, and read the volume in mm³ — or export the masks as NIfTI / DICOM-SEG. |
-| write_the_methods_section | 5 | project, model | V102 P6: one document per trained model with the dataset version and its hashes, the split fingerprint, the training configuration, the metrics, a Methods paragraph and a BibTeX entry — plus a datasheet for the data itself. Byte-stable, and verifiable later. |
-| reader_agreement_gold | 8 | project, set (optional) | V102 P5 — the same pictures, read blind by 2-5 members; the disagreement measured (kappa, IoU, Dice), the resolution written as ordinary gold labels, the gold set promoted as the test-split candidate. Blindness is the server's: nobody can read another seat's labels while the set is open. |
+| label_a_ct_volume | 9 | project, series | A volume is a stack of stored slices. Look at it in three planes, draw one mask, carry it along the stack, confirm what is right, and read the volume in mm³ — or export the masks as NIfTI / DICOM-SEG. |
+| write_the_methods_section | 5 | project, model | One document per trained model with the dataset version and its hashes, the split fingerprint, the training configuration, the metrics, a Methods paragraph and a BibTeX entry — plus a datasheet for the data itself. Byte-stable, and verifiable later. |
+| reader_agreement_gold | 8 | project, set (optional) | The same pictures, read blind by 2-5 members; the disagreement measured (kappa, IoU, Dice), the resolution written as ordinary gold labels, the gold set promoted as the test-split candidate. Blindness is the server's: nobody can read another seat's labels while the set is open. |
 | troubleshoot | 5 | — | the order of checks when a call fails: reachability, the key, the job, the code. |
 | connect_your_pacs | 9 | project, pacs_url | A DICOMweb server (Orthanc, dcm4chee) connected read-only; one series fetched and pushed through the SAME medical import an upload gets — whitelist de-identification, the report, your release. The secret lives in your environment, is sealed at rest, and is never answered back. |
 | check_model_rights | 3 | project, model | Inspect the approved 100% permissive catalog (Apache-2.0 / BSD-3-Clause / MIT, zero Objects365) and verify an individual trained model's commercial, RUO, phone-demo, and attribution rights before embedding or publishing. |
 
-The same ten recipes, written out step by step, are at https://trainox.ai/guide/recipes/.
+The same 15 recipes, written out step by step, are at https://trainox.ai/guide/recipes/.
 
 ## Check it yourself
 
-The tests are the promise: one generated test per tool (every command's own example passes that tool's schema and rebuilds the same command), a conformance suite with the official SDK client over both transports (pagination, valid, invalid, unauthorized, a job with progress, a cancelled job, a rate limit), the whole agent walkthrough repeated through MCP on clean accounts, and an install check that builds the wheel, installs it into an empty environment and drives the entry points.
+Verify your local installation, server reachability, and active API-key scope in four commands — `--version` confirms the installed package and `--toolset` flag without touching the network, `trainox doctor` checks Python, local config, server health, clock skew, and key validity, and `trainox whoami` prints the account, active scope (`read`, `write`, or `run`), and credit balance:
 
 ```
-python cli/trainox_mcp/test_mcp_tools_v102.py
-python cli/trainox_mcp/test_mcp_v102.py
-python scripts/agent_walkthrough_mcp_v102.py
-python scripts/check_pipx_install_v102.py
+uvx trainox-mcp --version
+uvx trainox-mcp --toolset essential --version
+trainox doctor
+trainox whoami
 ```
