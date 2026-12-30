@@ -39188,9 +39188,6 @@
         ],
         "description": "project → pictures → classes → labels → estimate → train (D-FINE Apache-2.0 fast|balanced|accurate) → wait → download (.safetensors). Nothing is spent before `trainox_estimate` says what it costs.",
         "name": "first_model",
-        "proof": [
-          "cli/test_product_cli_v101.py"
-        ],
         "steps": [
           "trainox_doctor — the server, the key and the versions, before anything else",
           "trainox_project_create {name: $project} — or trainox_projects to find it",
@@ -39210,9 +39207,6 @@
         ],
         "description": "the health report, then the pictures behind one finding, then the fix, then the re-check. A finding counts its own unit (boxes, masks, pictures) and carries a saved list you can open.",
         "name": "check_the_data",
-        "proof": [
-          "test_health_gallery_v1013.py"
-        ],
         "steps": [
           "trainox_health_refresh {project: $project} — a job; the report comes back with findings by severity",
           "read finding.unit, finding.images and finding.filter_token — the button counts PICTURES",
@@ -39231,10 +39225,6 @@
         ],
         "description": "auto-labelling writes SUGGESTIONS, never labels: nothing is a label until `trainox_approve` accepts it.",
         "name": "auto_label_and_review",
-        "proof": [
-          "scripts/agent_walkthrough_v101.py",
-          "cli/test_review_v82.py"
-        ],
         "steps": [
           "trainox_models {project: $project} — pick a model, or 'latest'",
           "trainox_autolabel {project: $project, model: 'latest', threshold: $threshold, scope: 'unlabeled', yes: true, no_wait: true}",
@@ -39253,9 +39243,6 @@
         ],
         "description": "the plan is a free dry run (OWLv2 Apache-2.0 open-vocabulary + SAM 2.1): the objects, the attributes, the relations it can check by position, and the words it cannot check at all. Read it before spending.",
         "name": "describe_and_find",
-        "proof": [
-          "test_prompt_api_v102.py"
-        ],
         "steps": [
           "trainox_autolabel {project: $project, prompt: $prompt, plan_only: true} — no job, no credits",
           "read unsupported and warnings: a pose, an action or 'behind' is NOT checked, and both objects are still found",
@@ -39272,9 +39259,6 @@
         ],
         "description": "scores measured on different test pictures cannot be compared, so the split is frozen and the version is a byte-reproducible snapshot with a fingerprint.",
         "name": "split_and_version",
-        "proof": [
-          "test_versions_v101.py"
-        ],
         "steps": [
           "trainox_split_state {project: $project} — what the splits hold now",
           "trainox_split_preview {project: $project, ratio: $ratio, seed: 7} — changes nothing",
@@ -39291,10 +39275,6 @@
         ],
         "description": "a folder, a zip or a video is a job; the results stay on the server for a while and `trainox_results` says until when.",
         "name": "predict_and_fetch",
-        "proof": [
-          "cli/test_predict_batch_v94.py",
-          "test_public_api_v94.py"
-        ],
         "steps": [
           "trainox_predict {project: $project, folder: $source, yes: true, no_wait: true} — or image / zip / video / dataset",
           "trainox_wait {job: <id>}",
@@ -39310,10 +39290,6 @@
         ],
         "description": "free, and a job: the archive is built on the server and kept for a while.",
         "name": "export_the_dataset",
-        "proof": [
-          "cli/test_product_cli_v101.py",
-          "test_examples_v75.py"
-        ],
         "steps": [
           "trainox_export {project: $project, format: $format, no_wait: true, idempotency_key: '<id>'} — a job id (an identical export already on its way is reused)",
           "trainox_wait {job: <id>}",
@@ -39330,9 +39306,6 @@
         ],
         "description": "a role decides what a member may do; spending is per person, with a monthly cap; every change to the project is in the activity log.",
         "name": "share_a_project",
-        "proof": [
-          "test_team_audit_v1011.py"
-        ],
         "steps": [
           "trainox_members_invite {project: $project, email: $email, role: $role} — the address comes back masked",
           "they accept: trainox_invites_list then trainox_invites_accept {token: <id>}",
@@ -39350,10 +39323,6 @@
         ],
         "description": "a medical project de-identifies DICOM headers by whitelist on the server, reports what it dropped, and keeps the original out of storage. Research use only, no clinical claim.",
         "name": "medical_import",
-        "proof": [
-          "test_medical_dicom_v96.py",
-          "cli/test_docs_v83.py"
-        ],
         "steps": [
           "trainox_project_modality {project: $project, modality: 'xray'} — or ct, mri, ultrasound, pathology",
           "trainox_medical_terms {verb: 'accept', project: $project, yes: true} — the research-use terms, once per project",
@@ -39371,11 +39340,6 @@
         ],
         "description": "A volume is a stack of stored slices. Look at it in three planes, draw one mask, carry it along the stack, confirm what is right, and read the volume in mm³ — or export the masks as NIfTI / DICOM-SEG.",
         "name": "label_a_ct_volume",
-        "proof": [
-          "test_series_3d_v102.py",
-          "test_propagate_v102.py",
-          "test_export_masks_v102.py"
-        ],
         "steps": [
           "trainox_series_view {series_id: $series, project: $project} — the geometry, the three planes, what is measurable",
           "trainox_series_plane {series_id: $series, project: $project, plane: 'coronal', index: <n>, out: 'cut.png'} — a cut across the stack",
@@ -39396,9 +39360,6 @@
         ],
         "description": "One document per trained model with the dataset version and its hashes, the split fingerprint, the training configuration, the metrics, a Methods paragraph and a BibTeX entry — plus a datasheet for the data itself. Byte-stable, and verifiable later.",
         "name": "write_the_methods_section",
-        "proof": [
-          "test_pack_v102.py"
-        ],
         "steps": [
           "trainox_datasheet_set {version_ref: <version id>, project: $project, set: ['licence=CC-BY-4.0', 'source=...']} — only the owner knows these; what is not typed prints as \"not stated\"",
           "trainox_datasheet_show {version_ref: <version id>, project: $project, markdown: true} — the data's own page: counts, classes, splits, schema_version (v2 frozen targets vs legacy_exploratory v1), de-identification, limitations",
@@ -39415,9 +39376,6 @@
         ],
         "description": "The same pictures, read blind by 2-5 members; the disagreement measured (kappa, IoU, Dice), the resolution written as ordinary gold labels, the gold set promoted as the test-split candidate. Blindness is the server's: nobody can read another seat's labels while the set is open.",
         "name": "reader_agreement_gold",
-        "proof": [
-          "test_readers_v102.py"
-        ],
         "steps": [
           "trainox_readers_create {project: $project, name: '…', dataset: 'train', reader: [<user id>, <user id>]} — 2-5 members, any role; the picture list freezes here",
           "each reader: trainox_readers_open {set_id: $set, project: $project} — THEIR assignment id and studio link; on a medical project trainox_readers_consent {assignment_id: <id>, project: $project} first",
@@ -39434,9 +39392,6 @@
         "arguments": [],
         "description": "the order of checks when a call fails: reachability, the key, the job, the code.",
         "name": "troubleshoot",
-        "proof": [
-          "cli/test_discipline_v102.py"
-        ],
         "steps": [
           "trainox_doctor — exit 7 the server cannot be reached (retry later; running jobs survive), 6 the key, role or terms, 1 the key was refused",
           "trainox_status {job: <id>} — the job's status, progress, message, error and steps",
@@ -39453,9 +39408,6 @@
         ],
         "description": "A DICOMweb server (Orthanc, dcm4chee) connected read-only; one series fetched and pushed through the SAME medical import an upload gets — whitelist de-identification, the report, your release. The secret lives in your environment, is sealed at rest, and is never answered back.",
         "name": "connect_your_pacs",
-        "proof": [
-          "test_sources_v102.py"
-        ],
         "steps": [
           "trainox_source_add {name: 'the PACS', project: $project, kind: 'dicomweb', url: $pacs_url} — the address must be public: private and metadata ranges are refused (host_not_allowed)",
           "trainox_source_test {source_id: <id>, project: $project} — one real read-only call, answered in words",
@@ -39476,9 +39428,6 @@
         ],
         "description": "Inspect the approved 100% permissive catalog (Apache-2.0 / BSD-3-Clause / MIT, zero Objects365) and verify an individual trained model's commercial, RUO, phone-demo, and attribution rights before embedding or publishing.",
         "name": "check_model_rights",
-        "proof": [
-          "test_v130a_permissive_foundation.py"
-        ],
         "steps": [
           "trainox_models_capabilities {task: 'detect'} — inspect approved permissive families, tiers, licenses, and action matrix",
           "trainox_models {project: $project} — list trained models in the project and check weights_format",
@@ -39605,7 +39554,6 @@
       "cli": [],
       "library": [],
       "method": "GET",
-      "module": "projects/views.py",
       "path": "/api/v1/projects/<id>/export-yolo/",
       "scope": "run"
     },
@@ -39614,7 +39562,6 @@
       "cli": [],
       "library": [],
       "method": "GET",
-      "module": "projects/medical_views.py",
       "path": "/api/v1/projects/<id>/series/<id>/overview/",
       "scope": "read"
     },
@@ -39623,7 +39570,6 @@
       "cli": [],
       "library": [],
       "method": "GET",
-      "module": "projects/medical_views.py",
       "path": "/api/v1/projects/<id>/series/<id>/tiles/<id>/<id>_<id>/",
       "scope": "read"
     },
@@ -39634,7 +39580,6 @@
         "update_reader_label"
       ],
       "method": "PATCH",
-      "module": "projects/reader_views.py",
       "path": "/api/v1/reader-labels/<id>/",
       "scope": "write"
     },
@@ -39643,7 +39588,6 @@
       "cli": [],
       "library": [],
       "method": "POST",
-      "module": "projects/views.py",
       "path": "/api/v1/projects/<id>/export-yolo/",
       "scope": "run"
     },
@@ -39654,7 +39598,6 @@
         "add_reader_labels"
       ],
       "method": "POST",
-      "module": "projects/reader_views.py",
       "path": "/api/v1/reader-labels/bulk-create/",
       "scope": "write"
     },
@@ -39665,7 +39608,6 @@
         "relabel_reader_labels"
       ],
       "method": "POST",
-      "module": "projects/reader_views.py",
       "path": "/api/v1/reader-labels/bulk-relabel/",
       "scope": "write"
     },
@@ -39676,10 +39618,9 @@
         "reader_labels_bulk"
       ],
       "method": "POST",
-      "module": "projects/reader_views.py",
       "path": "/api/v1/reader-labels/bulk/",
       "scope": "read"
     }
   ],
-  "version": 1
+  "version": "1.4.3"
 }
