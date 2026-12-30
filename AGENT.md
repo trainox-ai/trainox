@@ -595,7 +595,8 @@ python trainox_cli.py source list -p study                 # or the bare: source
 python trainox_cli.py source test 3 -p study               # one real read-only call, answered in words
 python trainox_cli.py source browse 3 -p study             # objects under the prefix / the PACS's studies
 python trainox_cli.py source browse 3 -p study --study 1.2.840…             # that study's series
-python trainox_cli.py source import 3 -p study -d train --object 2026/a.jpg --object 2026/b.jpg
+python trainox_cli.py source import 3 -p study --import-as dataset_zip --object datasets/labeled.zip
+python trainox_cli.py source import 3 -p study -d train --import-as images --object 2026/a.jpg --object 2026/b.jpg
 python trainox_cli.py source import 3 -p study -d slices --study 1.2… --series 1.3… --confirm-deidentified
 python trainox_cli.py source recheck 3 -p study            # what is NEW since the last look
 python trainox_cli.py source revoke 3 -p study
@@ -603,13 +604,15 @@ python trainox_cli.py source revoke 3 -p study
 
 `source import` is a fetch JOB with steps (watch it like any job); what arrives is handed to the EXISTING
 importer — DICOM goes through the medical import with its de-identification exactly as an upload would
-(`--confirm-deidentified` records the same once-per-project statement), a zip with labels goes through the
-dataset import, loose pictures land in the chosen dataset. There is NO scheduled sync: `source recheck`
-answers "what is new" when you ask (an open decision, deliberately). Azure Blob has no S3 door on this
+(`--confirm-deidentified` records the same once-per-project statement), a labeled dataset ZIP goes through
+the dataset import (validated against the project's task before any rows are created; `-d/--dataset` is
+optional for `--import-as dataset_zip`, single `.zip` under `auto`, or 0-dataset projects where default
+`train`/`val`/`test` splits are created automatically), and loose pictures land in the chosen split.
+Checking runs on demand; scheduled sync is not enabled. Azure Blob has no S3 door on this
 deployment — put an S3-compatible gateway in front of it (`source_kind_unsupported` says so).
 Refusals: `host_not_allowed` (private/metadata address), `source_redirected` (redirects are never
 followed), `source_too_large` / `too_many_objects` (the caps are on the limits page), `outside_prefix`,
-`source_revoked`, `credentials_unreadable`.
+`source_revoked`, `credentials_unreadable`, `invalid_dataset_zip`, `task_mismatch`.
 
 ### `worker` — the tokens a worker reserved for this account runs with (V102 P12; `account`, never an API key)
 
@@ -919,7 +922,8 @@ python trainox_cli.py predict  -p "Liver" --dataset test -m latest -y          #
 * `segmentation-medical` (`Research Use Only` — never for clinical diagnosis): `fast` (`UNet2D`, `MIT`, zero external pretraining) stays default after our 2D/2.5D benchmark gate; `balanced` (`ResNet34-UNet`, `BSD-3-Clause` ImageNet-1k encoder with deterministic 1/3/5-channel `conv1` adaptation) is recommended for `2.5D` multi-slice series. Measured as Dice / IoU / HD95 per class on the test split with validation-locked thresholds (`threshold_source=val_locked`) — HD95 names its unit (mm when the import recorded spacing, px otherwise). **A series must sit wholly inside one split** (`series_split_leak` refuses the run and names the series; missing validation series refuses with `medical_val_series_missing`); 2.5D prediction builds real series-isolated `(z-1,z,z+1)` / `(z-2..z+2)` neighbor stacks and predicting over a COMPLETE series adds `volume_masks.zip` (one NIfTI per series using the stored 4x4 `Series.affine`, or labeled `identity_fallback` when none was stored). See `/guide/integrity-changelog/`.
 * `classification` trains on IMAGE-LEVEL labels (`Image.meta`, set by `images set-class`, the studio's `One label per picture` toolbar mode + `ClassifyBar`, or a folder-per-class zip). `fast` (`MobileNetV3-Large`, `BSD-3-Clause`, default) is phone-eligible (`--profile phone_pwa` produces an `8.47 MB < 10 MB` FP16 ONNX with `1.0000` Top-1 parity); `balanced` (`ConvNeXt-Tiny`, `BSD-3-Clause`) maximizes small-dataset accuracy; `--arch scratch_cnn` (`MIT`) keeps zero external pretraining. Metrics: accuracy, per-class P/R/F1, confusion, ROC-AUC; every prediction carries `probs`.
 * All 4 tasks persist zero-pickle `.safetensors` (`trainox-safetensors/1`), support row-by-row fine-tuning by class name (`--from latest|<id>`), and export ONNX via `models export <ID> --format onnx [--profile standard_onnx|phone_pwa]` with profile-suffixed filenames (`...-desktop-fp32.onnx` / `...-phone-fp16.onnx`), `sidecar.json` (`trainox-export-sidecar/2`), `LICENSE_NOTICE.txt`, and `THIRD_PARTY_LICENSES.txt` (pre-V131B legacy P7 `.pt` dicts return `export_not_supported_for_task`). See `/guide/models-and-licenses/` for the complete permissive model catalog.
-* **Project task-boundary enforcement (`409 task_mismatch`, 0 credits held, 0 `Label` rows written, 0 jobs created):**
+* **Project task-boundary enforcement (`409 task_mismatch`, 0 credits held, 0 `Label`/`Image`/`Dataset` rows written, 0 jobs created):**
+  * **Pre-import dataset ZIP validation (direct `import-dataset`, chunked `complete`, and S3 `source import`):** YOLO box/polygon archives are refused on `classification` projects (general or medical); folder-per-class classification archives are refused on non-classification projects (`detect`, `segment`, `segmentation-medical`); 2D YOLO box-only archives are refused on `segmentation-medical` projects (and accepted with a non-blocking `task_warning` on 2D `segment` Outlines projects). 2D medical `detect` projects (such as `dermatology`, `ophthalmology`, or `radiology` X-ray boxes) succeed once de-identification consent is confirmed.
   * **Whole-image classification projects (`task_type="classification"`, whether `modality="general"` OR medical such as `radiology` X-ray classification):** accept ONLY `--task classification` and whole-image class labels (`POST /api/v1/images/<id>/class-label/` / `images set-class`); EVERY box/polygon write or job (`POST /labels/`, `PUT/PATCH /labels/<id>/`, `POST /labels/bulk-create/`, `POST /labels/bulk-relabel/`, `auto-label-suggestions` approvals, `auto-seg-suggestions` approvals, `interactive-seg-requests` create & assign-label, `autoseg`, `autolabel`, `autoseg/plan`, `autolabel/plan`, `import-coco`, `series/.../tracks/`, `tracks/.../fill/`, `series/.../propagate/`, `readers/.../adjudicate/`, and `reader-labels` writes) returns HTTP `409 task_mismatch`. `models export --profile phone_pwa` is enabled ONLY on non-medical `mobilenet_v3_large` (medical models and all other arches return `409 export_profile_not_eligible`).
   * **Non-classification medical projects (`modality != "general"`, e.g., `radiology`, `pathology`, `dermatology`, `ultrasound`, etc. — Research Use Only):** allow `--task detect` (2D X-ray / WSI boxes), `--task segment` (2D outlines when masks exist), `--task segmentation-medical` (2D/2.5D slice volumes when `Series` rows exist via `task_blockers()` / `series_split_guard()`), and `--task classification` only when images carry `meta.class_label_id`. Omitted `--task` defaults to `segmentation-medical` when `Series` rows exist (e.g., `Sample · synthetic slices`), else `detect`. `modality` enforces RUO framing, anatomical flips-off default, de-identification consent, and blocks `models export --profile phone_pwa` (`409 export_profile_not_eligible`; `standard_onnx` only) on ALL medical models.
   * **Non-classification general projects (`modality="general"`):** accept `detect` and `segment` (plus `classification` only when images carry `meta.class_label_id`), and refuse `segmentation-medical` with `409 task_mismatch`. `models export --profile phone_pwa` is enabled ONLY on `D-FINE-Nano` (`fast`).

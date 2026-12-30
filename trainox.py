@@ -3768,12 +3768,21 @@ class Trainox:
         """What is NEW since the last look (and this look is remembered)."""
         return self._post(f"/projects/{project_id}/sources/{source_id}/recheck/", {}) or {}
 
-    def import_from_source(self, project_id: int, source_id: int, *, dataset_id: int,
+    def import_from_source(self, project_id: int, source_id: int, *, dataset_id: Optional[int] = None,
                            keys: Optional[List[str]] = None, study_uid: str = "", series_uid: str = "",
-                           auto_release: bool = False, confirm_deidentified: bool = False,
+                           import_as: str = "auto", auto_release: bool = False,
+                           confirm_deidentified: bool = False,
                            idempotency_key: Optional[str] = None) -> dict:
-        """Fetch a selection (bucket keys, or one PACS series) and hand it to the existing importer."""
-        body: Dict[str, Any] = {"dataset_id": dataset_id}
+        """Fetch a selection (bucket keys, or one PACS series) and hand it to the existing importer.
+
+        dataset_id is optional for `import_as='dataset_zip'` (or `auto` with a single `.zip`) and on
+        0-dataset projects (which auto-create default train/val/test splits).
+        """
+        body: Dict[str, Any] = {}
+        if dataset_id:
+            body["dataset_id"] = int(dataset_id)
+        if import_as:
+            body["import_as"] = str(import_as)
         if keys:
             body["keys"] = list(keys)
         if study_uid:

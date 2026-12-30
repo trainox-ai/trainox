@@ -6393,10 +6393,12 @@ def cmd_source_import(args) -> int:
     """Fetch a selection and hand it to the existing importer (a job with steps; the import follows in Activity)."""
     tx = client(args)
     project = tx.resolve_project(args.project)
-    ds = _pick_dataset(tx, project, args.dataset)
+    ds_arg = str(getattr(args, "dataset", "") or "").strip()
+    ds = _pick_dataset(tx, project, ds_arg) if ds_arg else None
     out = tx.import_from_source(
-        project["id"], int(args.source_id), dataset_id=ds["id"],
+        project["id"], int(args.source_id), dataset_id=(ds["id"] if ds else None),
         keys=list(args.keys or []) or None, study_uid=args.study or "", series_uid=args.series or "",
+        import_as=str(getattr(args, "import_as", "auto") or "auto"),
         auto_release=bool(getattr(args, "auto_release", False)),
         confirm_deidentified=bool(getattr(args, "confirm_deidentified", False)),
         idempotency_key=getattr(args, "idempotency_key", "") or None)
@@ -7023,7 +7025,10 @@ V102_VERBS = [
      [(["source_id"], {"metavar": "ID"}), ("project", {})], "read", "python trainox_cli.py source recheck 3 -p study"),
     ("source", "import", cmd_source_import, "fetch a selection and hand it to the existing importer",
      [(["source_id"], {"metavar": "ID"}), ("project", {}),
-      (["-d", "--dataset"], {"required": True, "metavar": "DATASET"}),
+      (["-d", "--dataset"], {"default": "", "metavar": "DATASET",
+                             "help": "target split for raw images or DICOM (optional for dataset_zip or 0-dataset projects)"}),
+      (["--import-as"], {"dest": "import_as", "default": "auto", "choices": ["auto", "dataset_zip", "images"],
+                         "help": "auto (detect YOLO dataset ZIP, raw images, or DICOM) | dataset_zip (YOLO/class-folder archive) | images (raw pictures into a split)"}),
       (["--object"], {"dest": "keys", "action": "append", "default": [], "metavar": "PATH",
                       "help": "s3: one object under the prefix, repeatable"}),
       (["--study"], {"default": "", "metavar": "UID", "help": "dicomweb: the study"}),
