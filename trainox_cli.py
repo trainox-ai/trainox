@@ -867,9 +867,6 @@ def cmd_project_restore(args) -> int:
     """Bring an archived project back."""
     tx = client(args)
 
-    # resolve_project() reads the LIVE list, and an archived project is not in
-    # it — looking there first would answer "no project called X" about a
-    # project that exists and is one command away from being back.
     rows = tx.archived_projects()
     if not rows:
         if emit_json(args, {"restored": None, "archived": [], "message": "The archive is empty."}):
@@ -877,27 +874,7 @@ def cmd_project_restore(args) -> int:
         say("The archive is empty.")
         return OK
 
-    wanted = str(args.project).strip()
-    match = [p for p in rows
-             if str(p.get("id")) == wanted
-             or str(p.get("name", "")).casefold() == wanted.casefold()]
-    if not match:
-        match = [p for p in rows
-                 if wanted.casefold() in str(p.get("name", "")).casefold()]
-    if not match:
-        if local_refusal("not_found", f"Nothing in the archive matches '{wanted}'.", "List the archive with `archive --json`."):
-            return FAILED
-        warn(f"Nothing in the archive matches '{wanted}'.")
-        warn("  -> In the archive: "
-             + ", ".join(f"'{p.get('name')}'" for p in rows[:8]))
-        return FAILED
-    if len(match) > 1:
-        warn(f"'{wanted}' matches {len(match)} archived projects.")
-        warn("  -> Use the id: "
-             + ", ".join(f"{p.get('name')}=#{p.get('id')}" for p in match[:8]))
-        return BAD_USAGE
-
-    p = match[0]
+    p = tx._resolve_project_from_rows(rows, args.project, scope_label="archived project", allow_numeric_name_fallback=True)
     tx.restore_project(p["id"])
     if emit_json(args, {"restored": {"id": p["id"], "name": p.get("name")}, "images": p.get("total_images", 0)}):
         return OK
@@ -942,11 +919,8 @@ def _name_anywhere(tx: Trainox, wanted: str):
     except TrainoxError:
         pass
     try:
-        low = str(wanted).strip().casefold()
-        for p in tx.archived_projects():
-            if (str(p.get("id")) == str(wanted).strip()
-                    or low in str(p.get("name", "")).casefold()):
-                return str(p.get("name") or wanted), True, p["id"]
+        p = tx.resolve_archived_project(wanted)
+        return str(p.get("name") or wanted), True, p["id"]
     except TrainoxError:
         pass
     return str(wanted), False, None
@@ -1142,6 +1116,8 @@ def cmd_models(args) -> int:
     # still wants -p, so a name on its own would send the person back to
     # `projects` to guess which one it came from.
     rows = tx.trained_models()
+    if emit_json(args, rows):
+        return OK
     if not rows:
         say("You have no trained models yet.")
         say('Train one:  python trainox_cli.py train -p "<PROJECT>"')
@@ -1853,8 +1829,9 @@ def cmd_download(args) -> int:
     tx = client(args)
 
     if args.model_id:
-        say(f"Downloading model #{args.model_id} ...")
-        return _fetch(tx, args.model_id, args.out)
+        if not JSON_MODE:
+            say(f"Downloading model #{args.model_id} ...")
+        return _fetch(tx, args.model_id, args.out, args=args)
 
     project = tx.resolve_project(args.project)
 
@@ -1862,35 +1839,37 @@ def cmd_download(args) -> int:
     # newest one is meant, which is what _save_latest reports on.
     if args.model:
         model = tx.resolve_model(project["id"], args.model)
+        if not JSON_MODE:
+            say()
+            say(f"Model in '{project['name']}': "
+                f"{model.get('display_name') or model.get('name')}")
+            if model.get("map50") is not None:
+                row("mAP50", f"{float(model['map50']):.3f}")
+            if model.get("size_bytes"):
+                row("size", human_size(model["size_bytes"]))
+        return _fetch(tx, model["id"], args.out, args=args, project_id=project["id"])
+
+    return _save_latest(tx, project, args.out, args=args)
+
+
+def _save_latest(tx: Trainox, project: dict, out: str, args=None) -> int:
+    model = tx.latest_model(project["id"])
+    if not JSON_MODE:
         say()
-        say(f"Model in '{project['name']}': "
+        say(f"Newest model in '{project['name']}': "
             f"{model.get('display_name') or model.get('name')}")
         if model.get("map50") is not None:
             row("mAP50", f"{float(model['map50']):.3f}")
         if model.get("size_bytes"):
             row("size", human_size(model["size_bytes"]))
-        return _fetch(tx, model["id"], args.out)
-
-    return _save_latest(tx, project, args.out)
+    return _fetch(tx, model["id"], out, args=args, project_id=project["id"])
 
 
-def _save_latest(tx: Trainox, project: dict, out: str) -> int:
-    model = tx.latest_model(project["id"])
-    say()
-    say(f"Newest model in '{project['name']}': "
-        f"{model.get('display_name') or model.get('name')}")
-    if model.get("map50") is not None:
-        row("mAP50", f"{float(model['map50']):.3f}")
-    if model.get("size_bytes"):
-        row("size", human_size(model["size_bytes"]))
-    return _fetch(tx, model["id"], out)
-
-
-def _fetch(tx: Trainox, artifact_id: int, out: str) -> int:
+def _fetch(tx: Trainox, artifact_id: int, out: str, args=None, project_id: Optional[int] = None) -> int:
     state = {"last": -1}
 
     def progress(got: int, total: int) -> None:
-        if not total:
+        if not total or JSON_MODE:
             return
         pct = int(got * 100 / total)
         if pct != state["last"]:
@@ -1900,18 +1879,31 @@ def _fetch(tx: Trainox, artifact_id: int, out: str) -> int:
 
     started = time.time()
     path = tx.download_model(artifact_id, out,
-                             on_progress=progress if live_output() else None)
+                             on_progress=progress if (live_output() and not JSON_MODE) else None)
     if state["last"] >= 0:
         say("")
-    say(f"Saved to {path}  ({time.time() - started:.0f}s)")
+    side = None
     # V104.10 — an EXPORTED model is only half a deliverable without its sidecar (the class order, the picture size,
     # the thresholds): it is saved next to the file. A trained .safetensors model has none, and that is not an error.
     try:
         side = tx.download_model_sidecar(artifact_id, os.path.dirname(path) or ".")
-        say(f"Saved the sidecar to {side}")
     except TrainoxError as exc:
-        if exc.code != "no_sidecar":
+        if exc.code != "no_sidecar" and not JSON_MODE:
             warn(f"  the sidecar could not be saved: {exc.message} (code: {exc.code})")
+    payload = {
+        "ok": True,
+        "artifact_id": int(artifact_id),
+        "out_path": os.path.abspath(path),
+        "bytes_written": os.path.getsize(path) if os.path.exists(path) else 0,
+        "sidecar_path": os.path.abspath(side) if side else None,
+    }
+    if project_id is not None:
+        payload["project_id"] = int(project_id)
+    if args is not None and emit_json(args, payload):
+        return OK
+    say(f"Saved to {path}  ({time.time() - started:.0f}s)")
+    if side:
+        say(f"Saved the sidecar to {side}")
     return OK
 
 
@@ -1922,9 +1914,58 @@ def cmd_upload(args) -> int:
     folder, says what it found, and sends it.
     """
     tx = client(args)
-    project = (tx.find_project(args.project)
-               or tx.create_project(args.project))
-    made = project.get("total_images") is None
+    wanted = str(args.project or "").strip()
+    if not wanted:
+        if local_refusal("bad_input", "No project name or id was given.", "Pass -p NAME or -p #ID."):
+            return BAD_USAGE
+        warn("No project name or id was given.")
+        return BAD_USAGE
+
+    made = False
+    if wanted.startswith("#") or wanted.isdigit():
+        # Never silently create a stray project from a numeric or #ID target.
+        try:
+            project = tx.resolve_project(wanted, allow_numeric_name_fallback=False)
+        except TrainoxError as exc:
+            hint = (
+                f"Project {wanted} was not found. Pass an existing project ID/name, or pass a "
+                "non-numeric name (with --create) to create a new project."
+            )
+            raise TrainoxError(exc.message, hint=hint, code="project_not_found")
+    else:
+        rows = tx.projects()
+        exact = [p for p in rows if p.get("name") == wanted]
+        if len(exact) == 1:
+            project = exact[0]
+        elif len(exact) > 1:
+            raise TrainoxError(
+                f"{len(exact)} of your projects are named '{wanted}'.",
+                hint="Use the id instead: --project "
+                     + " or --project ".join(f"#{p.get('id')}" for p in exact),
+                code="ambiguous_project",
+            )
+        else:
+            low = wanted.casefold()
+            same = [p for p in rows if str(p.get("name", "")).casefold() == low]
+            if len(same) == 1:
+                project = same[0]
+            elif len(same) > 1:
+                raise TrainoxError(
+                    f"'{wanted}' matches {len(same)} projects that differ only in capitalisation.",
+                    hint="Use the id instead: --project "
+                         + " or --project ".join(f"#{p.get('id')}" for p in same),
+                    code="ambiguous_project",
+                )
+            else:
+                part = [p for p in rows if low in str(p.get("name", "")).casefold()]
+                if len(part) > 1 and not getattr(args, "create", False):
+                    raise TrainoxError(
+                        f"'{wanted}' matches {len(part)} of your projects.",
+                        hint="Pass an exact project ID/name, or pass --create to create a new project.",
+                        code="ambiguous_project",
+                    )
+                project = tx.create_project(wanted)
+                made = True
 
     if _is_zip(args.folder):
         say(f"{args.folder}")
@@ -1977,6 +2018,14 @@ def cmd_upload(args) -> int:
                 f"splits={','.join(s.get('splits') or []) or '-'}")
 
     if args.no_wait:
+        if emit_json(args, {
+            "ok": True,
+            "project_id": project["id"],
+            "project_name": project.get("name"),
+            "created_project": made,
+            "jobs": [{"id": j.id, "status": j.status, "summary": j.summary} for j in jobs],
+        }):
+            return OK
         say()
         for job in jobs:
             say(f"Queued as job #{job.id}.")
@@ -1988,6 +2037,14 @@ def cmd_upload(args) -> int:
     for job in jobs:
         code = watch(tx, job.id, "Import")
         worst = code if code != OK else worst
+    if emit_json(args, {
+        "ok": worst == OK,
+        "project_id": project["id"],
+        "project_name": project.get("name"),
+        "created_project": made,
+        "jobs": [{"id": j.id, "status": j.status, "summary": j.summary} for j in jobs],
+    }):
+        return worst
     if worst == OK:
         say()
         say("Next:")
@@ -2491,6 +2548,17 @@ def cmd_models_set_default(args) -> int:
     return OK
 
 
+def cmd_models_upload(args) -> int:
+    """Upload permissive .safetensors model weights into a project."""
+    tx = client(args)
+    project = tx.resolve_project(args.project)
+    out = tx.upload_model(os.path.expanduser(args.file), project_id=project["id"])
+    if emit_json(args, out):
+        return OK
+    say(f"Uploaded {os.path.basename(args.file)} as model #{out.get('id', '?')} of {project.get('name', '')}.")
+    return OK
+
+
 def cmd_detect(args) -> int:
     """The public API from the command line: one picture, effective minimum 1 credit/call (see --info). `--info`: live price & limits."""
     tx = client(args)
@@ -2811,17 +2879,25 @@ def cmd_medical_terms(args) -> int:
     project = tx.resolve_project(args.project)
     if args.verb == "accept":
         cfg = tx.medical_config()
-        say("You are about to confirm, for project "
-            f"'{project['name']}' (terms {cfg['consent']['text_version']}):")
-        for t in cfg["consent"]["terms"]:
-            say(f"  · {t}")
+        if not JSON_MODE:
+            say("You are about to confirm, for project "
+                f"'{project['name']}' (terms {cfg['consent']['text_version']}):")
+            for t in cfg["consent"]["terms"]:
+                say(f"  · {t}")
         if confirm(f'"{cfg["consent"]["statement"]}" — confirm?', args.yes) != YES:
+            if local_refusal("terms_not_accepted", "De-identification terms were not accepted.",
+                             "Pass -y/--yes to confirm acceptance."):
+                return TERMS_NOT_ACCEPTED
             say("Not accepted.")
             return TERMS_NOT_ACCEPTED
         d = tx.medical_terms_accept(project["id"])
+        if emit_json(args, {"project_id": project["id"], **d}):
+            return OK
         say(f"Accepted (terms {d.get('accepted_text_version')}, via {d.get('via')}).")
         return OK
     d = tx.medical_terms(project["id"])
+    if emit_json(args, {"project_id": project["id"], **d}):
+        return OK
     row("project", f"#{project['id']} {project['name']} ({d.get('modality')})")
     row("required", d.get("required"))
     row("accepted", f"{d.get('confirmed')}" + (f" (terms {d.get('accepted_text_version')}, via {d.get('via')}, {d.get('confirmed_at')})" if d.get("confirmed") else ""))
@@ -2887,7 +2963,7 @@ def cmd_medical_import(args) -> int:
                 return OVER_CAP
         if not est["credits"]["enough"]:
             warn("Not enough credits.")
-            return NO_CREDITS if "NO_CREDITS" in globals() else FAILED
+            return int(globals().get("NO_CREDITS", FAILED))
         say()
         say(f"Terms {cfg['consent']['text_version']}: " + cfg["consent"]["statement"] + ".")
         if confirm("Confirm that these files are de-identified and yours to use, and start the import?", args.yes) != YES:
@@ -2924,22 +3000,51 @@ def cmd_medical_import(args) -> int:
                               every_n_frames=getattr(args, "every_n", None) or None, max_frames=getattr(args, "max_frames", None) or None,
                               auto_release=args.auto_release, source_items=pf.get("dicom") or 0,
                               idempotency_key=idem, confirm_deidentified=True)
-        if m.raw.get("replayed"):
+        if m.raw.get("replayed") and not JSON_MODE:
             say(f"This archive was already imported as #{m.id} (same Idempotency-Key); showing that one.")
-        say(f"Import #{m.id} is {m.status}.")
         if not args.wait:
+            payload = {
+                "id": m.id,
+                "import_id": m.id,
+                "project_id": project["id"],
+                "kind": kind,
+                "status": m.status,
+                "released": m.released,
+                "staged_count": m.staged_count,
+                "flagged_count": m.flagged_count,
+                **(m.raw if isinstance(m.raw, dict) else {}),
+            }
+            if emit_json(args, payload):
+                return OK
+            say(f"Import #{m.id} is {m.status}.")
             say(f"  python trainox_cli.py medical imports show -p \"{project['name']}\" {m.id}")
             return OK
-        say("Watching:")
+        if not JSON_MODE:
+            say(f"Import #{m.id} is {m.status}.")
+            say("Watching:")
         last = {"line": ""}
 
         def tick(mm):
             line = _import_line(mm)
             if line != last["line"]:
-                say("  " + line)
+                if not JSON_MODE:
+                    say("  " + line)
                 last["line"] = line
 
         m = tx.wait_for_medical_import(project["id"], m.id, on_progress=tick)
+        payload = {
+            "id": m.id,
+            "import_id": m.id,
+            "project_id": project["id"],
+            "kind": kind,
+            "status": m.status,
+            "released": m.released,
+            "staged_count": m.staged_count,
+            "flagged_count": m.flagged_count,
+            **(m.raw if isinstance(m.raw, dict) else {}),
+        }
+        if emit_json(args, payload):
+            return m.exit_code
         say()
         _show_import(m)
         if m.has_pictures and not m.released and args.auto_release is False:
@@ -2965,6 +3070,17 @@ def cmd_medical_imports(args) -> int:
     verb = args.verb
     if verb == "list":
         rows = tx.medical_imports(project["id"], status=args.status or "")
+        if emit_json(args, {
+            "project_id": project["id"],
+            "count": len(rows),
+            "imports": [
+                {"id": m.id, "kind": m.kind, "status": m.status, "released": m.released,
+                 "staged_count": m.staged_count, "flagged_count": m.flagged_count,
+                 **(m.raw if isinstance(m.raw, dict) else {})}
+                for m in rows
+            ],
+        }):
+            return OK
         if not rows:
             say("No medical imports in this project.")
             return OK
@@ -2974,13 +3090,22 @@ def cmd_medical_imports(args) -> int:
                 f"  {rs.get('converted', '')}{'/' + str(rs.get('rejected')) + ' rejected' if rs.get('rejected') else ''}")
         return OK
     if not args.id:
+        if local_refusal("bad_input", f"Say which import: medical imports {verb} -p NAME ID"):
+            return BAD_USAGE
         warn(f"Say which import: medical imports {verb} -p NAME ID")
         return BAD_USAGE
     if verb == "show":
-        _show_import(tx.medical_import_detail(project["id"], args.id))
+        m = tx.medical_import_detail(project["id"], args.id)
+        if emit_json(args, {"id": m.id, "project_id": project["id"], "kind": m.kind, "status": m.status,
+                            "released": m.released, **(m.raw if isinstance(m.raw, dict) else {})}):
+            return OK
+        _show_import(m)
         return OK
     if verb == "cancel":
         m = tx.cancel_medical_import(project["id"], args.id)
+        if emit_json(args, {"id": m.id, "project_id": project["id"], "status": m.status,
+                            **(m.raw if isinstance(m.raw, dict) else {})}):
+            return OK
         say(f"Import #{m.id} is {m.status}.")
         return OK
     if verb == "release":
@@ -2991,9 +3116,11 @@ def cmd_medical_imports(args) -> int:
                 return FAILED
             warn(f"Import #{m.id} is {m.status}; only a done or partial import can be released.")
             return FAILED
-        if m.flagged_count and not args.include_flagged:
+        if m.flagged_count and not args.include_flagged and not JSON_MODE:
             say(f"{m.flagged_count} picture(s) were flagged for burned-in text and will stay back (add --include-flagged to release them too).")
         d = tx.release_medical_import(project["id"], args.id, include_flagged=args.include_flagged, idempotency_key=f"cli-release-{args.id}-{int(args.include_flagged)}")
+        if emit_json(args, {"project_id": project["id"], "import_id": int(args.id), **(d if isinstance(d, dict) else {})}):
+            return OK
         rel = d.get("release", {})
         if rel.get("already_released"):
             say(f"Import #{args.id} was already released.")
@@ -3003,9 +3130,15 @@ def cmd_medical_imports(args) -> int:
     if verb == "report":
         rep = tx.medical_import_report(project["id"], args.id)
         if args.out:
-            with open(args.out, "w", encoding="utf-8") as fh:
+            out_file = os.path.expanduser(args.out)
+            with open(out_file, "w", encoding="utf-8") as fh:
                 json.dump(rep, fh, indent=1)
+            if emit_json(args, {"project_id": project["id"], "import_id": int(args.id),
+                                "out_path": os.path.abspath(out_file), **(rep if isinstance(rep, dict) else {})}):
+                return OK
             say(f"Saved {args.out}.")
+            return OK
+        if emit_json(args, {"project_id": project["id"], "import_id": int(args.id), **(rep if isinstance(rep, dict) else {})}):
             return OK
         row("profile", f"{rep.get('profile')} v{rep.get('version')}")
         row("seen / converted / rejected", f"{rep.get('seen')} / {rep.get('converted')} / {rep.get('rejected')}")
@@ -3043,6 +3176,8 @@ def cmd_series(args) -> int:
         return BAD_USAGE
     if args.verb == "show":
         d = tx.series_detail(project["id"], args.id)
+        if emit_json(args, {"project_id": project["id"], "series_id": d.get("id", int(args.id)), **d}):
+            return OK
         row("series", f"#{d['id']} {d['label']} ({d['kind']}, {d.get('modality') or '-'})")
         row("pictures", d["frame_count"])
         row("geometry", json.dumps({k: v for k, v in (d.get("meta") or {}).items() if k != "window"}))
@@ -3052,13 +3187,19 @@ def cmd_series(args) -> int:
         return OK
     if args.verb == "rename":
         d = tx.rename_series(project["id"], args.id, args.label or "")
+        if emit_json(args, {"project_id": project["id"], "series_id": d.get("id", int(args.id)), **d}):
+            return OK
         say(f"Series #{d['id']} is now '{d['label']}'.")
         return OK
     if args.verb == "delete":
         if confirm(f"Delete series #{args.id} and every picture in it? This cannot be undone.", args.yes) != YES:
+            if local_refusal("confirmation_required", "Deleting a series cannot be undone; pass -y/--yes to confirm."):
+                return BAD_USAGE
             say("Nothing deleted.")
             return OK
         d = tx.delete_series(project["id"], args.id)
+        if emit_json(args, {"project_id": project["id"], "series_id": int(args.id), **(d if isinstance(d, dict) else {})}):
+            return OK
         say(f"Deleted series #{args.id}: {d.get('deleted_images')} picture(s) purged.")
         return OK
     return BAD_USAGE
@@ -3407,8 +3548,11 @@ def add_project(parser) -> None:
 # V100 T9 — parity with the pages: datasets, classes, pictures, labels, review, archive, the studio link
 # ---------------------------------------------------------------------------
 def _ids(values) -> List[int]:
+    if values is None:
+        return []
+    seq = [values] if isinstance(values, (str, bytes, int)) else values
     out: List[int] = []
-    for v in values or []:
+    for v in seq:
         for part in str(v).replace(",", " ").split():
             out.append(int(part))
     return out
@@ -3507,11 +3651,36 @@ def cmd_classes(args) -> int:
         return OK
     if verb == "delete":
         ids = _ids(args.class_ids)
-        if not args.yes and live_output():
-            say(f"This deletes {len(ids)} class(es) AND their labels. Add -y to confirm.")
-            return BAD_USAGE
-        out = tx.delete_classes(ids) if len(ids) > 1 else (tx.delete_class(ids[0]) or {"deleted": 1})
-        if emit_json(args, out):
+        project_id = None
+        if getattr(args, "project", ""):
+            project_id = tx.resolve_project(args.project)["id"]
+        if not args.yes:
+            if interactive():
+                if confirm(f"Delete {len(ids)} class(es) AND every label using them?", False) != YES:
+                    say("Nothing deleted.")
+                    return OK
+            else:
+                if local_refusal(
+                    "confirmation_required",
+                    f"Deleting {len(ids)} class(es) permanently deletes every label of those classes. Pass -y/--yes to confirm.",
+                    "To rename a class without losing labels, use `classes rename <ID> <NEW_NAME>`.",
+                    f"python trainox_cli.py classes delete {' '.join(str(i) for i in ids)} -y",
+                ):
+                    return BAD_USAGE
+                say(f"This deletes {len(ids)} class(es) AND their labels. Add -y to confirm.")
+                return BAD_USAGE
+        if len(ids) > 1:
+            api_out = tx.delete_classes(ids, project_id=project_id)
+        else:
+            tx.delete_class(ids[0], i_understand=True, project_id=project_id)
+            api_out = {}
+        payload = {
+            "deleted": [int(i) for i in ids],
+            "count": len(ids),
+            **({"project_id": project_id} if project_id is not None else {}),
+            **(api_out if isinstance(api_out, dict) else {}),
+        }
+        if emit_json(args, payload):
             return OK
         say(f"Deleted {len(ids)} class(es).")
         return OK
@@ -4755,24 +4924,24 @@ COMMAND_META = {
     "members": ("read", "python trainox_cli.py members list -p helmets"),
     "members list": ("read", "python trainox_cli.py members list -p helmets --json"),
     "members invite": ("write", "python trainox_cli.py members invite ada@example.com --role editor -p helmets"),
-    "members role": ("write", "python trainox_cli.py members role 42 --role viewer -p helmets"),
+    "members role": ("browser", "(not available to API keys — change member roles in the web app)"),
     "members remove": ("write", "python trainox_cli.py members remove 42 -p helmets"),
     "members leave": ("write", "python trainox_cli.py members leave -p helmets"),
-    "members transfer": ("write", "python trainox_cli.py members transfer --to 42 -p helmets --yes"),
+    "members transfer": ("browser", "(not available to API keys — transfer project ownership in the web app)"),
     "members sharing": ("read", "python trainox_cli.py members sharing -p helmets --viewer-can-export on"),
     "members audit": ("read", "python trainox_cli.py members audit -p helmets"),
-    "members spending": ("write", "python trainox_cli.py members spending 42 --on --monthly-cap 200 -p helmets"),
+    "members spending": ("browser", "(not available to API keys — manage member spending in the web app)"),
     "audit": ("read", "python trainox_cli.py audit list -p helmets"),
     "audit list": ("read", "python trainox_cli.py audit list -p helmets --group data --json"),
-    "audit trace": ("read", "python trainox_cli.py audit trace 981 -p helmets"),
+    "audit trace": ("browser", "(not available to API keys — trace audit grant chains in the web app)"),
     "roles": ("read", "python trainox_cli.py roles --json"),
     "allowance show": ("read", "python trainox_cli.py allowance show -p helmets"),
     "spending request": ("write", "python trainox_cli.py spending request -p helmets --cap 500 --message \"for the cat model\""),
     "spending requests": ("read", "python trainox_cli.py spending requests -p helmets"),
-    "spending approve": ("write", "python trainox_cli.py spending approve 7 -p helmets --cap 300"),
+    "spending approve": ("browser", "(not available to API keys — approve spending requests in the web app)"),
     "spending decline": ("write", "python trainox_cli.py spending decline 7 -p helmets --note \"not this month\""),
     "spending withdraw": ("write", "python trainox_cli.py spending withdraw 7 -p helmets"),
-    "invites decline": ("write", "python trainox_cli.py invites decline 12"),
+    "invites decline": ("browser", "(not available to API keys — decline invitations in the web app)"),
     "invites": ("read", "python trainox_cli.py invites"),
     "invites list": ("read", "python trainox_cli.py invites list"),
     "invites show": ("read", "python trainox_cli.py invites show 12"),
@@ -4869,18 +5038,25 @@ def cmd_review_summary(args) -> int:
 
 
 def cmd_review_approve_all(args) -> int:
-    """Approve every pending auto-label suggestion of the project (train split; held-out splits are one by one)."""
+    """Approve every pending suggestion of the project (--kind label | segment; held-out splits stay protected)."""
     tx = client(args)
     if not args.yes and live_output():
         say("This approves every pending suggestion. Add -y to confirm.")
         return BAD_USAGE
-    return _done(args, tx.approve_all_suggestions(tx.resolve_project(args.project)["id"]))
+    return _done(args, tx.approve_all_suggestions(
+        tx.resolve_project(args.project)["id"],
+        kind=getattr(args, "kind", "label") or "label",
+    ))
 
 
 def cmd_review_approve_bulk(args) -> int:
-    """Approve the listed auto-segment suggestions."""
+    """Approve the listed pending auto-segment suggestion IDs (`--kind segment`)."""
     tx = client(args)
-    return _done(args, tx.approve_bulk_suggestions(tx.resolve_project(args.project)["id"], _ids(args.suggestion_ids)))
+    return _done(args, tx.approve_bulk_suggestions(
+        tx.resolve_project(args.project)["id"],
+        _ids(args.suggestion_ids),
+        kind=getattr(args, "kind", "segment") or "segment",
+    ))
 
 
 def cmd_review_reject_all(args) -> int:
@@ -4960,11 +5136,13 @@ def cmd_labels_by_images(args) -> int:
 
 
 def cmd_labels_import(args) -> int:
-    """Labels from a JSON file (the bulk route): [{image, label, x_center, y_center, width, height}, …]."""
+    """Import labels from a JSON file scoped to a project (and optional dataset): boxes and/or polygons."""
     tx = client(args)
+    project = tx.resolve_project(args.project)
+    dataset_id = _dataset_of(tx, project, args.dataset)["id"] if getattr(args, "dataset", "") else 0
     with open(os.path.expanduser(args.file), encoding="utf-8") as fh:
         rows = json.load(fh)
-    return _done(args, tx.import_labels(rows))
+    return _done(args, tx.import_labels(rows, project["id"], dataset_id=dataset_id))
 
 
 def cmd_classes_show(args) -> int:
@@ -5106,8 +5284,12 @@ def cmd_status_medical(args) -> int:
 
 
 def cmd_runs_preview(args) -> int:
-    """A prediction's results through the server (no bucket link needed)."""
-    return _done(args, client(args).results_preview(int(args.job_id)))
+    """A prediction's preview through the server (handles JSON and binary ZIP/CSV previews)."""
+    out_path = os.path.expanduser(args.out) if getattr(args, "out", "") else None
+    kind = getattr(args, "kind", "") or ""
+    res = client(args).results_preview(int(args.job_id), kind=kind, out_path=out_path)
+    line = f"Saved {res['out_path']} ({res.get('bytes_written', 0):,} bytes)." if out_path and isinstance(res, dict) and res.get("out_path") else ""
+    return _done(args, res, line)
 
 
 def cmd_runs_show(args) -> int:
@@ -5176,8 +5358,24 @@ def cmd_cancel_try(args) -> int:
 def cmd_medical_export_coco(args) -> int:
     """The project's labels as COCO JSON (with the research-use flag)."""
     tx = client(args)
-    out = tx.export_coco(tx.resolve_project(args.project)["id"], split=args.split or "", out_path=os.path.expanduser(args.out))
-    return _done(args, {"file": out} if isinstance(out, str) else out, f"Saved {out}." if isinstance(out, str) else "")
+    project = tx.resolve_project(args.project)
+    pid = project["id"]
+    out_file = os.path.expanduser(args.out) if getattr(args, "out", "") else ""
+    doc = tx.export_coco(pid, split=args.split or "", out_path=out_file or None)
+    if out_file:
+        payload = {
+            "ok": True,
+            "project_id": pid,
+            "split": (args.split or "all").strip() or "all",
+            "out_path": os.path.abspath(out_file),
+            "bytes_written": os.path.getsize(out_file) if os.path.exists(out_file) else 0,
+            "images_count": len(doc.get("images") or []),
+            "annotations_count": len(doc.get("annotations") or []),
+            "categories_count": len(doc.get("categories") or []),
+            "research_use_only": bool((doc.get("info") or {}).get("research_use_only", True)),
+        }
+        return _done(args, payload, f"Saved {out_file}.")
+    return _done(args, doc)
 
 
 def cmd_medical_import_coco(args) -> int:
@@ -5202,9 +5400,12 @@ def cmd_split_state(args) -> int:
 
 
 def cmd_version_compare(args) -> int:
-    """Two dataset versions side by side."""
+    """Two dataset versions side by side (accepts database ID '9'/'#9', sequence 'v1', or 'latest')."""
     tx = client(args)
-    return _done(args, tx.compare_versions(tx.resolve_project(args.project)["id"], int(args.version_id), int(args.other)))
+    pid = tx.resolve_project(args.project)["id"]
+    v1 = tx.resolve_version(pid, args.version_id)
+    v2 = tx.resolve_version(pid, args.other)
+    return _done(args, tx.compare_versions(pid, int(v1["id"]), int(v2["id"])))
 
 
 def cmd_pack_show(args) -> int:
@@ -5271,8 +5472,7 @@ def cmd_datasheet_show(args) -> int:
     """The datasheet of a dataset version: what the data is, and what it is not for."""
     tx = client(args)
     pid = tx.resolve_project(args.project)["id"]
-    version = tx.resolve_version(pid, args.version_ref) if hasattr(tx, "resolve_version") and not str(args.version_ref).isdigit() else None
-    vid = int(version["id"]) if version else int(args.version_ref)
+    vid = int(tx.resolve_version(pid, args.version_ref)["id"])
     if args.markdown:
         text = tx.datasheet(pid, vid, fmt="md")
         if args.out:
@@ -5302,8 +5502,9 @@ def cmd_datasheet_set(args) -> int:
     """Record where the data came from and under what licence (the datasheet's owner-entered fields)."""
     tx = client(args)
     pid = tx.resolve_project(args.project)["id"]
+    vid = int(tx.resolve_version(pid, args.version_ref)["id"])
     fields = _kv(args.set or [])
-    out = tx.set_version_provenance(pid, int(args.version_ref), **fields)
+    out = tx.set_version_provenance(pid, vid, **fields)
     return _done(args, out, "Recorded: " + ", ".join(sorted(fields)) +
                  (f" · still not stated: {', '.join(out.get('still_not_stated') or [])}"
                   if out.get("still_not_stated") else ""))
@@ -5706,12 +5907,29 @@ def cmd_worker_doctor(args) -> int:
     rows.append(("server address", base, True))
     try:
         health = tx.health()
+        if not health.get("ok") or int(health.get("status") or 0) != 200:
+            raise TrainoxError(f"HTTP {health.get('status')}", code=Code.UNREACHABLE)
         rows.append(("the server answers", f"yes · {health.get('status', 'ok')}", True))
     except Exception as exc:  # noqa: BLE001
         why = str(exc).strip() or type(exc).__name__
         rows.append(("the server answers", f"NO — {why[:90]}", False))
-        _doctor_print(args, rows, "The worker cannot reach the server from here. Check the address and "
-                                  "whether anything outbound is blocked; the worker needs no inbound port.")
+        advice = ("The worker cannot reach the server from here. Check the address and "
+                  "whether anything outbound is blocked; the worker needs no inbound port.")
+        _doctor_print(
+            args,
+            rows,
+            advice,
+            extra={
+                "ok": False,
+                "status": "unreachable",
+                "configured_token_present": bool((os.environ.get("TRAINOX_WORKER_TOKEN") or "").strip()),
+                "personal_workers_online": 0,
+                "platform_routing_available": False,
+                "code": "server_unreachable",
+                "hint": advice,
+                "next_action": "Verify network connectivity and TRAINOX_BASE_URL, then re-run `trainox worker doctor`.",
+            },
+        )
         return UNREACHABLE
 
     env_token = (os.environ.get("TRAINOX_WORKER_TOKEN") or "").strip()
@@ -5719,25 +5937,62 @@ def cmd_worker_doctor(args) -> int:
                  bool(env_token)))
     if not env_token:
         worst = FAILED
+    personal_online: Optional[int] = None
+    live_count: Optional[int] = None
     try:
         listed = tx.worker_tokens()
         live = [t for t in (listed.get("tokens") or []) if not t["revoked"]]
+        live_count = len(live)
+        personal_online = sum(
+            1 for t in live if str(t.get("state") or "").lower() in ("online", "connected", "busy", "idle")
+        )
         rows.append(("live worker tokens on this account", str(len(live)), bool(live)))
         for t in live:
             rows.append((f"  #{t['id']} {t['name']}", t["state"], True))
         if not live:
             worst = FAILED
     except Exception as exc:  # noqa: BLE001
-        # being signed out is not a broken worker — say which of the two it is
+        # being signed out or using an API key (worker tokens are browser-only) is not a broken worker
         why = (str(exc).strip() or type(exc).__name__)[:70]
         rows.append(("this account's token list", f"not readable from here ({why}); log in to see it", True))
-    _doctor_print(args, rows, "")
+
+    if worst == OK:
+        code_s = "ok"
+        hint_s = "Worker environment and server connectivity look healthy."
+        next_s = "Start the GPU worker or check project runs-on routing."
+    elif not env_token:
+        code_s = "worker_token_missing"
+        hint_s = "TRAINOX_WORKER_TOKEN is not set in this shell environment. Platform GPU routing remains available."
+        next_s = "Set TRAINOX_WORKER_TOKEN on the GPU host if running a dedicated worker, or use the platform fleet."
+    else:
+        code_s = "no_live_worker_tokens"
+        hint_s = "No active dedicated worker tokens exist on this account."
+        next_s = "Use the platform fleet or contact support to provision a dedicated worker token."
+
+    _doctor_print(
+        args,
+        rows,
+        "" if worst == OK else hint_s,
+        extra={
+            "ok": worst == OK,
+            "status": "ok" if worst == OK else "degraded",
+            "configured_token_present": bool(env_token),
+            "personal_workers_online": personal_online if personal_online is not None else 0,
+            "live_worker_tokens": live_count,
+            "platform_routing_available": True,
+            "code": code_s,
+            "hint": hint_s,
+            "next_action": next_s,
+        },
+    )
     return worst
 
 
-def _doctor_print(args, rows, advice: str) -> None:
-    if emit_json(args, {"checks": [{"check": c, "value": v, "ok": ok} for c, v, ok in rows],
-                        "advice": advice}):
+def _doctor_print(args, rows, advice: str, extra: Optional[dict] = None) -> None:
+    payload = {"checks": [{"check": c, "value": v, "ok": ok} for c, v, ok in rows], "advice": advice}
+    if extra:
+        payload.update(extra)
+    if emit_json(args, payload):
         return
     for check, value, ok in rows:
         say(f"  {'ok  ' if ok else 'FAIL'} {check:<40} {value}")
@@ -6854,12 +7109,11 @@ V102_VERBS = [
       (["--no-guesses"], {"dest": "no_guesses", "action": "store_true",
                           "help": "leave the interpolated boxes out of the YOLO files"})],
      "read", "python trainox_cli.py video export 7 -p site -o tracks.zip"),
-    # V102 P12 — the tokens a worker reserved for this account runs with (V102.14.13: the worker software
-    # is not distributed — a dedicated worker is arranged by e-mail and connected to one of these tokens)
-    ("worker", "tokens", cmd_worker_tokens, "the machines allowed to take this account's jobs",
-     [], "read", "python trainox_cli.py worker tokens"),
+    # V102 P12 — the tokens a worker reserved for this account runs with (browser-session only; never API keys)
+    ("worker", "tokens", cmd_worker_tokens, "the machines allowed to take this account's jobs (browser session only)",
+     [], "browser", "python trainox_cli.py worker tokens"),
     ("worker", "token-create", cmd_worker_token_create,
-     "STAFF ONLY (V120): mint the key a dedicated worker runs with for one account (shown once; see /guide/workers/)",
+     "STAFF ONLY (browser session only): mint the key a dedicated worker runs with for one account",
      [(["name"], {"metavar": "NAME"}),
       (["--for-user"], {"dest": "for_user", "default": "", "metavar": "ID_OR_EMAIL",
                         "help": "the account the worker serves (required)"}),
@@ -6867,11 +7121,11 @@ V102_VERBS = [
                          "help": "bind it to one worker_id and its two side lanes (required)"}),
       (["--tier"], {"default": "", "choices": ["small", "medium", "large"],
                     "help": "a label only: a rough size, and it changes nothing about scheduling"})],
-     "write", "python trainox_cli.py worker token-create \"the ward machine\" --for-user 42 --worker-id ded-42-a"),
+     "browser", "python trainox_cli.py worker token-create \"the ward machine\" --for-user 42 --worker-id ded-42-a"),
     ("worker", "token-revoke", cmd_worker_token_revoke,
-     "stop a token now (the worker holding it is refused on its next frame)",
+     "stop a token now (browser session only; the worker holding it is refused on its next frame)",
      [(["token_id"], {"metavar": "ID"})],
-     "write", "python trainox_cli.py worker token-revoke 3"),
+     "browser", "python trainox_cli.py worker token-revoke 3"),
     ("worker", "doctor", cmd_worker_doctor, "can a worker here reach the server, and is its token live?",
      [], "read", "python trainox_cli.py worker doctor"),
     # V102 P11 — searching a project by meaning
@@ -6973,6 +7227,11 @@ V102_VERBS = [
      [(["model_id"], {"metavar": "MODEL", "help": "trained model id, or 'none' to clear the project default"}),
       ("project", {})],
      "write", "python trainox_cli.py models set-default 66 -p helmets"),
+    ("models", "upload", cmd_models_upload,
+     "upload permissive .safetensors model weights into a project",
+     [(["file"], {"metavar": "FILE", "help": "path to a permissive .safetensors checkpoint"}),
+      ("project", {})],
+     "write", "python trainox_cli.py models upload ./best.safetensors -p helmets"),
     # V102 P6 — the reproducibility pack and the datasheet
     ("pack", "show", cmd_pack_show, "the reproducibility pack of a trained model",
      [(["model_id"], {"metavar": "MODEL"})], "read", "python trainox_cli.py pack show 66 --json"),
@@ -6984,12 +7243,12 @@ V102_VERBS = [
                                                           "help": "the pack a reviewer holds; without it, the stored state"})],
      "read", "python trainox_cli.py pack verify 66 --file pack.json"),
     ("datasheet", "show", cmd_datasheet_show, "the datasheet of a dataset version",
-     [(["version_ref"], {"metavar": "VERSION"}), ("project", {}),
+     [(["version_ref"], {"metavar": "VERSION", "help": "dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest'"}), ("project", {}),
       (["--markdown"], {"action": "store_true", "help": "print (or save with -o) the Markdown page"}),
       (["-o", "--out"], {"default": "", "metavar": "FILE"})],
      "read", "python trainox_cli.py datasheet show 41 -p helmets --markdown"),
     ("datasheet", "set", cmd_datasheet_set, "record the source / licence fields of a version",
-     [(["version_ref"], {"metavar": "VERSION"}), ("project", {}),
+     [(["version_ref"], {"metavar": "VERSION", "help": "dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest'"}), ("project", {}),
       (["--set"], {"action": "append", "metavar": "KEY=VALUE", "default": []})],
      "write", "python trainox_cli.py datasheet set 41 -p helmets --set licence=CC-BY-4.0 --set source=\"our clinic, 2026\""),
     # V102 P12.2 — where a project's GPU work runs
@@ -7093,8 +7352,8 @@ V102_VERBS = [
     ("review", "replace", cmd_review_replace, "replace a whole suggestion (PUT)", [(["suggestion_id"], {"metavar": "ID"}), (["--set"], {"action": "append", "metavar": "KEY=VALUE", "default": []}), (["--kind"], {"default": "label", "choices": ["label", "segment"]})], "write", "python trainox_cli.py review replace 501 --set label=12"),
     ("review", "pending-images", cmd_review_pending_images, "pictures with pending suggestions", [("project", {}), (["--kind"], {"default": "label", "choices": ["label", "segment"]}), (["-n", "--limit"], {"type": int, "default": 50, "metavar": "N"})], "read", "python trainox_cli.py review pending-images -p helmets"),
     ("review", "summary", cmd_review_summary, "pending suggestions per dataset and class", [("project", {}), (["--kind"], {"default": "label", "choices": ["label", "segment"]})], "read", "python trainox_cli.py review summary -p helmets"),
-    ("review", "approve-all", cmd_review_approve_all, "approve every pending auto-label suggestion", [("project", {}), (["-y", "--yes"], {"action": "store_true"})], "write", "python trainox_cli.py review approve-all -p helmets -y"),
-    ("review", "approve-bulk", cmd_review_approve_bulk, "approve the listed auto-segment suggestions", [("project", {}), (["suggestion_ids"], {"metavar": "ID", "nargs": "+"})], "write", "python trainox_cli.py review approve-bulk 501 502 -p helmets"),
+    ("review", "approve-all", cmd_review_approve_all, "approve every pending suggestion (--kind label | segment; train split, held-out protected)", [("project", {}), (["--kind"], {"default": "label", "choices": ["label", "segment"]}), (["-y", "--yes"], {"action": "store_true"})], "write", "python trainox_cli.py review approve-all -p helmets -y"),
+    ("review", "approve-bulk", cmd_review_approve_bulk, "approve the listed pending auto-segment suggestion IDs (`--kind segment`)", [("project", {}), (["suggestion_ids"], {"metavar": "ID", "nargs": "+", "help": "auto-segment suggestion IDs to approve"}), (["--kind"], {"default": "segment", "choices": ["segment", "label"], "help": "suggestion type (default: segment)"})], "write", "python trainox_cli.py review approve-bulk 501 502 -p helmets"),
     ("review", "reject-all", cmd_review_reject_all, "reject every suggestion", [("project", {}), (["--kind"], {"default": "label", "choices": ["label", "segment"]}), (["-y", "--yes"], {"action": "store_true"})], "write", "python trainox_cli.py review reject-all -p helmets -y"),
     ("review", "reject-pending", cmd_review_reject_pending, "auto-segment: reject every pending suggestion", [("project", {}), (["-y", "--yes"], {"action": "store_true"})], "write", "python trainox_cli.py review reject-pending -p helmets -y"),
     ("datasets", "delete", cmd_datasets_delete, "delete an empty dataset", [(["dataset_id"], {"metavar": "ID"}), (["-y", "--yes"], {"action": "store_true"})], "write", "python trainox_cli.py datasets delete 12 -y"),
@@ -7106,7 +7365,7 @@ V102_VERBS = [
     ("labels", "show", cmd_labels_show, "one label", [(["label_id"], {"metavar": "ID"})], "read", "python trainox_cli.py labels show 9001"),
     ("labels", "replace", cmd_labels_replace, "replace a whole label (PUT)", [(["label_id"], {"metavar": "ID"}), (["--set"], {"action": "append", "metavar": "KEY=VALUE", "default": []})], "write", "python trainox_cli.py labels replace 9001 --set label=12 --set x_center=0.5"),
     ("labels", "by-images", cmd_labels_by_images, "the labels of many pictures in one call", [("project", {}), (["-d", "--dataset"], {"required": True, "metavar": "DATASET"}), (["--images"], {"dest": "image_ids", "required": True, "metavar": "IDS"})], "read", "python trainox_cli.py labels by-images -p helmets -d train --images 501,502"),
-    ("labels", "import", cmd_labels_import, "labels from a JSON file (bulk)", [(["file"], {"metavar": "FILE"})], "write", "python trainox_cli.py labels import labels.json"),
+    ("labels", "import", cmd_labels_import, "bulk-import JSON box or polygon labels scoped to a project", [(["file"], {"metavar": "FILE", "help": "JSON file with [{image, label, x_center, y_center, width, height} or polygon points]"}), ("project", {}), (["-d", "--dataset"], {"default": "", "metavar": "DATASET", "help": "optional target dataset to restrict image IDs"})], "write", "python trainox_cli.py labels import labels.json -p helmets"),
     ("classes", "show", cmd_classes_show, "one class", [(["class_id"], {"metavar": "ID"})], "read", "python trainox_cli.py classes show 12"),
     ("classes", "replace", cmd_classes_replace, "replace a class (PUT): --name [--color]", [(["class_id"], {"metavar": "ID"}), (["--name"], {"required": True}), (["--color"], {"default": ""})], "write", "python trainox_cli.py classes replace 12 --name helmet --color \"#ff0000\""),
     ("project", "update", cmd_project_update, "change the project row (--replace = PUT)", [("project", {}), (["--set"], {"action": "append", "metavar": "KEY=VALUE", "default": []}), (["--replace"], {"action": "store_true"})], "write", "python trainox_cli.py project update -p helmets --set description=\"site A\""),
@@ -7129,7 +7388,7 @@ V102_VERBS = [
     ("artifacts", "upload-limits", cmd_artifacts_upload_limits, "how many models you may upload and how large", [], "read", "python trainox_cli.py artifacts upload-limits"),
     ("status", "cancel-preview", cmd_status_cancel_preview, "what cancelling a job would cost / refund", [(["job_id"], {"metavar": "ID"})], "read", "python trainox_cli.py status cancel-preview 812"),
     ("status", "medical", cmd_status_medical, "a medical import as Activity shows it", [(["n"], {"metavar": "N"})], "read", "python trainox_cli.py status medical 3"),
-    ("runs", "preview", cmd_runs_preview, "a prediction's results through the server", [(["job_id"], {"metavar": "ID"})], "read", "python trainox_cli.py runs preview 812"),
+    ("runs", "preview", cmd_runs_preview, "a prediction's preview through the server (handles JSON and binary ZIP/CSV previews)", [(["job_id"], {"metavar": "ID"}), (["--kind"], {"default": "", "choices": ["", "annotated_zip", "per_second_csv", "heatmaps_zip"], "help": "preview output kind (default: annotated_zip)"}), (["-o", "--out"], {"default": "", "metavar": "FILE", "help": "optional file path to save binary preview bytes"})], "read", "python trainox_cli.py runs preview 812"),
     ("runs", "show", cmd_runs_show, "one prediction run", [(["run_id"], {"metavar": "ID"})], "read", "python trainox_cli.py runs show 44"),
     ("runs", "inputs", cmd_predict_inputs, "one uploaded prediction input", [(["input_id"], {"metavar": "ID"})], "read", "python trainox_cli.py runs inputs 7"),
     ("storage", "status", cmd_storage_status, "show storage usage and metering", [], "read", "python trainox_cli.py storage status"),
@@ -7142,11 +7401,11 @@ V102_VERBS = [
     ("import", "continue", cmd_import_continue, "continue a stopped picture import", [(["job_id"], {"metavar": "ID"})], "write", "python trainox_cli.py import continue 512"),
     ("import", "images", cmd_import_images, "a zip of pictures into one dataset", [(["file"], {"metavar": "FILE.zip"}), ("project", {}), (["-d", "--dataset"], {"required": True, "metavar": "DATASET"}), (["--idempotency-key"], {"default": "", "metavar": "KEY"}), (["--chunk-mb"], {"type": int, "default": 0, "metavar": "MB"}), (["--parallel"], {"type": int, "default": 1, "metavar": "N"})], "write", "python trainox_cli.py import images pics.zip -p helmets -d train --parallel 3"),
     ("runs", "cancel-try", cmd_cancel_try, "cancel a 'Try this model' request", [(["request_id"], {"metavar": "ID"})], "run", "python trainox_cli.py runs cancel-try 9"),
-    ("medical", "export-coco", cmd_medical_export_coco, "the labels as COCO JSON (research use only)", [("project", {}), (["--split"], {"default": ""}), (["-o", "--out"], {"required": True, "metavar": "FILE"})], "read", "python trainox_cli.py medical export-coco -p ct-liver -o labels.json"),
+    ("medical", "export-coco", cmd_medical_export_coco, "the labels as COCO JSON (research use only)", [("project", {}), (["--split"], {"default": ""}), (["-o", "--out"], {"default": "", "metavar": "FILE", "help": "optional output JSON file path; omit to print COCO JSON"})], "read", "python trainox_cli.py medical export-coco -p ct-liver -o labels.json"),
     ("medical", "import-coco", cmd_medical_import_coco, "labels from a COCO JSON file", [(["file"], {"metavar": "FILE"}), ("project", {}), (["--mode"], {"default": "merge", "choices": ["merge", "replace"]})], "write", "python trainox_cli.py medical import-coco labels.json -p ct-liver"),
     ("medical", "presign", cmd_medical_presign, "a presigned PUT for a large medical file", [("project", {}), (["--kind"], {"default": "dicom"}), (["--filename"], {"required": True}), (["--size-bytes"], {"required": True, "type": int})], "write", "python trainox_cli.py medical presign -p ct-liver --filename scan.zip --size-bytes 900000000"),
     ("split", "state", cmd_split_state, "the current automatic split", [("project", {})], "read", "python trainox_cli.py split state -p helmets"),
-    ("version", "compare", cmd_version_compare, "two dataset versions side by side", [(["version_id"], {"metavar": "ID"}), ("project", {}), (["--with"], {"dest": "other", "required": True, "metavar": "ID"})], "read", "python trainox_cli.py version compare 3 -p helmets --with 2"),
+    ("version", "compare", cmd_version_compare, "two dataset versions side by side (accepts '9', '#9', 'v1', or 'latest')", [(["version_id"], {"metavar": "VERSION", "help": "first version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest'"}), ("project", {}), (["--with"], {"dest": "other", "required": True, "metavar": "VERSION", "help": "second version reference: database ID ('10' or '#10'), sequence number ('v2'), or 'latest'"})], "read", "python trainox_cli.py version compare 3 -p helmets --with 2"),
 ]
 # the artifacts noun did not exist before V102
 V102_NEW_NOUNS = {"storage": "Metered storage settings", "source": "somewhere your pictures already live (a bucket, a PACS), connected read-only: browse it, import from it, ask what is new", "video": "labelling a clip: the same object through its frames, and the export that carries which box is which", "worker": "run the GPU worker on your own machine: its tokens, and why it will not start", "search": "find pictures by meaning: like this one, like a description, or look-alikes", "pack": "the reproducibility pack of a trained model", "datasheet": "the datasheet of a dataset version", "masks": "masks of a volume: propagate one slice's mask to the next ones", "artifacts": "trained-model files: a download link, the upload limits", "readers": "several people label the SAME pictures blind; the disagreement becomes a report, the resolution becomes gold"}
@@ -7467,9 +7726,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(run=cmd_download)
 
     s = subs.add_parser("predict",
-                        help="run one of your models over one image (free, "
-                             "instant) or over a dataset / zip / folder "
-                             "(SPENDS CREDITS)")
+                        help="run one of your models over an image, a dataset, a video or a folder (SPENDS CREDITS) — pass one of --image, --folder, --zip, --video, --dataset, or --all-images")
     add_project(s)
     # v94 — ONE command, two lanes, told apart by the source. `-i PHOTO` is
     # the instant single-picture try (no credits). Everything else is a
@@ -7597,6 +7854,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_project(s)
     s.add_argument("--split", default="", choices=("train", "val", "test"),
                    help="send only this split (default: all of them)")
+    s.add_argument("--create", action="store_true",
+                   help="create a new non-numeric project if it does not exist")
     s.add_argument("-y", "--yes", action="store_true",
                    help="do not ask before uploading")
     s.add_argument("--no-wait", action="store_true",
@@ -7808,7 +8067,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--activate", metavar="ID", default=None,
                    help="alias for `models set-default`: make this trained model the project default for Auto-Label, Auto-Seg, and /detect/ (needs -p); 'none' clears it")
     s.add_argument("--upload", metavar="FILE", default=None,
-                   help="upload your own .pt weights as a model of the project (needs -p)")
+                   help="alias for `models upload`: upload your own permissive .safetensors weights as a model of the project (needs -p)")
     # runs: delete a predict input
     subs.choices["runs"].add_argument("--delete-input", metavar="ID", default=None,
                                       help="delete one uploaded predict input before it expires")
@@ -8096,7 +8355,8 @@ def build_parser() -> argparse.ArgumentParser:
                            help="freeze the pictures of series marked Rejected into this version too "
                                 "(V102.14.8; recorded on the version)")
         if verb in ("show", "export"):
-            c.add_argument("version_ref", nargs="?", default="latest", metavar="VERSION", help="3, v3, #41 or latest (default)")
+            c.add_argument("version_ref", nargs="?", default="latest", metavar="VERSION",
+                           help="dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest' (default)")
         if verb == "export":
             c.add_argument("--format", default="yolo", choices=list(Trainox.EXPORT_FORMATS))
             c.add_argument("--no-images", action="store_true")
@@ -8440,17 +8700,29 @@ def cmd_doctor(args) -> int:
     if sys.version_info < (3, 9):
         fail(FAILED)
     add("config", True, f"{CONFIG_FILE} ({'present' if os.path.exists(CONFIG_FILE) else 'absent'}) · server {base}")
-    key = ""
-    try:
-        key = get_key(args)
-    except SystemExit as exc:
-        add("key", False, " ".join(str(exc).split())[:160], "python trainox_cli.py login")
+    key = (
+        (getattr(args, "key", "") or "").strip()
+        or os.environ.get("TRAINOX_API_KEY", "").strip()
+        or str(read_config().get("api_key", "") or "").strip()
+    )
+    auth_state = "ok"
+    if not key:
+        auth_state = "no_key"
+        add("key", False, "No Trainox API key is configured.",
+            "Set TRAINOX_API_KEY or run: python trainox_cli.py login")
         fail(FAILED)
     tx = Trainox(api_key=key or "tx_live_none", base_url=base)
     h = None
     try:
         h = tx.health()
-        add("server", True, f"reachable ({h['latency_ms']} ms) · {base}")
+        if not h.get("ok") or int(h.get("status") or 0) != 200:
+            first = note_unreachable()
+            add("server", False, f"unhealthy (HTTP {h.get('status')}) {_since_text(first)} · {base}",
+                "Check the server status and --base-url; retry in a minute.")
+            fail(UNREACHABLE)
+            h = None
+        else:
+            add("server", True, f"reachable ({h['latency_ms']} ms) · {base}")
     except TrainoxError:
         first = note_unreachable()
         add("server", False, f"unreachable {_since_text(first)} · {base}",
@@ -8479,9 +8751,17 @@ def cmd_doctor(args) -> int:
                 me = tx.whoami()
                 add("key", True, f"{me.key_name} ({me.key_masked}) · scope {me.scope} · {me.credits_available} credits available")
             except TrainoxError as exc:
+                auth_state = str(exc.code or "bad_key")
                 add("key", False, exc.message, exc.hint or "python trainox_cli.py login")
                 fail(exit_for(exc))
-    if emit_json(args, {"ok": rc == OK, "exit": rc, "checks": checks}):
+    next_act = ""
+    if auth_state == "no_key":
+        next_act = "Set TRAINOX_API_KEY or run `trainox login`."
+    elif rc == UNREACHABLE:
+        next_act = "Verify network connectivity and TRAINOX_BASE_URL, then retry `trainox doctor`."
+    elif rc != OK:
+        next_act = "Review the failed check above and follow its fix hint."
+    if emit_json(args, {"ok": rc == OK, "exit": rc, "auth": auth_state, "next_action": next_act, "checks": checks}):
         return rc
     for c in checks:
         row(c["check"], ("ok    " if c["ok"] else "FAIL  ") + c["detail"])

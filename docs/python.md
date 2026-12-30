@@ -17,7 +17,7 @@ tx.wait_for(job["id"])
 tx.download_model(tx.latest_model(project["id"])["id"], ".")  # preserves server .safetensors filename
 ```
 
-## class Trainox — 309 methods
+## class Trainox — 311 methods
 
 Everything you can do with a Trainox API key.
 
@@ -33,7 +33,7 @@ Everything you can do with a Trainox API key.
 | version(project_id: int, version_id: int) -> dict | One version: split table, classes, missing pictures, the difference from the previous version. |
 | create_version(project_id: int, name: str='', note: str='', idempotency_key: Optional[str]=None, include_rejected: bool=False) -> dict | Freeze the current labeled pictures and their labels as a new version (or get the latest identical one back with deduplicated=True). |
 | compare_versions(project_id: int, version_id: int, other_id: int) -> dict | Pictures / classes added and removed, instances by class, between two versions. |
-| resolve_version(project_id: int, ref) -> dict | A version by number ('3', 'v3'), by id ('#41') or 'latest'. |
+| resolve_version(project_id: int, ref) -> dict | Resolve a dataset version by database id ('9', '#9'), sequence number ('v1', '1'), or 'latest'. |
 | augmentation_preview(project_id: int, image_ids: List[int], augment: str='standard', augment_custom: Optional[Dict[str, float]]=None, allow_flips: bool=False, seed: int=0, allow_anatomical_flips: bool=False) -> dict | Up to six of the project's pictures with an augmentation preset applied and their boxes moved with them (drawn on the server, nothing stored): {examples: [{image_id, data_url, transform, boxes}], note, truncated}. |
 | active_estimate(project_id: int, model_id: int, kind: str='next', splits: Optional[List[str]]=None) -> dict | What a "label next" (kind next) or "label mistakes" (kind mistakes) check would cost (nothing starts). |
 | active_start(project_id: int, model_id: int, kind: str='next', limit: int=50, splits: Optional[List[str]]=None, idempotency_key: Optional[str]=None) -> dict | Start a check (SPENDS CREDITS like a prediction). An identical one on unchanged data is returned instead (deduplicated=True). The run follows the job: queued → running → succeeded (then `items`) \| failed \| canceled. |
@@ -95,7 +95,8 @@ Everything you can do with a Trainox API key.
 | update_project(project_id: int, **fields) -> dict | Change a project's own fields (PATCH /projects/<id>/): `name`, `description`, `modality`, `is_public`. |
 | set_modality(project_id: int, modality: str) -> dict | `update_project(project_id, modality=…)` — the kind of pictures (general, radiology, pathology, …). |
 | find_project(name: str) -> Optional[dict] | A project by exact name, or None. |
-| resolve_project(name_or_id) -> dict | Turn what a person typed into one project, or say why it did not. |
+| resolve_project(name_or_id, *, allow_numeric_name_fallback: bool=True) -> dict | Turn what a person typed into one active project, or say why it did not. |
+| resolve_archived_project(name_or_id) -> dict | Turn what a person typed into one archived project, using canonical ID-first precedence. |
 | create_project(name: str, task_type: str=TASK_DETECTION, description: str='') -> dict | Make a project. |
 | archive_project(project_id: int) -> None | Archive a project: it leaves the list, and its images go with it. |
 | active_work(project_id: int) -> dict | What is still running on a project, and whether it can be archived. |
@@ -108,7 +109,7 @@ Everything you can do with a Trainox API key.
 | classes(project_id: int) -> List[dict] |  |
 | create_class(project_id: int, name: str, color: str='#22c55e') -> dict | Also an upsert, and case-insensitive: "Dog" and "dog" are one class. |
 | rename_class(class_id: int, new_name: str, color: str='') -> dict | Give a class a different name. Every label keeps pointing at it. |
-| delete_class(class_id: int, i_understand: bool=False) -> None | Remove a class **and every label that uses it**. Destructive. |
+| delete_class(class_id: int, i_understand: bool=False, project_id: Optional[int]=None) -> None | Remove a class **and every label that uses it**. Destructive. |
 | class_counts(project_id: int) -> Dict[str, int] | How many labels each class has. Useful before deleting one. |
 | images(project_id: int, page: int=1, page_size: int=100, *, dataset_id: Optional[int]=None, filter: Optional[str]=None, has: Optional[str]=None, **filters) -> dict | One page: {"count", "next", "previous", "results"}; every row carries `label_count`, `box_count`, `mask_count` (V102 P1) and `class_ids` / `class_ids_more` (V114: the picture's distinct class ids, ascending, at most 12, and how many more). `filter` = a saved-list token (a health finding's `filter_token`, `image_filter()`), listed in the list's own order; `has` = boxes \| masks \| both \| neither \| empty. |
 | image_counts(project_id: int, *, dataset_id: Optional[int]=None, filter: Optional[str]=None, **filters) -> dict | V102 P1 — {"all", "boxes", "masks", "both", "neither", "empty"} over the same list `images()` shows. |
@@ -210,7 +211,7 @@ Everything you can do with a Trainox API key.
 | verify_model_pack(artifact_id: int, pack: Optional[Dict[str, Any]]=None) -> dict | Does a pack still match the server? Without a document it recomputes from the stored state (a changed label shows up as a recomputed-hash mismatch); with one it compares that document field by field. |
 | datasheet(project_id: int, version_id: int, *, fmt: str='json') | The datasheet of a dataset version: json (dict) or md (text). |
 | set_version_provenance(project_id: int, version_id: int, **fields) -> dict | The owner-entered datasheet fields: source, source_url, licence, licence_url, collected, consent_basis, contact, intended_use, not_for, citation. What is not sent stays; "" clears a field. |
-| export_coco(project_id: int, split: str='all') -> dict | The inline COCO export with provenance (GET …/export-coco/?split=). |
+| export_coco(project_id: int, split: str='all', *, out_path: Optional[str]=None) -> dict | The inline COCO export with provenance (GET …/export-coco/?split=). |
 | import_coco(project_id: int, document: dict, *, mode: str='merge') -> dict | Put a COCO document's annotations back onto this project's pictures (merge \| replace). |
 | evaluation(artifact_id: int, *, fmt: str='json') | The held-out evaluation report of a trained model: fmt json (dict) \| csv \| citation (text). Research use only. |
 | model_thresholds(artifact_id: int) -> dict | V102 P8 — the per-class prediction thresholds of a trained model: stored, suggested (F1-optimal from the measured test curves), the rule sentence and the class list. |
@@ -221,7 +222,7 @@ Everything you can do with a Trainox API key.
 | test_data_source(project_id: int, source_id: int) -> dict | One real read-only call: can Trainox see the bucket / the PACS? |
 | browse_data_source(project_id: int, source_id: int, **params) -> dict | s3: objects under the prefix (under=, after=, limit=); dicomweb: study= for its series, else studies. |
 | recheck_data_source(project_id: int, source_id: int) -> dict | What is NEW since the last look (and this look is remembered). |
-| import_from_source(project_id: int, source_id: int, *, dataset_id: int, keys: Optional[List[str]]=None, study_uid: str='', series_uid: str='', auto_release: bool=False, confirm_deidentified: bool=False, idempotency_key: Optional[str]=None) -> dict | Fetch a selection (bucket keys, or one PACS series) and hand it to the existing importer. |
+| import_from_source(project_id: int, source_id: int, *, dataset_id: Optional[int]=None, keys: Optional[List[str]]=None, study_uid: str='', series_uid: str='', import_as: str='auto', auto_release: bool=False, confirm_deidentified: bool=False, idempotency_key: Optional[str]=None) -> dict | Fetch a selection (bucket keys, or one PACS series) and hand it to the existing importer. |
 | revoke_data_source(project_id: int, source_id: int) -> dict | Cut a source off; the row and its import history stay. |
 | runs_on(project_id: int) -> dict | V102 P12.2 — where this project's GPU work runs, with the owner's machines as one sentence. |
 | set_runs_on(project_id: int, runs_on: str) -> dict | Pin the project's GPU work to the owner's own workers ("own_worker") or back to the platform fleet ("platform"). Owner only; binds at lease time. |
@@ -235,8 +236,8 @@ Everything you can do with a Trainox API key.
 | delete_suggestion(suggestion_id: int, kind: str='label') -> None |  |
 | pending_images(project_id: int, kind: str='label', **params) -> dict | Pictures with pending suggestions (`kind` label \| segment); paged like /images/. |
 | pending_summary(project_id: int, kind: str='label', **params) -> dict | Counts of pending suggestions per dataset / class. |
-| approve_all_suggestions(project_id: int, **body) -> dict | Auto-label: approve every pending suggestion of the project (held-out splits need their own confirm). |
-| approve_bulk_suggestions(project_id: int, suggestion_ids: List[int], **body) -> dict | Auto-segment: approve the listed suggestions. |
+| approve_all_suggestions(project_id: int, *, kind: str='label', **body) -> dict | Approve every pending suggestion of the project (train split; held-out splits need per-image review). |
+| approve_bulk_suggestions(project_id: int, suggestion_ids: List[int], *, kind: str='segment', **body) -> dict | Approve the listed pending suggestions (`kind='segment'` default). |
 | reject_all_suggestions(project_id: int, kind: str='label', **body) -> dict |  |
 | reject_all_pending_suggestions(project_id: int, **body) -> dict | Auto-segment: reject every PENDING suggestion (approved ones stay). |
 | delete_dataset(dataset_id: int) -> None | Delete an EMPTY dataset (409 dataset_not_empty otherwise — move or trash its pictures first). |
@@ -247,7 +248,7 @@ Everything you can do with a Trainox API key.
 | replace_image_status(image_id: int, status: str, *, comment: str='') -> dict | PUT form of the label status (set_image_status() is the PATCH form). |
 | label(label_id: int) -> dict |  |
 | replace_label(label_id: int, fields: dict) -> dict | PUT: the whole label (class + box / polygons) — update_label() is the PATCH form. |
-| labels_by_images(project_id: int, dataset_id: int, image_ids: List[int]) -> dict | The labels of many pictures in one call ({image_id: [labels]}). |
+| labels_by_images(project_id: int, dataset_id: int, image_ids: List[int]) | The labels of many pictures in one call (query + body params for cross-version server compatibility). |
 | class_label(class_id: int) -> dict |  |
 | replace_class(class_id: int, fields: dict) -> dict | PUT: the whole class (name, color) — rename_class() is the PATCH form. |
 | replace_project(project_id: int, fields: dict) -> dict | PUT: the whole project row — update_project() is the PATCH form. |
@@ -267,7 +268,7 @@ Everything you can do with a Trainox API key.
 | model_upload_limits() -> dict |  |
 | artifact_download_url(artifact_id: int) -> dict | A short-lived link to a trained model's weights. |
 | cancel_preview(job_id: int) -> dict | What a cancel would cost / refund, before cancelling. |
-| results_preview(job_id: int) -> dict | A prediction's results read through the server (the storage bucket sends no CORS header). |
+| results_preview(job_id: int, *, kind: str='', out_path: Optional[str]=None) -> dict | Read a prediction's preview through the server (handles JSON and binary ZIP/CSV/media cleanly). |
 | medical_import_job(n: int) -> dict | A medical import as it appears in Activity (jobs/medical-<n>/). |
 | predict_run(run_id: int) -> dict |  |
 | resumable_imports() -> dict | Picture imports that stopped and can be continued. |
@@ -297,10 +298,10 @@ Everything you can do with a Trainox API key.
 | update_label(label_id: int, **fields) -> dict | Change a label's class (`label=`) or geometry (`x_center=`, `y_center=`, `width=`, `height=`, `extra=`). |
 | delete_label(label_id: int) -> None |  |
 | relabel(*, to_class: int, from_class: int=0, dataset_id: int=0, image_ids: Optional[List[int]]=None, label_ids: Optional[List[int]]=None) -> dict | Change the class of many labels at once: every label of `from_class` in a dataset, or the labels of given pictures, or given label ids → `to_class`. |
-| delete_classes(class_ids: List[int]) -> dict | Delete several classes at once (their labels go with them). |
+| delete_classes(class_ids: List[int], project_id: Optional[int]=None) -> dict | Delete several classes at once (their labels go with them). |
 | set_active_model(project_id: int, artifact_id: Optional[int]) -> dict | Make a trained model the project default for Auto-Label, Auto-Seg, and /detect/ (None clears it). |
 | set_default_model(project_id: int, artifact_id: Optional[int]) -> dict | Make a trained model the project default for Auto-Label, Auto-Seg, and /detect/ (None clears it). |
-| upload_model(path: str, *, project_id: int=0) -> dict | Upload your own .pt weights as a model of a project (billed against your storage, not as pictures). |
+| upload_model(path: str, *, project_id: int=0) -> dict | Upload your own permissive .safetensors weights as a model of a project (billed against storage). |
 | restore_image(image_id: int) -> dict |  |
 | restore_images(image_ids: List[int]) -> dict |  |
 | restore_projects(project_ids: List[int]) -> dict |  |
@@ -328,7 +329,8 @@ Everything you can do with a Trainox API key.
 | detect_dataset(path: str) -> 'Layout' | Work out what is in a folder, without asking the user. |
 | import_dataset(project_id: int, folder: str, split: str='', layout: Optional['Layout']=None, on_progress=None, chunk_mb: int=0, parallel: int=1) -> List[Job] | Send a folder to the server's importer: images AND annotations. |
 | upload_folder(folder: str, project: str, dataset: str='train', split: str='', on_progress=None) -> UploadResult | Upload a folder of images. Finds or creates the project. Needs `write`. |
-| import_labels(path: str, project_id: int, images_folder: str='', class_names: Optional[List[str]]=None, allow_duplicates: bool=False, on_progress=None) -> ImportResult | Import labels from YOLO .txt files OR a CSV. Needs a `write` key. |
+| import_label_rows(rows: List[dict], project_id: int, *, dataset_id: int=0) -> dict | Bulk-import JSON label rows (boxes and/or polygons) strictly scoped to `project_id` (and optional `dataset_id`). |
+| import_labels(path, project_id: int, images_folder: str='', class_names: Optional[List[str]]=None, allow_duplicates: bool=False, on_progress=None, dataset_id: int=0) | Import labels from YOLO .txt files, a CSV, a JSON file, or a list of JSON label rows. Needs a `write` key. |
 | import_labels_csv(csv_path: str, project_id: int, images_folder: str='', allow_duplicates: bool=False, on_progress=None) -> ImportResult | Import boxes from a CSV. Needs a `write` key. |
 | train_and_wait(project_id: int, epochs: int=50, variant: str='n', task: str='detect', imgsz: int=640, save_weights_to: str='', max_credits: int=0, on_progress=None, **extra) -> Job | Quote, start, wait, and optionally save the weights. SPENDS CREDITS. |
 | backup_project(project_id: int, folder: str, with_images: bool=True, on_progress=None) -> BackupResult | Download a whole project in YOLO layout. Needs only a `read` key. |

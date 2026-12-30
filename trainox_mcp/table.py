@@ -7,6 +7,7 @@ import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from . import CLI_DIR, __version__
+from .profiles import is_mixed_read_command, prune_schema_for_readonly
 
 def default_table() -> str:
     """Where the command table is: TRAINOX_COMMANDS, then the installed copy inside this package (the wheel carries
@@ -130,7 +131,7 @@ Set `--toolset <profile>` or `TRAINOX_MCP_TOOLSET=<profile>`:
 - `core`: common vision workflow (upload, review, split, versions, auto-label/seg, train, export, download)
 - `readonly`: strictly `scope == "read"` tools (pairs with a `read` API key)
 - `medical`: Research Use Only (RUO) volumetric / 2.5D DICOM & NIfTI workflows
-- `full`: all 247 catalog tools + 2 meta-tools (default)
+- `full`: all exposed catalog tools + 2 meta-tools (default)
 """
         return md, "text/markdown"
 
@@ -248,12 +249,14 @@ class Catalog:
 
     # ------------------------------------------------------------------ tools/list
     @staticmethod
-    def annotations_for(r: Dict[str, Any]) -> Dict[str, Any]:
+    def annotations_for(r: Dict[str, Any], *, toolset: str = "full") -> Dict[str, Any]:
         verb = r["name"].split(" ")[-1]
         schema = (r.get("mcp") or {}).get("input_schema") or {}
         props = schema.get("properties") or {}
-        is_read = r.get("scope") == "read"
-        is_destructive = (not is_read) and (
+        is_read_base = r.get("scope") == "read"
+        has_mutating_flags = is_mixed_read_command(r.get("name") or "") and toolset not in ("readonly", "essential")
+        is_read = is_read_base and not has_mutating_flags
+        is_destructive = (not is_read_base) and (
             verb in DESTRUCTIVE_VERBS
             or any(tok in _DESTRUCTIVE_TOKENS for tok in verb.split("-"))
         )
@@ -265,18 +268,20 @@ class Catalog:
             "open_world_hint": True,
         }
 
-    def tool_specs(self, tool_names: Optional[Iterable[str]] = None) -> List[Dict[str, Any]]:
+    def tool_specs(self, tool_names: Optional[Iterable[str]] = None, *, toolset: str = "full") -> List[Dict[str, Any]]:
         selected = list(self.by_tool.keys()) if tool_names is None else [n for n in tool_names if n in self.by_tool]
         out = []
         for name in selected:
             r = self.by_tool[name]
             schema = dict((r.get("mcp") or {}).get("input_schema") or {"type": "object", "properties": {}})
+            if toolset in ("readonly", "essential") and is_mixed_read_command(r.get("name") or ""):
+                schema = prune_schema_for_readonly(r["name"], schema)
             out.append({
                 "name": name,
                 "title": f"trainox {r['name']}",
                 "description": self._description(r),
                 "input_schema": schema,
-                "annotations": self.annotations_for(r),
+                "annotations": self.annotations_for(r, toolset=toolset),
                 "meta": {"command": r["name"], "scope": r.get("scope"), "exit_codes": r.get("exit_codes"),
                          "docs": (r.get("docs") or {}).get("cli"), "routes": [f"{x['method']} {x['path']}" for x in r.get("routes") or []]},
             })
@@ -284,7 +289,10 @@ class Catalog:
 
     @staticmethod
     def _description(r: Dict[str, Any]) -> str:
-        bits = [r.get("help") or f"trainox {r['name']}"]
+        bits = []
+        if r.get("scope") == "browser":
+            bits.append("[Browser session only — not available to API keys]")
+        bits.append(r.get("help") or f"trainox {r['name']}")
         bits.append(f"API-key scope: {r.get('scope')}.")
         if r.get("example"):
             bits.append(f"CLI example: {r['example']}")
@@ -385,27 +393,75 @@ def error_doc(code: str, message: str, hint: str = "", next_action: str = "", st
     return d
 
 
-def parse_cli_output(stdout: str, stderr: str, rc: int, exit_meaning: Dict[str, str]) -> Tuple[Dict[str, Any], bool]:
+def _try_json_from_text(text: str) -> Any:
+    raw = (text or "").strip()
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except ValueError:
+        pass
+    # Fallback: last JSON object line in stderr/stdout
+    for line in reversed(raw.splitlines()):
+        s = line.strip()
+        if s.startswith("{") and s.endswith("}"):
+            try:
+                return json.loads(s)
+            except ValueError:
+                continue
+    return None
+
+
+def parse_cli_output(
+    stdout: str,
+    stderr: str,
+    rc: int,
+    exit_meaning: Dict[str, str],
+    *,
+    command_name: str = "",
+) -> Tuple[Dict[str, Any], bool]:
     """(structured document, is_error) from one CLI run under --json."""
-    doc: Any = None
+    doc: Any = _try_json_from_text(stdout)
     text = stdout.strip()
-    if text:
-        try:
-            doc = json.loads(text)
-        except ValueError:
-            doc = None
     if rc == 0:
         if doc is None:
             return {"ok": True, "output": text, "stderr_tail": stderr[-800:]}, False
         return (doc if isinstance(doc, dict) else {"result": doc}), False
+
+    # Semantic non-zero diagnostic completions: valid structured application reports, NOT transport crashes.
+    cmd = str(command_name or "").strip().lower()
+    if isinstance(doc, dict):
+        if rc == 2 and (cmd in ("health refresh", "health show") or ("findings" in doc and "state" in doc)):
+            return {**doc, "exit_code": 2}, False
+        if rc == 1 and (cmd == "pack verify" or ("verified" in doc and ("checks" in doc or "recomputed" in doc or "pack_id" in doc))):
+            return {**doc, "exit_code": 1}, False
+
+    if doc is None and stderr.strip():
+        doc = _try_json_from_text(stderr)
+
     err = (doc or {}).get("error") if isinstance(doc, dict) else None
     job = None
+    extra_fields: Dict[str, Any] = {}
     if not isinstance(err, dict) and isinstance(doc, dict) and rc in (3, 4) and "status" in doc:
         # a followed job that failed / was cancelled: the CLI printed the JOB, the exit code says how it ended
         job = doc
         err = {"code": "job_failed" if rc == 3 else "job_canceled", "message": str(doc.get("error") or doc.get("message") or exit_meaning.get(str(rc), "")),
                "hint": "status --job ID shows the steps and the error; held credits are released." if rc == 3 else "Start it again if the cancel was not intended.",
                "next_action": f"trainox_status {{job: {doc.get('id')}}}", "status": 0}
+    if not isinstance(err, dict) and isinstance(doc, dict) and (doc.get("code") or "checks" in doc):
+        # Structured diagnostic / error dict without nested {"error": ...} wrapper (e.g. doctor, worker doctor)
+        tail = " ".join(stderr.strip().splitlines()[-3:]).strip() if stderr.strip() else ""
+        http_status = doc.get("status") if isinstance(doc.get("status"), int) else 0
+        err = {
+            "code": str(doc.get("code") or f"cli_exit_{rc}"),
+            "message": str(doc.get("message") or doc.get("detail") or doc.get("advice") or doc.get("hint") or tail or f"the command exited with {rc}"),
+            "hint": str(doc.get("hint") or doc.get("advice") or ""),
+            "next_action": str(doc.get("next_action") or ""),
+            "status": http_status,
+        }
+        for k, v in doc.items():
+            if k not in ("error", "exit", "exit_meaning", "retry"):
+                extra_fields[k] = v
     if not isinstance(err, dict):
         tail = " ".join(stderr.strip().splitlines()[-3:]).strip() if stderr.strip() else ""
         err = {"code": "cli_exit_%d" % rc, "message": tail or f"the command exited with {rc}", "hint": "", "next_action": "", "status": 0}
@@ -429,6 +485,9 @@ def parse_cli_output(stdout: str, stderr: str, rc: int, exit_meaning: Dict[str, 
             next_s = "Read error.hint and trainox://errors (or https://trainox.ai/guide/errors/)."
     out = error_doc(code_s, str(err.get("message") or ""), hint_s,
                     next_s, status_i, rc, exit_meaning.get(str(rc), ""))
+    for k, v in extra_fields.items():
+        if k not in out:
+            out[k] = v
     if job is not None:
         out["job"] = job
     if isinstance(doc, dict):

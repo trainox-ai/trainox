@@ -2,7 +2,7 @@
 
 Every command on the command line is a tool, generated from the same table.
 
-The MCP server gives an agent the same 247 commands as the command line, as tools — plus two ergonomics meta-tools (`trainox_tools_search` and `trainox_cli_call`) and five `--toolset` profiles so agents do not bloat their context window. It is generated from the one command table, so a tool's name, its arguments, its errors and its exit codes are the command's: nothing is written twice and nothing can drift. A tool call runs the command in a child process and gives the agent back the one JSON document that command prints.
+The MCP server gives an agent the same 248 commands as the command line, as tools — plus two ergonomics meta-tools (`trainox_tools_search` and `trainox_cli_call`) and five `--toolset` profiles so agents do not bloat their context window. It is generated from the one command table, so a tool's name, its arguments, its errors and its exit codes are the command's: nothing is written twice and nothing can drift. A tool call runs the command in a child process and gives the agent back the one JSON document that command prints.
 
 ## Install it
 
@@ -37,7 +37,7 @@ Choose how many tools to load into the agent's context with `--toolset <profile>
 | core | ~44 end-to-end vision workflow tools (upload, labels, review, split, versions, auto-label/seg, active learning, train, eval, predict, export, download) + 2 meta-tools | Standard detection, segmentation, and classification projects |
 | readonly | All read-only catalog tools (`scope == read`) + `trainox_tools_search` & read-only `trainox_cli_call` | Pairs with a `read`-scoped API key for auditing and reporting |
 | medical | Essential tools + RUO volumetric/2.5D tools (`medical`, `series`, `masks`, `readers`, `pack`, `datasheet`, `split`, `version`, `train`, `eval`, `export`) | Research Use Only (RUO) DICOM / NIfTI medical imaging workflows |
-| full | All 247 catalog tools + `trainox_tools_search` & `trainox_cli_call` (default when omitted) | Backward-compatible full catalog |
+| full | All 248 catalog tools + `trainox_tools_search` & `trainox_cli_call` (default when omitted) | Backward-compatible full catalog |
 
 - `trainox_tools_search`: local, zero-network search over the entire catalog by `query`, `domain`, or `scope` (`limit` 1..50). Annotated `readOnlyHint: true`, `openWorldHint: false`.
 - `trainox_cli_call`: controlled escape hatch to invoke any catalog command by `tool` (or `command`) + validated JSON `arguments` without loading all schemas. Under `readonly`, non-read calls fail locally with `profile_readonly`; under `essential`, `write`/`run` calls require `confirm_mutation: true` (`confirmation_required`).
@@ -85,7 +85,7 @@ One tool per command, named trainox_<noun>_<verb>: `images filter-show` is `trai
 | trainox_status | status | read | what is running |
 | trainox_review_summary | review summary | read | pending suggestions per dataset and class |
 | trainox_approve | approve | write | turn confident suggestions into real labels |
-| trainox_predict | predict | run | run one of your models over one image (free, instant) or over a dataset / zip / folder (SPENDS CREDITS) |
+| trainox_predict | predict | run | run one of your models over an image, a dataset, a video or a folder (SPENDS CREDITS) — pass one of --image, --folder, --zip, --video… |
 | trainox_results | results | read | summary + the three files of a finished predict job |
 | trainox_export | export | write | build a dataset archive and download it |
 | trainox_images_filter_show | images filter-show | read | what a saved-list token stands for (pictures, splits, expiry, out of date?) |

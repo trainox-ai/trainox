@@ -55,6 +55,7 @@ Retry rules, and why they differ:
 """
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
@@ -71,7 +72,7 @@ try:
 except ImportError:  # pragma: no cover
     raise SystemExit("This library needs `requests`.  pip install requests")
 
-__version__ = "1.4.2"
+__version__ = "1.4.3"
 __all__ = ["Trainox", "TrainoxError", "Account", "UploadResult",
            "ImportResult", "BackupResult", "Job", "Estimate", "ReviewQueue"]
 
@@ -1376,22 +1377,50 @@ class Trainox:
         return self._get(f"/projects/{project_id}/versions/{version_id}/compare/", **{"with": other_id})
 
     def resolve_version(self, project_id: int, ref) -> dict:
-        """A version by number ('3', 'v3'), by id ('#41') or 'latest'."""
+        """Resolve a dataset version by database id ('9', '#9'), sequence number ('v1', '1'), or 'latest'.
+
+        Precedence:
+          1. 'latest' (or empty) -> newest version in the project
+          2. '#<digits>'         -> strict database version id
+          3. 'v<digits>'         -> sequence version number within this project
+          4. '<digits>'          -> database version id first, then unambiguous sequence number
+        """
+        raw = "" if ref is None else str(ref).strip()
+        r = raw.lower()
+        if r and r != "latest":
+            valid = (
+                (r.startswith("#") and r[1:].isdigit())
+                or (r.startswith("v") and r[1:].isdigit())
+                or r.isdigit()
+            )
+            if not valid:
+                raise TrainoxError(
+                    f"Invalid dataset version reference {ref!r}. Use a database ID ('9' or '#9'), "
+                    "sequence number ('v1'), or 'latest'.",
+                    hint="List versions with: version list -p NAME",
+                    code="bad_input",
+                )
+
         rows = self.versions(project_id)
-        r = str(ref or "latest").strip().lower()
         if not rows:
             raise TrainoxError("This project has no dataset version yet.", hint="Create one: version create -p NAME",
-                               code=Code.LOCAL)
-        if r == "latest":
+                               code=Code.NOT_FOUND)
+        if not r or r == "latest":
             return rows[0]
-        if r.startswith("#") and r[1:].isdigit():
-            hit = [v for v in rows if v["id"] == int(r[1:])]
+        if r.startswith("#"):
+            want_id = int(r[1:])
+            hit = [v for v in rows if int(v.get("id") or 0) == want_id]
+        elif r.startswith("v"):
+            want_num = int(r[1:])
+            hit = [v for v in rows if int(v.get("number") or 0) == want_num]
         else:
-            num = r[1:] if r.startswith("v") else r
-            hit = [v for v in rows if str(v.get("number")) == num]
+            want = int(r)
+            hit = [v for v in rows if int(v.get("id") or 0) == want]
+            if not hit:
+                hit = [v for v in rows if int(v.get("number") or 0) == want]
         if not hit:
             raise TrainoxError(f"No version {ref!r} in this project.", hint="List them: version list -p NAME",
-                               code=Code.LOCAL)
+                               code=Code.NOT_FOUND)
         return hit[0]
 
     # -- V101 F4 — augmentation preview ---------------------------------------
@@ -2017,51 +2046,65 @@ class Trainox:
         """A project by exact name, or None."""
         return next((p for p in self.projects() if p.get("name") == name), None)
 
-    def resolve_project(self, name_or_id) -> dict:
-        """Turn what a person typed into one project, or say why it did not.
+    def _resolve_project_from_rows(
+        self,
+        rows: List[dict],
+        name_or_id,
+        *,
+        scope_label: str = "project",
+        allow_numeric_name_fallback: bool = True,
+    ) -> dict:
+        """Canonical project resolver across active and archived project lists.
 
-        A command line is typed by a human, and a human types `test`, not `54`.
-        This tries, in order:
-
-          1. all digits            -> that id
-          2. exact name
-          3. same name, any case   -> "Test" finds "test"
-          4. one name contains it  -> "dog" finds "dog detector", but only if
-                                      exactly one name does
-
-        Order matters. Case-insensitive is tried only after exact, so an
-        account holding both "test" and "TEST" still resolves `test` to the
-        one that was typed instead of refusing. Substring is tried last, so a
-        project literally named "dog" is never shadowed by "dog detector".
-
-        Raises rather than returning None: at a command line the useful reply
-        to a name that matched nothing is the list of names that exist.
+        Precedence:
+          1. '#<digits>'   -> strict integer id lookup ONLY (never name match)
+          2. '<digits>'    -> exact integer id FIRST (even if another project is named '<digits>');
+                              only if no id matches and allow_numeric_name_fallback=True, try exact name
+          3. string        -> exact case-sensitive name -> unique case-insensitive name -> unique substring
         """
-        wanted = str(name_or_id).strip()
+        wanted = str(name_or_id if name_or_id is not None else "").strip()
         if not wanted:
             raise TrainoxError("No project name was given.",
-                               hint="Pass a project name, e.g. --project test",
+                               hint="Pass a project name or id, e.g. --project test or --project #18",
                                code=Code.LOCAL)
 
-        rows = self.projects()
+        if wanted.startswith("#") and wanted[1:].isdigit():
+            want_id = int(wanted[1:])
+            hit = next((p for p in rows if str(p.get("id")) == str(want_id)), None)
+            if hit:
+                return hit
+            raise TrainoxError(f"You have no {scope_label} with id {want_id}.",
+                               hint=self._project_menu(rows),
+                               code="project_not_found")
 
         if wanted.isdigit():
             hit = next((p for p in rows if str(p.get("id")) == wanted), None)
             if hit:
                 return hit
-            raise TrainoxError(f"You have no project with id {wanted}.",
+            if allow_numeric_name_fallback:
+                exact_num = [p for p in rows if str(p.get("name", "")) == wanted]
+                if len(exact_num) == 1:
+                    return exact_num[0]
+                if len(exact_num) > 1:
+                    raise TrainoxError(
+                        f"{len(exact_num)} of your {scope_label}s are named '{wanted}'.",
+                        hint="Use the id instead: --project "
+                             + " or --project ".join(f"#{p.get('id')}" for p in exact_num),
+                        code="ambiguous_project",
+                    )
+            raise TrainoxError(f"You have no {scope_label} with id {wanted}.",
                                hint=self._project_menu(rows),
-                               code=Code.NOT_FOUND)
+                               code="project_not_found")
 
         exact = [p for p in rows if p.get("name") == wanted]
         if len(exact) == 1:
             return exact[0]
         if len(exact) > 1:
             raise TrainoxError(
-                f"{len(exact)} of your projects are named '{wanted}'.",
+                f"{len(exact)} of your {scope_label}s are named '{wanted}'.",
                 hint="Use the id instead: --project "
-                     + " or --project ".join(str(p.get("id")) for p in exact),
-                code=Code.AMBIGUOUS)
+                     + " or --project ".join(f"#{p.get('id')}" for p in exact),
+                code="ambiguous_project")
 
         low = wanted.casefold()
         same = [p for p in rows if str(p.get("name", "")).casefold() == low]
@@ -2069,26 +2112,44 @@ class Trainox:
             return same[0]
         if len(same) > 1:
             raise TrainoxError(
-                f"'{wanted}' matches {len(same)} projects that differ only in "
+                f"'{wanted}' matches {len(same)} {scope_label}s that differ only in "
                 "capitalisation.",
                 hint="Use the id instead: --project "
-                     + " or --project ".join(str(p.get("id")) for p in same),
-                code=Code.AMBIGUOUS)
+                     + " or --project ".join(f"#{p.get('id')}" for p in same),
+                code="ambiguous_project")
 
         part = [p for p in rows if low in str(p.get("name", "")).casefold()]
         if len(part) == 1:
             return part[0]
         if len(part) > 1:
             raise TrainoxError(
-                f"'{wanted}' matches {len(part)} of your projects.",
+                f"'{wanted}' matches {len(part)} of your {scope_label}s.",
                 hint="Type the full name, or use the id: "
-                     + ", ".join(f"{p.get('id')} = {p.get('name')}"
+                     + ", ".join(f"#{p.get('id')} = {p.get('name')}"
                                  for p in part[:6]),
-                code=Code.AMBIGUOUS)
+                code="ambiguous_project")
 
-        raise TrainoxError(f"You have no project called '{wanted}'.",
+        raise TrainoxError(f"You have no {scope_label} called '{wanted}'.",
                            hint=self._project_menu(rows),
-                           code=Code.NOT_FOUND)
+                           code="project_not_found")
+
+    def resolve_project(self, name_or_id, *, allow_numeric_name_fallback: bool = True) -> dict:
+        """Turn what a person typed into one active project, or say why it did not."""
+        return self._resolve_project_from_rows(
+            self.projects(),
+            name_or_id,
+            scope_label="project",
+            allow_numeric_name_fallback=allow_numeric_name_fallback,
+        )
+
+    def resolve_archived_project(self, name_or_id) -> dict:
+        """Turn what a person typed into one archived project, using canonical ID-first precedence."""
+        return self._resolve_project_from_rows(
+            self.archived_projects(),
+            name_or_id,
+            scope_label="archived project",
+            allow_numeric_name_fallback=True,
+        )
 
     @staticmethod
     def _project_menu(rows: List[dict]) -> str:
@@ -2258,7 +2319,8 @@ class Trainox:
         return self._request("PATCH", f"/class-labels/{class_id}/",
                              json_body=body)
 
-    def delete_class(self, class_id: int, i_understand: bool = False) -> None:
+    def delete_class(self, class_id: int, i_understand: bool = False,
+                     project_id: Optional[int] = None) -> None:
         """Remove a class **and every label that uses it**. Destructive.
 
         The delete cascades: `Label.label` is a FK with on_delete=CASCADE, so
@@ -2279,7 +2341,13 @@ class Trainox:
                      "it keeps the labels. If you really mean to delete the "
                      "class and its labels, pass i_understand=True.",
                 code=Code.LOCAL)
-        self._request("DELETE", f"/class-labels/{class_id}/")
+        cid = int(class_id)
+        pid = int(project_id) if project_id else 0
+        if not pid:
+            row = self.class_label(cid) or {}
+            pid = int(row.get("project") or 0)
+        params = {"project": pid} if pid else None
+        self._request("DELETE", f"/class-labels/{cid}/", params=params)
 
     def class_counts(self, project_id: int) -> Dict[str, int]:
         """How many labels each class has. Useful before deleting one."""
@@ -3703,10 +3771,23 @@ class Trainox:
         return self._post(f"/projects/{int(project_id)}/versions/{int(version_id)}/provenance/",
                           {"provenance": fields}) or {}
 
-    def export_coco(self, project_id: int, split: str = "all") -> dict:
-        """The inline COCO export with provenance (GET …/export-coco/?split=)."""
-        r = self._request("GET", f"/projects/{project_id}/export-coco/", params={"split": split}, stream=True)
-        return r.json()
+    def export_coco(self, project_id: int, split: str = "all", *, out_path: Optional[str] = None) -> dict:
+        """The inline COCO export with provenance (GET …/export-coco/?split=).
+
+        When `out_path` is provided, writes UTF-8 JSON to disk and still returns the parsed COCO dict.
+        """
+        eff_split = (split or "all").strip() or "all"
+        r = self._request("GET", f"/projects/{int(project_id)}/export-coco/", params={"split": eff_split}, stream=True)
+        doc = r.json()
+        if out_path:
+            target = os.path.expanduser(str(out_path))
+            parent = os.path.dirname(os.path.abspath(target))
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            with open(target, "w", encoding="utf-8") as fh:
+                json.dump(doc, fh, indent=2, ensure_ascii=False)
+                fh.write("\n")
+        return doc
 
     def import_coco(self, project_id: int, document: dict, *, mode: str = "merge") -> dict:
         """Put a COCO document's annotations back onto this project's pictures (merge | replace)."""
@@ -4019,22 +4100,27 @@ class Trainox:
             return self._get("/auto-seg-suggestions/pending-summary/", project=int(project_id), **params)
         return self._get("/auto-label-suggestions/pending-summary/", project=int(project_id), **params)
 
-    def approve_all_suggestions(self, project_id: int, **body) -> dict:
-        """Auto-label: approve every pending suggestion of the project (held-out splits need their own confirm)."""
-        return self._post("/auto-label-suggestions/approve-all/", {"project": int(project_id), **body}) or {}
+    def approve_all_suggestions(self, project_id: int, *, kind: str = "label", **body) -> dict:
+        """Approve every pending suggestion of the project (train split; held-out splits need per-image review)."""
+        payload = {"project_id": int(project_id), **body}
+        if str(kind).startswith("seg"):
+            return self._post("/auto-seg-suggestions/approve-bulk/", payload) or {}
+        return self._post("/auto-label-suggestions/approve-all/", payload) or {}
 
-    def approve_bulk_suggestions(self, project_id: int, suggestion_ids: List[int], **body) -> dict:
-        """Auto-segment: approve the listed suggestions."""
-        return self._post("/auto-seg-suggestions/approve-bulk/", {"project": int(project_id), "ids": [int(i) for i in suggestion_ids], **body}) or {}
+    def approve_bulk_suggestions(self, project_id: int, suggestion_ids: List[int], *, kind: str = "segment", **body) -> dict:
+        """Approve the listed pending suggestions (`kind='segment'` default)."""
+        payload = {"project_id": int(project_id), "ids": [int(i) for i in suggestion_ids], **body}
+        return self._post("/auto-seg-suggestions/approve-bulk/", payload) or {}
 
     def reject_all_suggestions(self, project_id: int, kind: str = "label", **body) -> dict:
+        payload = {"project_id": int(project_id), **body}
         if str(kind).startswith("seg"):
-            return self._post("/auto-seg-suggestions/reject-all/", {"project": int(project_id), **body}) or {}
-        return self._post("/auto-label-suggestions/reject-all/", {"project": int(project_id), **body}) or {}
+            return self._post("/auto-seg-suggestions/reject-all/", payload) or {}
+        return self._post("/auto-label-suggestions/reject-all/", payload) or {}
 
     def reject_all_pending_suggestions(self, project_id: int, **body) -> dict:
         """Auto-segment: reject every PENDING suggestion (approved ones stay)."""
-        return self._post("/auto-seg-suggestions/reject-all-pending/", {"project": int(project_id), **body}) or {}
+        return self._post("/auto-seg-suggestions/reject-all-pending/", {"project_id": int(project_id), **body}) or {}
 
     def delete_dataset(self, dataset_id: int) -> None:
         """Delete an EMPTY dataset (409 dataset_not_empty otherwise — move or trash its pictures first)."""
@@ -4073,10 +4159,16 @@ class Trainox:
         """PUT: the whole label (class + box / polygons) — update_label() is the PATCH form."""
         return self._request("PUT", f"/labels/{int(label_id)}/", json_body=fields) or {}
 
-    def labels_by_images(self, project_id: int, dataset_id: int, image_ids: List[int]) -> dict:
-        """The labels of many pictures in one call ({image_id: [labels]})."""
-        return self._post("/labels/bulk-by-images/", {"project": int(project_id), "dataset": int(dataset_id),
-                                                      "image_ids": [int(i) for i in image_ids]}) or {}
+    def labels_by_images(self, project_id: int, dataset_id: int, image_ids: List[int]):
+        """The labels of many pictures in one call (query + body params for cross-version server compatibility)."""
+        pid, did = int(project_id), int(dataset_id)
+        res = self._request(
+            "POST",
+            "/labels/bulk-by-images/",
+            params={"project": pid, "dataset": did},
+            json_body={"project": pid, "dataset": did, "image_ids": [int(i) for i in image_ids]},
+        )
+        return res if res is not None else []
 
     def class_label(self, class_id: int) -> dict:
         return self._get(f"/class-labels/{int(class_id)}/")
@@ -4147,9 +4239,78 @@ class Trainox:
         """What a cancel would cost / refund, before cancelling."""
         return self._get(f"/jobs/{int(job_id)}/cancel-preview/")
 
-    def results_preview(self, job_id: int) -> dict:
-        """A prediction's results read through the server (the storage bucket sends no CORS header)."""
-        return self._get(f"/jobs/{int(job_id)}/results/preview/")
+    def results_preview(self, job_id: int, *, kind: str = "", out_path: Optional[str] = None) -> dict:
+        """Read a prediction's preview through the server (handles JSON and binary ZIP/CSV/media cleanly)."""
+        params = {"kind": kind} if kind else None
+        r = self._request("GET", f"/jobs/{int(job_id)}/results/preview/", params=params, stream=True)
+        try:
+            ct = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            raw = r.content
+        finally:
+            try:
+                r.close()
+            except Exception:
+                pass
+
+        if "json" in ct:
+            try:
+                doc = json.loads(raw.decode("utf-8", "replace")) if raw else {}
+            except ValueError:
+                raise self._not_json(r)
+            if out_path:
+                target = os.path.expanduser(str(out_path))
+                parent = os.path.dirname(os.path.abspath(target))
+                if parent:
+                    os.makedirs(parent, exist_ok=True)
+                with open(target, "wb") as fh:
+                    fh.write(raw)
+                if isinstance(doc, dict):
+                    doc = {**doc, "out_path": os.path.abspath(target), "bytes_written": len(raw)}
+            return doc if isinstance(doc, dict) else {"result": doc}
+
+        entries: Optional[List[str]] = None
+        if ct == "application/zip" or raw[:4] == b"PK\x03\x04":
+            try:
+                with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                    entries = list(zf.namelist())
+            except zipfile.BadZipFile:
+                entries = None
+
+        eff_kind = kind or ("per_second_csv" if ct == "text/csv" else "annotated_zip")
+        if out_path:
+            target = os.path.expanduser(str(out_path))
+            parent = os.path.dirname(os.path.abspath(target))
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            with open(target, "wb") as fh:
+                fh.write(raw)
+            out: Dict[str, Any] = {
+                "job_id": int(job_id),
+                "kind": eff_kind,
+                "content_type": ct or "application/octet-stream",
+                "bytes_written": len(raw),
+                "out_path": os.path.abspath(target),
+            }
+            if entries is not None:
+                out["entries_count"] = len(entries)
+                out["entries"] = entries[:100]
+            return out
+
+        out = {
+            "job_id": int(job_id),
+            "kind": eff_kind,
+            "content_type": ct or "application/octet-stream",
+            "size_bytes": len(raw),
+            "next_action": f"python trainox_cli.py runs preview {int(job_id)} -o preview.zip",
+        }
+        if entries is not None:
+            out["entries_count"] = len(entries)
+            out["entries"] = entries[:100]
+        elif ct.startswith("text/"):
+            lines = raw.decode("utf-8", "replace").splitlines()
+            out["lines_count"] = len(lines)
+            out["preview_lines"] = lines[:20]
+        return out
 
     def medical_import_job(self, n: int) -> dict:
         """A medical import as it appears in Activity (jobs/medical-<n>/)."""
@@ -4489,9 +4650,12 @@ class Trainox:
             body["label_ids"] = [int(i) for i in label_ids]
         return self._post("/labels/bulk-relabel/", body) or {}
 
-    def delete_classes(self, class_ids: List[int]) -> dict:
+    def delete_classes(self, class_ids: List[int], project_id: Optional[int] = None) -> dict:
         """Delete several classes at once (their labels go with them)."""
-        return self._post("/class-labels/bulk-delete/", {"ids": [int(i) for i in class_ids]}) or {}
+        body: Dict[str, Any] = {"ids": [int(i) for i in class_ids]}
+        if project_id:
+            body["project"] = int(project_id)
+        return self._post("/class-labels/bulk-delete/", body) or {}
 
     def set_active_model(self, project_id: int, artifact_id: Optional[int]) -> dict:
         """Make a trained model the project default for Auto-Label, Auto-Seg, and /detect/ (None clears it)."""
@@ -4504,7 +4668,7 @@ class Trainox:
                           {"artifact_id": int(artifact_id) if artifact_id else None}) or {}
 
     def upload_model(self, path: str, *, project_id: int = 0) -> dict:
-        """Upload your own .pt weights as a model of a project (billed against your storage, not as pictures)."""
+        """Upload your own permissive .safetensors weights as a model of a project (billed against storage)."""
         with open(path, "rb") as fh:
             data = {"project": str(int(project_id))} if project_id else None
             return self._request("POST", "/billing/models/upload/",
@@ -5488,64 +5652,190 @@ class Trainox:
                     max(x2 - x1, 1e-6), max(y2 - y1, 1e-6), pts)
         return None
 
-    def import_labels(self, path: str, project_id: int,
+    def import_label_rows(self, rows: List[dict], project_id: int, *, dataset_id: int = 0) -> dict:
+        """Bulk-import JSON label rows (boxes and/or polygons) strictly scoped to `project_id` (and optional `dataset_id`).
+
+        Each row accepts:
+          - `image` or `image_id` (int, must belong to `project_id` and `dataset_id` when given)
+          - `label` / `class_id` (int id in `project_id`) OR `class` / `class_name` (str name in `project_id`)
+          - box coordinates (`x_center`, `y_center`, `width`, `height` in 0..1) and/or polygon coordinates
+            (`extra.polygons`, `polygons`, `polygon`, or `points` as normalized [x, y] pairs).
+        """
+        if not isinstance(rows, list):
+            raise TrainoxError("Label import JSON must be a list of label objects.", code="bad_input")
+        pid = int(project_id)
+        did = int(dataset_id) if dataset_id else 0
+        if not rows:
+            return {
+                "ok": True,
+                "project_id": pid,
+                "dataset_id": did or None,
+                "images": 0,
+                "created": 0,
+                "boxes": 0,
+                "polygons": 0,
+            }
+
+        # Collect active image IDs belonging to this project (and dataset, if scoped)
+        valid_images = set()
+        page = 1
+        while True:
+            pg = self.images(pid, page=page, page_size=200, dataset_id=did or None)
+            batch = pg.get("results") if isinstance(pg, dict) else (pg if isinstance(pg, list) else [])
+            for im in batch:
+                if isinstance(im, dict) and im.get("id") is not None:
+                    valid_images.add(int(im["id"]))
+            if not isinstance(pg, dict) or not pg.get("next") or not batch:
+                break
+            page += 1
+
+        # Build class lookup within this project
+        cls_rows = self.classes(pid)
+        valid_class_ids = {int(c["id"]) for c in cls_rows if isinstance(c, dict) and c.get("id") is not None}
+        class_by_name = {
+            str(c.get("name") or "").strip().casefold(): int(c["id"])
+            for c in cls_rows
+            if isinstance(c, dict) and c.get("id") is not None
+        }
+
+        by_image: Dict[int, List[dict]] = {}
+        box_count = 0
+        poly_count = 0
+        for idx, raw in enumerate(rows):
+            if not isinstance(raw, dict):
+                raise TrainoxError(f"Row #{idx} is not a JSON object.", code="bad_input")
+            raw_img = raw.get("image") if raw.get("image") is not None else raw.get("image_id")
+            if raw_img is None or isinstance(raw_img, bool):
+                raise TrainoxError(f"Row #{idx} is missing required 'image' / 'image_id'.", code="bad_input")
+            try:
+                img_id = int(raw_img)
+            except (TypeError, ValueError):
+                raise TrainoxError(f"Row #{idx} has invalid image id {raw_img!r}.", code="bad_input")
+            if img_id not in valid_images:
+                scope_desc = f"project #{pid}" + (f" / dataset #{did}" if did else "")
+                raise TrainoxError(
+                    f"Image #{img_id} does not belong to {scope_desc}.",
+                    hint="Every imported label row must target an active image inside the selected project.",
+                    code="cross_project_image",
+                )
+
+            raw_cls = raw.get("label")
+            if raw_cls is None:
+                raw_cls = raw.get("class_id")
+            if raw_cls is None:
+                raw_cls = raw.get("class") if raw.get("class") is not None else raw.get("class_name")
+            if raw_cls is None or isinstance(raw_cls, bool):
+                raise TrainoxError(f"Row #{idx} is missing 'label' / 'class_id' / 'class_name'.", code="bad_input")
+            if isinstance(raw_cls, int) or (isinstance(raw_cls, str) and raw_cls.strip().isdigit()):
+                cid = int(raw_cls)
+                if cid not in valid_class_ids:
+                    raise TrainoxError(
+                        f"Class id {cid} in row #{idx} does not exist in project #{pid}.",
+                        hint=f"List classes with: classes -p #{pid}",
+                        code="bad_input",
+                    )
+            else:
+                cname = str(raw_cls).strip()
+                ckey = cname.casefold()
+                if ckey not in class_by_name:
+                    created_cls = self.create_class(pid, cname)
+                    class_by_name[ckey] = int(created_cls["id"])
+                    valid_class_ids.add(int(created_cls["id"]))
+                cid = class_by_name[ckey]
+
+            extra = dict(raw.get("extra")) if isinstance(raw.get("extra"), dict) else {}
+            polys = None
+            if isinstance(extra.get("polygons"), list) and extra["polygons"]:
+                polys = extra["polygons"]
+            elif isinstance(raw.get("polygons"), list) and raw["polygons"]:
+                polys = raw["polygons"]
+            elif isinstance(raw.get("polygon"), list) and raw["polygon"]:
+                p0 = raw["polygon"]
+                polys = [p0] if (p0 and isinstance(p0[0], (list, tuple)) and len(p0[0]) == 2 and not isinstance(p0[0][0], (list, tuple))) else p0
+            elif isinstance(raw.get("points"), list) and raw["points"]:
+                polys = [raw["points"]]
+
+            if polys:
+                norm_polys = []
+                all_x: List[float] = []
+                all_y: List[float] = []
+                for ring in polys:
+                    if not isinstance(ring, (list, tuple)) or len(ring) < 3:
+                        raise TrainoxError(f"Row #{idx} polygon must have at least 3 [x, y] points.", code="bad_input")
+                    pts = [[max(0.0, min(1.0, float(pt[0]))), max(0.0, min(1.0, float(pt[1])))] for pt in ring]
+                    norm_polys.append(pts)
+                    all_x.extend(p[0] for p in pts)
+                    all_y.extend(p[1] for p in pts)
+                extra["polygons"] = norm_polys
+                x0, x1 = min(all_x), max(all_x)
+                y0, y1 = min(all_y), max(all_y)
+                xc = float(raw.get("x_center")) if raw.get("x_center") is not None else (x0 + x1) / 2.0
+                yc = float(raw.get("y_center")) if raw.get("y_center") is not None else (y0 + y1) / 2.0
+                bw = float(raw.get("width")) if raw.get("width") is not None else max(x1 - x0, 1e-4)
+                bh = float(raw.get("height")) if raw.get("height") is not None else max(y1 - y0, 1e-4)
+                poly_count += 1
+            else:
+                try:
+                    xc = float(raw["x_center"])
+                    yc = float(raw["y_center"])
+                    bw = float(raw["width"])
+                    bh = float(raw["height"])
+                except (KeyError, TypeError, ValueError):
+                    raise TrainoxError(
+                        f"Row #{idx} needs x_center, y_center, width, height (or polygon points).",
+                        code="bad_input",
+                    )
+                box_count += 1
+
+            by_image.setdefault(img_id, []).append({
+                "label": cid,
+                "x_center": xc,
+                "y_center": yc,
+                "width": bw,
+                "height": bh,
+                "extra": extra,
+            })
+
+        total_created = 0
+        for img_id, items in by_image.items():
+            for i in range(0, len(items), 500):
+                res = self.add_labels(img_id, items[i:i + 500])
+                total_created += int(res.get("created") or len(items[i:i + 500])) if isinstance(res, dict) else len(items[i:i + 500])
+
+        return {
+            "ok": True,
+            "project_id": pid,
+            "dataset_id": did or None,
+            "images": len(by_image),
+            "created": total_created,
+            "boxes": box_count,
+            "polygons": poly_count,
+        }
+
+    def import_labels(self, path, project_id: int,
                       images_folder: str = "",
                       class_names: Optional[List[str]] = None,
                       allow_duplicates: bool = False,
-                      on_progress=None) -> ImportResult:
-        """Import labels from YOLO .txt files OR a CSV. Needs a `write` key.
+                      on_progress=None,
+                      dataset_id: int = 0):
+        """Import labels from YOLO .txt files, a CSV, a JSON file, or a list of JSON label rows. Needs a `write` key.
 
             tx.import_labels("./labels", 42)          # a folder of .txt files
             tx.import_labels("./data.yaml", 42)       # a YOLO dataset
             tx.import_labels("./boxes.csv", 42)       # a CSV
-
-        The format is detected from what you point it at, so you do not have
-        to convert anything. **Do not convert** — see below.
-
-        BOXES AND OUTLINES BOTH COME ACROSS
-        ===================================
-        A .txt row with 5 numbers is a box. A row with an even number of
-        coordinates is a polygon, and it is imported as a real outline (in
-        `extra.polygons`), not flattened to its bounding box — so a
-        segmentation dataset stays a segmentation dataset and can train
-        task="segment" after import.
-
-        WHAT CONVERTING TO CSV WOULD COST YOU
-        =====================================
-        Three things, which is why this reads .txt directly instead:
-
-        1. **Outlines.** A CSV row has six columns. A polygon has as many
-           points as it has points. Converting collapses every mask to a
-           rectangle, and the loss is invisible: the import "succeeds", the
-           counts look right, and a segmentation run later trains on boxes.
-
-        2. **Negative samples.** An EMPTY .txt file means "a person looked at
-           this image and there is nothing in it" — which is different from
-           "nobody has looked at it yet", and it is useful training signal.
-           A CSV cannot say it: an image with no rows is indistinguishable
-           from an image nobody mentioned.
-
-           This API cannot record it either. `labeled` here means "has at
-           least one label row", so an empty .txt has nowhere to go. They are
-           counted in `result.empty_files` and reported rather than passed
-           over in silence.
-
-        3. **Class names.** A .txt file says `0`, not `dog`. The names live in
-           classes.txt / obj.names / data.yaml, and this reads them
-           automatically (also one and two directories up, for the usual
-           dataset/labels/train layout). Without one, classes arrive as
-           class_0, class_1 and nobody can tell which was which afterwards.
-           `result.class_names_from` says where they came from — check it.
-
-        Matching a .txt to an image is by FILE STEM, the YOLO convention:
-        `img_0042.txt` belongs to `img_0042.jpg`. The upload ledger written by
-        upload_folder() is used when present; otherwise the stems of the
-        images already in the project are matched.
-
-        Safe to run again: an identical label on the same image is skipped.
+            tx.import_labels("./labels.json", 42)     # bulk JSON rows (boxes / polygons)
+            tx.import_labels(rows_list, 42)           # in-memory JSON label rows
         """
+        if isinstance(path, list):
+            return self.import_label_rows(path, project_id, dataset_id=dataset_id)
+
         if not os.path.exists(path):
             raise TrainoxError(f"No such file or folder: {path}", code=Code.LOCAL)
+
+        if os.path.isfile(path) and path.lower().endswith(".json"):
+            with open(path, encoding="utf-8") as fh:
+                rows = json.load(fh)
+            return self.import_label_rows(rows, project_id, dataset_id=dataset_id)
 
         if os.path.isfile(path) and path.lower().endswith(".csv"):
             return self.import_labels_csv(path, project_id,

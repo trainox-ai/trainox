@@ -499,7 +499,7 @@ usage: trainox_cli.py audit trace [-h] -p PROJECT [--key TX_KEY]
 | EVENT_ID | from `audit list` |
 | -p --project | project name or id |
 
-scope: read · example: python trainox_cli.py audit trace 981 -p helmets
+scope: browser · example: (not available to API keys — trace audit grant chains in the web app)
 
 ## augment
 
@@ -872,7 +872,7 @@ usage: trainox_cli.py datasheet set [-h] -p NAME [--set KEY=VALUE]
 
 | option | meaning |
 |---|---|
-| VERSION |  |
+| VERSION | dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest' |
 | -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
 | --set |  |
 
@@ -891,7 +891,7 @@ usage: trainox_cli.py datasheet show [-h] -p NAME [--markdown] [-o FILE]
 
 | option | meaning |
 |---|---|
-| VERSION |  |
+| VERSION | dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest' |
 | -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
 | --markdown | print (or save with -o) the Markdown page |
 | -o --out |  |
@@ -1515,7 +1515,7 @@ usage: trainox_cli.py invites decline [-h] [--key TX_KEY] [--base-url URL]
 |---|---|
 | INVITE | an invite id from `invites list`, or the link / token |
 
-scope: write · example: python trainox_cli.py invites decline 12
+scope: browser · example: (not available to API keys — decline invitations in the web app)
 
 ### invites list
 
@@ -1661,19 +1661,21 @@ scope: write · example: python trainox_cli.py labels delete 9001 9002
 
 ### labels import
 
-labels from a JSON file (bulk)
+bulk-import JSON box or polygon labels scoped to a project
 
 ```
-usage: trainox_cli.py labels import [-h] [--key TX_KEY] [--base-url URL]
-                                    [--debug] [--json]
+usage: trainox_cli.py labels import [-h] -p NAME [-d DATASET] [--key TX_KEY]
+                                    [--base-url URL] [--debug] [--json]
                                     FILE
 ```
 
 | option | meaning |
 |---|---|
-| FILE |  |
+| FILE | JSON file with [{image, label, x_center, y_center, width, height} or polygon points] |
+| -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
+| -d --dataset | optional target dataset to restrict image IDs |
 
-scope: write · example: python trainox_cli.py labels import labels.json
+scope: write · example: python trainox_cli.py labels import labels.json -p helmets
 
 ### labels list
 
@@ -1827,16 +1829,16 @@ medical imaging: terms, DICOM import, reports (research use only)
 the labels as COCO JSON (research use only)
 
 ```
-usage: trainox_cli.py medical export-coco [-h] -p NAME [--split SPLIT] -o FILE
-                                          [--key TX_KEY] [--base-url URL]
-                                          [--debug] [--json]
+usage: trainox_cli.py medical export-coco [-h] -p NAME [--split SPLIT]
+                                          [-o FILE] [--key TX_KEY]
+                                          [--base-url URL] [--debug] [--json]
 ```
 
 | option | meaning |
 |---|---|
 | -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
 | --split |  |
-| -o --out |  |
+| -o --out | optional output JSON file path; omit to print COCO JSON |
 
 scope: read · example: python trainox_cli.py medical export-coco -p ct-liver -o labels.json
 
@@ -2077,7 +2079,7 @@ usage: trainox_cli.py members role [-h] --role {admin,editor,viewer}
 | --confirm-admin | making someone admin: you read `roles` first |
 | -p --project | project name or id |
 
-scope: write · example: python trainox_cli.py members role 42 --role viewer -p helmets
+scope: browser · example: (not available to API keys — change member roles in the web app)
 
 ### members sharing
 
@@ -2115,7 +2117,7 @@ usage: trainox_cli.py members spending [-h] [--on] [--off] [--monthly-cap N]
 | --monthly-cap | credits per calendar month (0 = no limit) |
 | -p --project | project name or id |
 
-scope: write · example: python trainox_cli.py members spending 42 --on --monthly-cap 200 -p helmets
+scope: browser · example: (not available to API keys — manage member spending in the web app)
 
 ### members transfer
 
@@ -2133,7 +2135,7 @@ usage: trainox_cli.py members transfer [-h] --to USER_ID [-y] -p PROJECT
 | -y --yes | confirm the hand-over |
 | -p --project | project name or id |
 
-scope: write · example: python trainox_cli.py members transfer --to 42 -p helmets --yes
+scope: browser · example: (not available to API keys — transfer project ownership in the web app)
 
 ## models
 
@@ -2150,7 +2152,7 @@ usage: trainox_cli.py models [-h] [-p NAME] [--key TX_KEY] [--base-url URL]
 |---|---|
 | -p --project | only this project's models (name or id). Leave it out to list every model you have, each with the project it was trained in |
 | --activate | alias for `models set-default`: make this trained model the project default for Auto-Label, Auto-Seg, and /detect/ (needs -p); 'none' clears it |
-| --upload | upload your own .pt weights as a model of the project (needs -p) |
+| --upload | alias for `models upload`: upload your own permissive .safetensors weights as a model of the project (needs -p) |
 
 scope: read · example: python trainox_cli.py models -p helmets
 
@@ -2352,6 +2354,23 @@ usage: trainox_cli.py models thresholds-set [-h] [--set CLASS=0-1]
 
 scope: write · example: python trainox_cli.py models thresholds-set 66 --suggested
 
+### models upload
+
+upload permissive .safetensors model weights into a project
+
+```
+usage: trainox_cli.py models upload [-h] -p NAME [--key TX_KEY]
+                                    [--base-url URL] [--debug] [--json]
+                                    FILE
+```
+
+| option | meaning |
+|---|---|
+| FILE | path to a permissive .safetensors checkpoint |
+| -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
+
+scope: write · example: python trainox_cli.py models upload ./best.safetensors -p helmets
+
 ### models zoo
 
 the built-in models auto-label / auto-segmentation can use
@@ -2518,7 +2537,7 @@ scope: read · example: python trainox_cli.py pack verify 66 --file pack.json
 
 ## predict
 
-run one of your models over one image (free, instant) or over a dataset / zip / folder (SPENDS CREDITS)
+run one of your models over an image, a dataset, a video or a folder (SPENDS CREDITS) — pass one of --image, --folder, --zip, --video, --dataset, or --all-images
 
 ```
 usage: trainox_cli.py predict [-h] -p NAME
@@ -3123,34 +3142,39 @@ scope: write · example: python trainox_cli.py review approve 501 502 -p helmets
 
 ### review approve-all
 
-approve every pending auto-label suggestion
+approve every pending suggestion (--kind label | segment; train split, held-out protected)
 
 ```
-usage: trainox_cli.py review approve-all [-h] -p NAME [-y] [--key TX_KEY]
-                                         [--base-url URL] [--debug] [--json]
+usage: trainox_cli.py review approve-all [-h] -p NAME [--kind {label,segment}]
+                                         [-y] [--key TX_KEY] [--base-url URL]
+                                         [--debug] [--json]
 ```
 
 | option | meaning |
 |---|---|
 | -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
+| --kind |  (one of: label, segment) |
 | -y --yes |  |
 
 scope: write · example: python trainox_cli.py review approve-all -p helmets -y
 
 ### review approve-bulk
 
-approve the listed auto-segment suggestions
+approve the listed pending auto-segment suggestion IDs (`--kind segment`)
 
 ```
-usage: trainox_cli.py review approve-bulk [-h] -p NAME [--key TX_KEY]
-                                          [--base-url URL] [--debug] [--json]
+usage: trainox_cli.py review approve-bulk [-h] -p NAME
+                                          [--kind {segment,label}]
+                                          [--key TX_KEY] [--base-url URL]
+                                          [--debug] [--json]
                                           ID [ID ...]
 ```
 
 | option | meaning |
 |---|---|
 | -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
-| ID |  |
+| ID | auto-segment suggestion IDs to approve |
+| --kind | suggestion type (default: segment) (one of: segment, label) |
 
 scope: write · example: python trainox_cli.py review approve-bulk 501 502 -p helmets
 
@@ -3437,10 +3461,12 @@ scope: read · example: python trainox_cli.py runs inputs 7
 
 ### runs preview
 
-a prediction's results through the server
+a prediction's preview through the server (handles JSON and binary ZIP/CSV previews)
 
 ```
-usage: trainox_cli.py runs preview [-h] [--key TX_KEY] [--base-url URL]
+usage: trainox_cli.py runs preview [-h]
+                                   [--kind {,annotated_zip,per_second_csv,heatmaps_zip}]
+                                   [-o FILE] [--key TX_KEY] [--base-url URL]
                                    [--debug] [--json]
                                    ID
 ```
@@ -3448,6 +3474,8 @@ usage: trainox_cli.py runs preview [-h] [--key TX_KEY] [--base-url URL]
 | option | meaning |
 |---|---|
 | ID |  |
+| --kind | preview output kind (default: annotated_zip) (one of: , annotated_zip, per_second_csv, heatmaps_zip) |
+| -o --out | optional file path to save binary preview bytes |
 
 scope: read · example: python trainox_cli.py runs preview 812
 
@@ -3919,9 +3947,11 @@ scope: read · example: python trainox_cli.py source browse 3 -p study
 fetch a selection and hand it to the existing importer
 
 ```
-usage: trainox_cli.py source import [-h] -p NAME -d DATASET [--object PATH]
-                                    [--study UID] [--series UID]
-                                    [--auto-release] [--confirm-deidentified]
+usage: trainox_cli.py source import [-h] -p NAME [-d DATASET]
+                                    [--import-as {auto,dataset_zip,images}]
+                                    [--object PATH] [--study UID]
+                                    [--series UID] [--auto-release]
+                                    [--confirm-deidentified]
                                     [--idempotency-key KEY] [--key TX_KEY]
                                     [--base-url URL] [--debug] [--json]
                                     ID
@@ -3931,7 +3961,8 @@ usage: trainox_cli.py source import [-h] -p NAME -d DATASET [--object PATH]
 |---|---|
 | ID |  |
 | -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
-| -d --dataset |  |
+| -d --dataset | target split for raw images or DICOM (optional for dataset_zip or 0-dataset projects) |
+| --import-as | auto (detect YOLO dataset ZIP, raw images, or DICOM) \| dataset_zip (YOLO/class-folder archive) \| images (raw pictures into a split) (one of: auto, dataset_zip, images) |
 | --object | s3: one object under the prefix, repeatable |
 | --study | dicomweb: the study |
 | --series | dicomweb: the series to fetch |
@@ -4029,7 +4060,7 @@ usage: trainox_cli.py spending approve [-h] [--cap N] [--note NOTE] -p PROJECT
 | --note | a sentence the member reads |
 | -p --project | project name or id |
 
-scope: write · example: python trainox_cli.py spending approve 7 -p helmets --cap 300
+scope: browser · example: (not available to API keys — approve spending requests in the web app)
 
 ### spending decline
 
@@ -4311,10 +4342,10 @@ scope: run · example: python trainox_cli.py train -p helmets --epochs 50 -y
 Upload a dataset folder.
 
 ```
-usage: trainox_cli.py upload [-h] -p NAME [--split {train,val,test}] [-y]
-                             [--no-wait] [--chunk-mb MB] [--parallel N]
-                             [--key TX_KEY] [--base-url URL] [--debug]
-                             [--json]
+usage: trainox_cli.py upload [-h] -p NAME [--split {train,val,test}]
+                             [--create] [-y] [--no-wait] [--chunk-mb MB]
+                             [--parallel N] [--key TX_KEY] [--base-url URL]
+                             [--debug] [--json]
                              FOLDER
 ```
 
@@ -4323,6 +4354,7 @@ usage: trainox_cli.py upload [-h] -p NAME [--split {train,val,test}] [-y]
 | FOLDER | the dataset folder. Quote it if it has spaces. |
 | -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
 | --split | send only this split (default: all of them) (one of: train, val, test) |
+| --create | create a new non-numeric project if it does not exist |
 | -y --yes | do not ask before uploading |
 | --no-wait | queue the import and exit |
 | --chunk-mb | part size in MB (1-90; default: the server's, 64) |
@@ -4395,19 +4427,20 @@ dataset versions: list | create | show | export
 
 ### version compare
 
-two dataset versions side by side
+two dataset versions side by side (accepts '9', '#9', 'v1', or 'latest')
 
 ```
-usage: trainox_cli.py version compare [-h] -p NAME --with ID [--key TX_KEY]
-                                      [--base-url URL] [--debug] [--json]
-                                      ID
+usage: trainox_cli.py version compare [-h] -p NAME --with VERSION
+                                      [--key TX_KEY] [--base-url URL]
+                                      [--debug] [--json]
+                                      VERSION
 ```
 
 | option | meaning |
 |---|---|
-| ID |  |
+| VERSION | first version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest' |
 | -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
-| --with |  |
+| --with | second version reference: database ID ('10' or '#10'), sequence number ('v2'), or 'latest' |
 
 scope: read · example: python trainox_cli.py version compare 3 -p helmets --with 2
 
@@ -4448,7 +4481,7 @@ usage: trainox_cli.py version export [-h] -p NAME
 | option | meaning |
 |---|---|
 | -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
-| VERSION | 3, v3, #41 or latest (default) |
+| VERSION | dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest' (default) |
 | --format |  (one of: yolo, yolo_seg, coco, voc, manifest, nifti_masks, dicom_seg) |
 | --no-images |  |
 | --no-wait |  |
@@ -4488,7 +4521,7 @@ usage: trainox_cli.py version show [-h] -p NAME [--key TX_KEY]
 | option | meaning |
 |---|---|
 | -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
-| VERSION | 3, v3, #41 or latest (default) |
+| VERSION | dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest' (default) |
 | --idempotency-key | send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back |
 
 scope: read · example: python trainox_cli.py version show -p helmets v3 --json
@@ -4686,7 +4719,7 @@ scope: read · example: python trainox_cli.py worker doctor
 
 ### worker token-create
 
-STAFF ONLY (V120): mint the key a dedicated worker runs with for one account (shown once; see /guide/workers/)
+STAFF ONLY (browser session only): mint the key a dedicated worker runs with for one account
 
 ```
 usage: trainox_cli.py worker token-create [-h] [--for-user ID_OR_EMAIL]
@@ -4704,11 +4737,11 @@ usage: trainox_cli.py worker token-create [-h] [--for-user ID_OR_EMAIL]
 | --worker-id | bind it to one worker_id and its two side lanes (required) |
 | --tier | a label only: a rough size, and it changes nothing about scheduling (one of: small, medium, large) |
 
-scope: write · example: python trainox_cli.py worker token-create "the ward machine" --for-user 42 --worker-id ded-42-a
+scope: browser · example: python trainox_cli.py worker token-create "the ward machine" --for-user 42 --worker-id ded-42-a
 
 ### worker token-revoke
 
-stop a token now (the worker holding it is refused on its next frame)
+stop a token now (browser session only; the worker holding it is refused on its next frame)
 
 ```
 usage: trainox_cli.py worker token-revoke [-h] [--key TX_KEY] [--base-url URL]
@@ -4720,15 +4753,15 @@ usage: trainox_cli.py worker token-revoke [-h] [--key TX_KEY] [--base-url URL]
 |---|---|
 | ID |  |
 
-scope: write · example: python trainox_cli.py worker token-revoke 3
+scope: browser · example: python trainox_cli.py worker token-revoke 3
 
 ### worker tokens
 
-the machines allowed to take this account's jobs
+the machines allowed to take this account's jobs (browser session only)
 
 ```
 usage: trainox_cli.py worker tokens [-h] [--key TX_KEY] [--base-url URL]
                                     [--debug] [--json]
 ```
 
-scope: read · example: python trainox_cli.py worker tokens
+scope: browser · example: python trainox_cli.py worker tokens

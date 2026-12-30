@@ -10,7 +10,7 @@ Trainox supports importing **YOLO-format annotation ZIPs** (`class cx cy w h .tx
 as dataset input formats while training exclusively on permissive (`Apache-2.0`, `BSD-3-Clause`, `MIT`) engines.
 
 This repository is the open-source client side of [Trainox](https://trainox.ai): the **Python SDK**, the **`trainox`
-CLI**, the **`trainox-mcp` MCP server** (`247` CLI catalog tools + `trainox_tools_search` & `trainox_cli_call` +
+CLI**, the **`trainox-mcp` MCP server** (`248` CLI catalog tools + `trainox_tools_search` & `trainox_cli_call` +
 5 `--toolset` profiles + 4 offline `trainox://` resources) for AI agents, copy-paste MCP configs for 7 agent hosts,
 runnable examples, and a Markdown mirror of the docs. MIT-licensed.
 
@@ -78,7 +78,7 @@ Keep your agent's context window small with `--toolset <profile>` (or `TRAINOX_M
 | `core` | ~44 common end-to-end vision workflow tools + 2 meta-tools | Daily labeling, review, split, training & export |
 | `readonly` | All `scope == "read"` tools + search & read-only escape hatch | Pairing with a `read`-scoped API key |
 | `medical` | RUO volumetric/2.5D DICOM & NIfTI workflows + 2 meta-tools | Research Use Only medical imaging |
-| `full` | All 247 catalog tools + 2 meta-tools (default) | Backward-compatible full catalog |
+| `full` | All 248 catalog tools + 2 meta-tools (default) | Backward-compatible full catalog |
 
 - Every tool carries deterministic MCP `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
 - Four offline resources work with **zero network and no API key**: `trainox://quickstart`, `trainox://models-and-licenses`, `trainox://errors`, `trainox://commands`.

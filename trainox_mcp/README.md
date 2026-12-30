@@ -27,7 +27,7 @@ trainox-mcp --toolset essential                         # safe read + quote onbo
 trainox-mcp --toolset core                              # common end-to-end vision workflow (stdio)
 trainox-mcp --toolset readonly                          # strictly scope='read' tools (stdio)
 trainox-mcp --toolset medical                           # RUO DICOM/NIfTI volumetric & 2.5D workflows (stdio)
-trainox-mcp --toolset full                              # all 247 catalog tools + 2 meta-tools (default)
+trainox-mcp --toolset full                              # all 248 catalog tools + 2 meta-tools (default)
 python -m trainox_mcp --transport http --port 8765      # local loopback HTTP only (never expose publicly)
 trainox-mcp --version
 ```

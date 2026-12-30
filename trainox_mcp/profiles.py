@@ -97,6 +97,125 @@ MEDICAL_EXTRA_TOOLS: Tuple[str, ...] = (
     "trainox_download",
 )
 
+# Read-listed CLI commands that also accept mutating arguments/flags or mutating sub-verbs.
+# Used for: (1) schema pruning in `readonly` / `essential`, (2) honest `readOnlyHint` annotations in
+# `full` / `core` / `medical`, and (3) authoritative pre-subprocess blocking in `server.py`.
+MIXED_COMMAND_MUTATIONS: Dict[str, Dict[str, Any]] = {
+    "models": {
+        "args": frozenset({"activate", "upload"}),
+        "flags": frozenset({"--activate", "--upload"}),
+        "scope": "write",
+    },
+    "onboarding show": {
+        "args": frozenset({"hide", "show"}),
+        "flags": frozenset({"--hide", "--show"}),
+        "scope": "write",
+    },
+    "project runs-on": {
+        "args": frozenset({"set"}),
+        "flags": frozenset({"--set"}),
+        "scope": "write",
+    },
+    "members sharing": {
+        "args": frozenset({"viewer_can_export"}),
+        "flags": frozenset({"--viewer-can-export"}),
+        "scope": "write",
+    },
+    "notifications prefs": {
+        "args": frozenset({"on", "off"}),
+        "flags": frozenset({"--on", "--off"}),
+        "scope": "write",
+    },
+    "project terms": {
+        "args": frozenset({"accept"}),
+        "flags": frozenset({"--accept"}),
+        "scope": "write",
+    },
+    "runs": {
+        "args": frozenset({"delete_input"}),
+        "flags": frozenset({"--delete-input"}),
+        "scope": "write",
+    },
+    "medical imports": {
+        "args": frozenset({"include_flagged"}),
+        "flags": frozenset({"--include-flagged"}),
+        "verb_values": frozenset({"release", "cancel"}),
+        "read_verbs": ("list", "show", "report"),
+        "scope": "write",
+    },
+}
+
+
+def is_mixed_read_command(command_name: str) -> bool:
+    return str(command_name or "").strip() in MIXED_COMMAND_MUTATIONS
+
+
+def prune_schema_for_readonly(command_name: str, schema: Mapping[str, Any]) -> Dict[str, Any]:
+    """Return a copy of `schema` with mutating flags/verbs removed for `readonly` / `essential` profiles."""
+    out = dict(schema or {"type": "object", "properties": {}})
+    spec = MIXED_COMMAND_MUTATIONS.get(str(command_name or "").strip())
+    if not spec:
+        return out
+    props = dict(out.get("properties") or {})
+    for arg_name in spec.get("args") or ():
+        props.pop(arg_name, None)
+    if spec.get("read_verbs") and "verb" in props and isinstance(props["verb"], dict):
+        verb_prop = dict(props["verb"])
+        verb_prop["enum"] = list(spec["read_verbs"])
+        props["verb"] = verb_prop
+    out["properties"] = props
+    if "required" in out and isinstance(out["required"], list):
+        out["required"] = [k for k in out["required"] if k in props]
+    return out
+
+
+def effective_scope(command_row: Mapping[str, Any], args_or_argv: Any = None) -> str:
+    """Compute the authoritative effective scope for a command + its concrete MCP arguments or CLI argv.
+
+    Never weakens a command's static scope (`write`/`run`/`browser` remain unchanged); elevates a
+    mixed-scope `read` command to `write` (or `run`) whenever any mutating argument, flag, or sub-verb
+    is present.
+    """
+    base = str(command_row.get("scope") or "").strip().lower()
+    if base != "read":
+        return base
+    cmd_name = str(command_row.get("name") or "").strip()
+    spec = MIXED_COMMAND_MUTATIONS.get(cmd_name)
+    if not spec:
+        return base
+
+    mut_scope = str(spec.get("scope") or "write")
+    mut_args = spec.get("args") or frozenset()
+    mut_flags = spec.get("flags") or frozenset()
+    mut_verbs = spec.get("verb_values") or frozenset()
+
+    if isinstance(args_or_argv, Mapping):
+        for k in mut_args:
+            if k in args_or_argv:
+                val = args_or_argv[k]
+                if val is not None and val is not False and val != "" and val != []:
+                    return mut_scope
+        if mut_verbs:
+            v = str(args_or_argv.get("verb") or "").strip().lower()
+            if v in mut_verbs:
+                return mut_scope
+        return base
+
+    if isinstance(args_or_argv, (list, tuple)):
+        tokens = [str(t).strip() for t in args_or_argv if str(t).strip()]
+        for tok in tokens:
+            if tok in mut_flags or any(tok.startswith(f + "=") for f in mut_flags):
+                return mut_scope
+        if mut_verbs:
+            prefix = cmd_name.split(" ")
+            rest = tokens[len(prefix):] if tokens[:len(prefix)] == prefix else tokens
+            for tok in rest:
+                if not tok.startswith("-") and tok.lower() in mut_verbs:
+                    return mut_scope
+        return base
+
+    return base
+
 
 def resolve_toolset(cli_flag: Optional[str] = None, env: Optional[Mapping[str, str]] = None) -> str:
     """Resolve active toolset profile with strict precedence: `--toolset` > `TRAINOX_MCP_TOOLSET` > `full`."""
@@ -152,7 +271,7 @@ def meta_tool_specs(toolset: str) -> List[Dict[str, Any]]:
     readonly_mode = profile == "readonly"
     cli_call_desc = (
         "Controlled escape hatch to run any catalog CLI command by MCP tool name (`tool`) or CLI command "
-        "(`command`) with validated JSON `arguments`, without loading all 247 schemas into context. "
+        "(`command`) with validated JSON `arguments`, without loading all catalog schemas into context. "
         "Use `trainox_tools_search` first to discover exact names and arguments. "
         + (
             "In the 'readonly' profile, only scope='read' commands are permitted locally (non-read commands return "
@@ -331,7 +450,7 @@ def search_catalog(
             else:
                 continue
 
-        ann = catalog.annotations_for(row)
+        ann = catalog.annotations_for(row, toolset=toolset)
         scored.append((
             rank,
             tname,

@@ -13,7 +13,7 @@ import mcp.types as T
 from mcp.server.lowlevel import Server
 
 from . import __version__
-from .profiles import META_TOOLS, meta_tool_specs, resolve_toolset, search_catalog, select_catalog_tools
+from .profiles import META_TOOLS, effective_scope, meta_tool_specs, resolve_toolset, search_catalog, select_catalog_tools
 from .recipes import RECIPES, prompt_messages
 from .runner import run_cli
 from .table import (
@@ -81,7 +81,7 @@ def build_server(settings: Optional[Settings] = None) -> Server:
     selected_set = set(selected_names)
     meta_specs = meta_tool_specs(active_toolset)
     meta_by_name = {s["name"]: s for s in meta_specs}
-    specs = catalog.tool_specs(selected_names) + meta_specs
+    specs = catalog.tool_specs(selected_names, toolset=active_toolset) + meta_specs
     by_name = {s["name"]: s for s in specs}
 
     def _tool(spec: Dict[str, Any]) -> T.Tool:
@@ -92,7 +92,7 @@ def build_server(settings: Optional[Settings] = None) -> Server:
         return T.CallToolResult(content=[T.TextContent(type="text", text=json.dumps(doc, ensure_ascii=False, default=str))],
                                 structured_content=doc, is_error=is_error)
 
-    async def run_command(ctx, argv: List[str]) -> T.CallToolResult:
+    async def run_command(ctx, argv: List[str], *, command_name: str = "") -> T.CallToolResult:
         token = None
         meta = getattr(ctx, "meta", None)
         if isinstance(meta, dict):
@@ -111,7 +111,13 @@ def build_server(settings: Optional[Settings] = None) -> Server:
 
         res = await run_cli(argv, base_url=settings.base_url, on_progress=on_progress, timeout=settings.call_timeout,
                             env_extra=settings.env_extra)
-        doc, is_error = parse_cli_output(res.stdout, res.stderr, res.returncode, catalog.exit_meaning)
+        doc, is_error = parse_cli_output(
+            res.stdout,
+            res.stderr,
+            res.returncode,
+            catalog.exit_meaning,
+            command_name=command_name,
+        )
         return _result(doc, is_error)
 
     # ------------------------------------------------------------------ tools
@@ -215,12 +221,13 @@ def build_server(settings: Optional[Settings] = None) -> Server:
                     ),
                     True,
                 )
-            row_scope = str(row.get("scope") or "")
-            if active_toolset == "readonly" and row_scope != "read":
+            target_args = dict(arguments.get("arguments") or {})
+            eff_scope = effective_scope(row, target_args)
+            if active_toolset == "readonly" and eff_scope != "read":
                 return _result(
                     error_doc(
                         "profile_readonly",
-                        f"Toolset 'readonly' blocks {target_tool} (scope={row_scope!r}).",
+                        f"Toolset 'readonly' blocks {target_tool} (effective scope={eff_scope!r}).",
                         "Switch to --toolset core (or full) and use an API key whose server-side scope allows this action.",
                         'trainox_tools_search {"scope": "read"}',
                         0,
@@ -229,22 +236,21 @@ def build_server(settings: Optional[Settings] = None) -> Server:
                     ),
                     True,
                 )
-            if active_toolset == "essential" and row_scope != "read" and not bool(arguments.get("confirm_mutation")):
+            if active_toolset == "essential" and eff_scope != "read" and not bool(arguments.get("confirm_mutation")):
                 return _result(
                     error_doc(
                         "confirmation_required",
-                        f"Toolset 'essential' requires confirm_mutation=true before running {target_tool} (scope={row_scope!r}).",
-                        f"Confirm this {row_scope} action with the user, then re-call trainox_cli_call with confirm_mutation=true. "
+                        f"Toolset 'essential' requires confirm_mutation=true before running {target_tool} (effective scope={eff_scope!r}).",
+                        f"Confirm this {eff_scope} action with the user, then re-call trainox_cli_call with confirm_mutation=true. "
                         "Note: the Trainox server always enforces your API key's real permissions.",
                         f'trainox_cli_call {{"tool": "{target_tool}", "arguments": {{...}}, "confirm_mutation": true}}',
                         0,
                         2,
                         catalog.exit_meaning.get("2", ""),
-                        required_scope=row_scope,
+                        required_scope=eff_scope,
                     ),
                     True,
                 )
-            target_args = dict(arguments.get("arguments") or {})
             target_args = catalog.coerce(row, target_args)
             t_problems = catalog.validate(row, target_args)
             if t_problems:
@@ -262,19 +268,47 @@ def build_server(settings: Optional[Settings] = None) -> Server:
                     True,
                 )
             argv = catalog.argv(row, target_args)
+            argv_scope = effective_scope(row, argv)
+            if active_toolset == "readonly" and argv_scope != "read":
+                return _result(
+                    error_doc(
+                        "profile_readonly",
+                        f"Toolset 'readonly' blocks {target_tool} (effective scope={argv_scope!r}).",
+                        "Switch to --toolset core (or full) and use an API key whose server-side scope allows this action.",
+                        'trainox_tools_search {"scope": "read"}',
+                        0,
+                        6,
+                        catalog.exit_meaning.get("6", ""),
+                    ),
+                    True,
+                )
+            if active_toolset == "essential" and argv_scope != "read" and not bool(arguments.get("confirm_mutation")):
+                return _result(
+                    error_doc(
+                        "confirmation_required",
+                        f"Toolset 'essential' requires confirm_mutation=true before running {target_tool} (effective scope={argv_scope!r}).",
+                        f"Confirm this {argv_scope} action with the user, then re-call trainox_cli_call with confirm_mutation=true.",
+                        f'trainox_cli_call {{"tool": "{target_tool}", "arguments": {{...}}, "confirm_mutation": true}}',
+                        0,
+                        2,
+                        catalog.exit_meaning.get("2", ""),
+                        required_scope=argv_scope,
+                    ),
+                    True,
+                )
             log.info("cli_call %s -> %s", target_tool, " ".join(argv))   # the key is never in argv
-            return await run_command(ctx, argv)
+            return await run_command(ctx, argv, command_name=row["name"])
 
         spec = by_name.get(name)
         if spec is None:
             known_row = catalog.by_tool.get(name)
             if known_row is not None:
-                row_scope = str(known_row.get("scope") or "")
-                if active_toolset == "readonly" and row_scope != "read":
+                eff_scope = effective_scope(known_row, arguments)
+                if active_toolset == "readonly" and eff_scope != "read":
                     return _result(
                         error_doc(
                             "profile_readonly",
-                            f"Toolset 'readonly' blocks {name} (scope={row_scope!r}).",
+                            f"Toolset 'readonly' blocks {name} (effective scope={eff_scope!r}).",
                             "Switch to --toolset core (or full) and use an API key whose scope permits this action.",
                             'trainox_tools_search {"scope": "read"}',
                             0,
@@ -299,15 +333,71 @@ def build_server(settings: Optional[Settings] = None) -> Server:
             return _result(error_doc("unknown_tool", f"No tool named {name!r}.", "List the tools or call trainox_tools_search; names are trainox_<noun>_<verb>.",
                                      "tools/list", 0, 2, catalog.exit_meaning.get("2", "")), True)
         row = catalog.by_tool[name]
+        eff_scope = effective_scope(row, arguments)
+        if active_toolset == "readonly" and eff_scope != "read":
+            return _result(
+                error_doc(
+                    "profile_readonly",
+                    f"Toolset 'readonly' blocks mutating parameters on {name} (effective scope={eff_scope!r}).",
+                    "Use read-only parameters only, or switch to --toolset core / full.",
+                    'trainox_tools_search {"scope": "read"}',
+                    0,
+                    6,
+                    catalog.exit_meaning.get("6", ""),
+                ),
+                True,
+            )
+        if active_toolset == "essential" and eff_scope != "read":
+            return _result(
+                error_doc(
+                    "confirmation_required",
+                    f"Toolset 'essential' blocks mutating parameters on {name} (effective scope={eff_scope!r}).",
+                    f"Confirm this {eff_scope} action and call trainox_cli_call with confirm_mutation=true.",
+                    f'trainox_cli_call {{"tool": "{name}", "arguments": {{...}}, "confirm_mutation": true}}',
+                    0,
+                    2,
+                    catalog.exit_meaning.get("2", ""),
+                    required_scope=eff_scope,
+                ),
+                True,
+            )
         arguments = catalog.coerce(row, arguments)   # a number where the CLI takes a string, and back
-        problems = catalog.validate(row, arguments)
+        problems = _validate_schema(spec["input_schema"], arguments)
         if problems:
             return _result(error_doc("bad_input", "The arguments do not match the tool's schema: " + "; ".join(problems),
                                      "Fix the arguments; the schema is in tools/list.", f"call {name} again with valid arguments",
                                      0, 2, catalog.exit_meaning.get("2", ""), problems=problems), True)
         argv = catalog.argv(row, arguments)
+        argv_scope = effective_scope(row, argv)
+        if active_toolset == "readonly" and argv_scope != "read":
+            return _result(
+                error_doc(
+                    "profile_readonly",
+                    f"Toolset 'readonly' blocks {name} (effective scope={argv_scope!r}).",
+                    "Use read-only parameters only, or switch to --toolset core / full.",
+                    'trainox_tools_search {"scope": "read"}',
+                    0,
+                    6,
+                    catalog.exit_meaning.get("6", ""),
+                ),
+                True,
+            )
+        if active_toolset == "essential" and argv_scope != "read":
+            return _result(
+                error_doc(
+                    "confirmation_required",
+                    f"Toolset 'essential' blocks mutating call on {name} (effective scope={argv_scope!r}).",
+                    f"Confirm this {eff_scope} action and call trainox_cli_call with confirm_mutation=true.",
+                    f'trainox_cli_call {{"tool": "{name}", "arguments": {{...}}, "confirm_mutation": true}}',
+                    0,
+                    2,
+                    catalog.exit_meaning.get("2", ""),
+                    required_scope=argv_scope,
+                ),
+                True,
+            )
         log.info("call %s → %s", name, " ".join(argv))   # the key is never in argv
-        return await run_command(ctx, argv)
+        return await run_command(ctx, argv, command_name=row["name"])
 
     # ------------------------------------------------------------------ resources
     async def on_list_resources(ctx, params):

@@ -188,7 +188,7 @@ GET  <outputs[].url>                                            → the file (a 
 | POST | /api/v1/projects/{pk}/sources/ | write | GET: this project's connected data sources. POST: connect one (credentials sealed at rest). |
 | GET | /api/v1/projects/{pk}/sources/{sid}/browse/ | read | What the source holds: a bucket's objects under the prefix, or a PACS's studies / one study's series. |
 | POST | /api/v1/projects/{pk}/sources/{sid}/import/ | write | Fetch a selection from the source and hand it to the existing importer, as a job with steps. |
-| POST | /api/v1/projects/{pk}/sources/{sid}/recheck/ | read | What is NEW since the last look — and this look is remembered. Scheduled sync is an open decision. |
+| POST | /api/v1/projects/{pk}/sources/{sid}/recheck/ | read | What is NEW since the last look — and this look is remembered. Checking runs on demand. |
 | POST | /api/v1/projects/{pk}/sources/{sid}/revoke/ | write | Cut a source off. The row and the imports it produced stay explainable; only use stops. |
 | POST | /api/v1/projects/{pk}/sources/{sid}/test/ | read | One real read-only call: can Trainox see the bucket / the PACS, and what did it find?. |
 | GET | /api/v1/projects/{pk}/spending-requests/ | read | GET: spending requests of this project (the owner and admins see all; a member their own). POST {kind: access\|cap, requested_cap, message}: ask the owner for spending access or a higher monthly limit — one open request per member; the owner is notified. Honours Idempotency-Key. |
@@ -383,8 +383,8 @@ GET  <outputs[].url>                                            → the file (a 
 |---|---|---|---|
 | GET | /api/v1/auto-seg-suggestions/ | read | List |
 | POST | /api/v1/auto-seg-suggestions/ | browser | Create |
-| POST | /api/v1/auto-seg-suggestions/approve-bulk.{format}/ | browser | Approve all pending segmentation suggestions for the given project/dataset. |
-| POST | /api/v1/auto-seg-suggestions/approve-bulk/ | write | Approve all pending segmentation suggestions for the given project/dataset. |
+| POST | /api/v1/auto-seg-suggestions/approve-bulk.{format}/ | browser | Approve pending segmentation suggestions for the given project/dataset (optionally narrowed to `ids`). |
+| POST | /api/v1/auto-seg-suggestions/approve-bulk/ | write | Approve pending segmentation suggestions for the given project/dataset (optionally narrowed to `ids`). |
 | POST | /api/v1/auto-seg-suggestions/approve-image.{format}/ | browser | Approve all pending segmentation suggestions for a single image. |
 | POST | /api/v1/auto-seg-suggestions/approve-image/ | write | Approve all pending segmentation suggestions for a single image. |
 | POST | /api/v1/auto-seg-suggestions/approve-images.{format}/ | browser | Approve images |
@@ -670,7 +670,7 @@ GET  <outputs[].url>                                            → the file (a 
 
 | method | path | scope | what it does |
 |---|---|---|---|
-| GET | /api/v1/roles/ | browser | What each role allows, in plain words — the same text the grant dialog, the invitation page and the guide show. |
+| GET | /api/v1/roles/ | read | What each role allows, in plain words — the same text the grant dialog, the invitation page and the guide show. |
 
 ## sample-projects
 

@@ -815,6 +815,7 @@
       "error_codes": [
         "bad_has",
         "bad_item",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -1075,6 +1076,7 @@
       "error_codes": [
         "bad_has",
         "bad_item",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -1321,6 +1323,7 @@
       "error_codes": [
         "bad_has",
         "bad_item",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -1480,6 +1483,7 @@
       "error_codes": [
         "bad_has",
         "bad_item",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -1626,6 +1630,7 @@
       "error_codes": [
         "bad_has",
         "bad_item",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -1777,6 +1782,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -1949,6 +1955,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -2114,6 +2121,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "confirm_required",
@@ -2286,6 +2294,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "confirm_required",
@@ -2833,6 +2842,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -3012,7 +3022,7 @@
           "flags": [
             "--limit"
           ],
-          "help": "rows per page (\u2264 200)",
+          "help": "rows per page (≤ 200)",
           "metavar": null,
           "multiple": false,
           "nargs": null,
@@ -3033,6 +3043,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -3088,7 +3099,7 @@
               "type": "string"
             },
             "limit": {
-              "description": "rows per page (\u2264 200)",
+              "description": "rows per page (≤ 200)",
               "type": "integer"
             },
             "project": {
@@ -3176,6 +3187,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -3189,7 +3201,7 @@
         "trained_model_unavailable",
         "unreadable_image"
       ],
-      "example": "python trainox_cli.py audit trace 981 -p helmets",
+      "example": "(not available to API keys — trace audit grant chains in the web app)",
       "exit_codes": [
         0,
         1,
@@ -3245,7 +3257,7 @@
           "scope": "read"
         }
       ],
-      "scope": "read",
+      "scope": "browser",
       "usage": "trainox_cli.py audit trace [-h] -p PROJECT [--key TX_KEY]\n                                  [--base-url URL] [--debug] [--json]\n                                  EVENT_ID",
       "verb": "trace"
     },
@@ -3398,6 +3410,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -3560,7 +3573,7 @@
           "flags": [
             "--plan-only"
           ],
-          "help": "print what the description will do (objects, rules by position, unsupported words) and stop \u2014 no job, no credits",
+          "help": "print what the description will do (objects, rules by position, unsupported words) and stop — no job, no credits",
           "metavar": null,
           "multiple": false,
           "nargs": 0,
@@ -3748,6 +3761,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -3810,7 +3824,7 @@
               "type": "boolean"
             },
             "plan_only": {
-              "description": "print what the description will do (objects, rules by position, unsupported words) and stop \u2014 no job, no credits",
+              "description": "print what the description will do (objects, rules by position, unsupported words) and stop — no job, no credits",
               "type": "boolean"
             },
             "project": {
@@ -3956,7 +3970,7 @@
           "flags": [
             "--plan-only"
           ],
-          "help": "print what the description will do (objects, rules by position, unsupported words) and stop \u2014 no job, no credits",
+          "help": "print what the description will do (objects, rules by position, unsupported words) and stop — no job, no credits",
           "metavar": null,
           "multiple": false,
           "nargs": 0,
@@ -4144,6 +4158,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -4206,7 +4221,7 @@
               "type": "boolean"
             },
             "plan_only": {
-              "description": "print what the description will do (objects, rules by position, unsupported words) and stop \u2014 no job, no credits",
+              "description": "print what the description will do (objects, rules by position, unsupported words) and stop — no job, no credits",
               "type": "boolean"
             },
             "project": {
@@ -4356,6 +4371,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -4627,6 +4643,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -4649,11 +4666,13 @@
       "help": "Classes of a project.",
       "library": [
         "class_counts",
+        "class_label",
         "classes",
         "create_class",
         "delete_class",
         "delete_classes",
         "find_project",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "projects",
@@ -4698,6 +4717,12 @@
           "method": "DELETE",
           "path": "/api/v1/class-labels/<id>/",
           "scope": "write"
+        },
+        {
+          "group": "class-labels",
+          "method": "GET",
+          "path": "/api/v1/class-labels/<id>/",
+          "scope": "read"
         },
         {
           "group": "class-labels",
@@ -4789,6 +4814,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -4811,11 +4837,13 @@
       "help": "add a class",
       "library": [
         "class_counts",
+        "class_label",
         "classes",
         "create_class",
         "delete_class",
         "delete_classes",
         "find_project",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "projects",
@@ -4869,6 +4897,12 @@
           "method": "DELETE",
           "path": "/api/v1/class-labels/<id>/",
           "scope": "write"
+        },
+        {
+          "group": "class-labels",
+          "method": "GET",
+          "path": "/api/v1/class-labels/<id>/",
+          "scope": "read"
         },
         {
           "group": "class-labels",
@@ -4961,6 +4995,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -4983,11 +5018,13 @@
       "help": "delete classes AND their labels",
       "library": [
         "class_counts",
+        "class_label",
         "classes",
         "create_class",
         "delete_class",
         "delete_classes",
         "find_project",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "projects",
@@ -5042,6 +5079,12 @@
           "method": "DELETE",
           "path": "/api/v1/class-labels/<id>/",
           "scope": "write"
+        },
+        {
+          "group": "class-labels",
+          "method": "GET",
+          "path": "/api/v1/class-labels/<id>/",
+          "scope": "read"
         },
         {
           "group": "class-labels",
@@ -5147,6 +5190,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -5169,11 +5213,13 @@
       "help": "rename a class (and/or recolour it)",
       "library": [
         "class_counts",
+        "class_label",
         "classes",
         "create_class",
         "delete_class",
         "delete_classes",
         "find_project",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "projects",
@@ -5229,6 +5275,12 @@
           "method": "DELETE",
           "path": "/api/v1/class-labels/<id>/",
           "scope": "write"
+        },
+        {
+          "group": "class-labels",
+          "method": "GET",
+          "path": "/api/v1/class-labels/<id>/",
+          "scope": "read"
         },
         {
           "group": "class-labels",
@@ -5318,6 +5370,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -5406,6 +5459,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -5427,7 +5481,8 @@
       ],
       "help": "one class",
       "library": [
-        "class_label"
+        "class_label",
+        "delete_class"
       ],
       "mcp": {
         "expose": true,
@@ -5491,6 +5546,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -5632,6 +5688,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -5787,6 +5844,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -5926,6 +5984,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -6139,6 +6198,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -6217,7 +6277,7 @@
           "default": null,
           "dest": "version_ref",
           "flags": [],
-          "help": "",
+          "help": "dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest'",
           "metavar": "VERSION",
           "multiple": false,
           "nargs": null,
@@ -6271,8 +6331,11 @@
         "bad_has",
         "bad_pack",
         "bad_provenance",
+        "bad_request",
         "bad_threshold",
+        "bad_version_name",
         "class_in_use",
+        "compare_with_required",
         "dataset_not_empty",
         "heldout_bulk_approve",
         "heldout_delete_confirm",
@@ -6295,8 +6358,10 @@
         "find_project",
         "projects",
         "resolve_project",
+        "resolve_version",
         "set_version_provenance",
-        "upload_folder"
+        "upload_folder",
+        "versions"
       ],
       "mcp": {
         "expose": true,
@@ -6315,6 +6380,7 @@
               "type": "array"
             },
             "version_ref": {
+              "description": "dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest'",
               "type": "string"
             }
           },
@@ -6338,6 +6404,12 @@
         },
         {
           "group": "projects",
+          "method": "GET",
+          "path": "/api/v1/projects/<id>/versions/",
+          "scope": "read"
+        },
+        {
+          "group": "projects",
           "method": "POST",
           "path": "/api/v1/projects/<id>/versions/<id>/provenance/",
           "scope": "write"
@@ -6355,7 +6427,7 @@
           "default": null,
           "dest": "version_ref",
           "flags": [],
-          "help": "",
+          "help": "dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest'",
           "metavar": "VERSION",
           "multiple": false,
           "nargs": null,
@@ -6426,6 +6498,7 @@
         "bad_has",
         "bad_pack",
         "bad_provenance",
+        "bad_request",
         "bad_threshold",
         "bad_version_name",
         "class_in_use",
@@ -6474,6 +6547,7 @@
               "type": "string"
             },
             "version_ref": {
+              "description": "dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest'",
               "type": "string"
             }
           },
@@ -6742,6 +6816,7 @@
         "image_url_unreachable",
         "input_too_large",
         "insufficient_credits",
+        "no_visual_preview",
         "not_a_predict_job",
         "not_a_runnable_model",
         "not_a_video_run",
@@ -7036,7 +7111,7 @@
             "-o",
             "--out"
           ],
-          "help": "folder or file path (default: . \u2014 preserves the server's .safetensors filename)",
+          "help": "folder or file path (default: . — preserves the server's .safetensors filename)",
           "metavar": "PATH",
           "multiple": false,
           "nargs": null,
@@ -7058,6 +7133,7 @@
       "error_codes": [
         "artifact_unavailable",
         "bad_has",
+        "bad_request",
         "bad_suffix",
         "bad_threshold",
         "class_in_use",
@@ -7120,7 +7196,7 @@
             },
             "out": {
               "default": ".",
-              "description": "folder or file path (default: . \u2014 preserves the server's .safetensors filename)",
+              "description": "folder or file path (default: . — preserves the server's .safetensors filename)",
               "type": "string"
             },
             "project": {
@@ -7300,6 +7376,7 @@
       "error_codes": [
         "approved_only_unavailable",
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "bad_version",
         "base_model_not_trainable",
@@ -7545,6 +7622,7 @@
         "bad_format",
         "bad_has",
         "bad_modality",
+        "bad_request",
         "bad_split",
         "bad_threshold",
         "class_in_use",
@@ -7732,7 +7810,7 @@
           "flags": [
             "--no-images"
           ],
-          "help": "labels only \u2014 much smaller, and enough to inspect the annotations",
+          "help": "labels only — much smaller, and enough to inspect the annotations",
           "metavar": null,
           "multiple": false,
           "nargs": 0,
@@ -7816,6 +7894,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "bad_version",
         "bad_version_name",
@@ -7895,7 +7974,7 @@
               "type": "string"
             },
             "images": {
-              "description": "labels only \u2014 much smaller, and enough to inspect the annotations",
+              "description": "labels only — much smaller, and enough to inspect the annotations",
               "type": "boolean"
             },
             "include_rejected": {
@@ -8032,6 +8111,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -8182,6 +8262,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -8388,6 +8469,7 @@
       "error_codes": [
         "bad_filter_body",
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "confirm_required",
@@ -8431,6 +8513,7 @@
         "image_counts",
         "image_filter",
         "images",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "move_images",
@@ -8619,6 +8702,7 @@
       "error_codes": [
         "bad_filter_body",
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "confirm_required",
@@ -8662,6 +8746,7 @@
         "image_counts",
         "image_filter",
         "images",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "move_images",
@@ -8848,6 +8933,7 @@
       "error_codes": [
         "bad_filter_body",
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "confirm_required",
@@ -8891,6 +8977,7 @@
         "image_counts",
         "image_filter",
         "images",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "move_images",
@@ -9093,6 +9180,7 @@
       "error_codes": [
         "bad_filter_body",
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "confirm_required",
@@ -9136,6 +9224,7 @@
         "image_counts",
         "image_filter",
         "images",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "move_images",
@@ -9378,6 +9467,7 @@
       "error_codes": [
         "bad_filter_body",
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "confirm_required",
@@ -9421,6 +9511,7 @@
         "image_counts",
         "image_filter",
         "images",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "move_images",
@@ -9586,6 +9677,7 @@
       "error_codes": [
         "bad_filter_body",
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "confirm_required",
@@ -9629,6 +9721,7 @@
         "image_counts",
         "image_filter",
         "images",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "move_images",
@@ -9821,6 +9914,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -9986,6 +10080,7 @@
       "error_codes": [
         "bad_filter_body",
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "confirm_required",
@@ -10029,6 +10124,7 @@
         "image_counts",
         "image_filter",
         "images",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "move_images",
@@ -10208,6 +10304,7 @@
       "error_codes": [
         "bad_filter_body",
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "confirm_required",
@@ -10251,6 +10348,7 @@
         "image_counts",
         "image_filter",
         "images",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "move_images",
@@ -10449,6 +10547,7 @@
       "error_codes": [
         "bad_class",
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -10473,6 +10572,7 @@
       "library": [
         "classes",
         "find_project",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "projects",
@@ -10720,6 +10820,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -10856,6 +10957,7 @@
       "error_codes": [
         "bad_filter_body",
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "confirm_required",
@@ -10899,6 +11001,7 @@
         "image_counts",
         "image_filter",
         "images",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "move_images",
@@ -11409,6 +11512,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -12022,6 +12126,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -12150,6 +12255,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -12273,6 +12379,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -12286,7 +12393,7 @@
         "trained_model_unavailable",
         "unreadable_image"
       ],
-      "example": "python trainox_cli.py invites decline 12",
+      "example": "(not available to API keys — decline invitations in the web app)",
       "exit_codes": [
         0,
         1,
@@ -12358,7 +12465,7 @@
           "scope": "write"
         }
       ],
-      "scope": "write",
+      "scope": "browser",
       "usage": "trainox_cli.py invites decline [-h] [--key TX_KEY] [--base-url URL]\n                                      [--debug] [--json]\n                                      INVITE",
       "verb": "decline"
     },
@@ -12377,6 +12484,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -12506,6 +12614,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -12630,6 +12739,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -12779,6 +12889,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -12888,7 +12999,7 @@
           "flags": [
             "--xywh"
           ],
-          "help": "x_center y_center width height, each 0\u20131",
+          "help": "x_center y_center width height, each 0–1",
           "metavar": "N",
           "multiple": false,
           "nargs": "+",
@@ -12909,6 +13020,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -12938,6 +13050,7 @@
         "delete_label",
         "find_project",
         "heldout_splits",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "labels",
@@ -12959,7 +13072,7 @@
               "type": "integer"
             },
             "xywh": {
-              "description": "x_center y_center width height, each 0\u20131",
+              "description": "x_center y_center width height, each 0–1",
               "items": {
                 "type": "string"
               },
@@ -13072,8 +13185,8 @@
           "flags": [
             "--points"
           ],
-          "help": "at least three x,y pairs, each 0\u20131",
-          "metavar": "\"x,y x,y \u2026\"",
+          "help": "at least three x,y pairs, each 0–1",
+          "metavar": "\"x,y x,y …\"",
           "multiple": false,
           "nargs": null,
           "positional": false,
@@ -13093,6 +13206,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -13122,6 +13236,7 @@
         "delete_label",
         "find_project",
         "heldout_splits",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "labels",
@@ -13143,7 +13258,7 @@
               "type": "integer"
             },
             "points": {
-              "description": "at least three x,y pairs, each 0\u20131",
+              "description": "at least three x,y pairs, each 0–1",
               "type": "string"
             }
           },
@@ -13210,7 +13325,7 @@
         }
       ],
       "scope": "write",
-      "usage": "trainox_cli.py labels add-polygon [-h] --class CLASS_ID --points \"x,y\n                                         x,y \u2026\" [--key TX_KEY]\n                                         [--base-url URL] [--debug] [--json]\n                                         IMAGE_ID",
+      "usage": "trainox_cli.py labels add-polygon [-h] --class CLASS_ID --points \"x,y\n                                         x,y …\" [--key TX_KEY]\n                                         [--base-url URL] [--debug] [--json]\n                                         IMAGE_ID",
       "verb": "add-polygon"
     },
     {
@@ -13278,6 +13393,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -13389,6 +13505,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -13418,6 +13535,7 @@
         "delete_label",
         "find_project",
         "heldout_splits",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "labels",
@@ -13511,12 +13629,46 @@
           "default": null,
           "dest": "file",
           "flags": [],
-          "help": "",
+          "help": "JSON file with [{image, label, x_center, y_center, width, height} or polygon points]",
           "metavar": "FILE",
           "multiple": false,
           "nargs": null,
           "positional": true,
           "required": true,
+          "type": "string"
+        },
+        {
+          "choices": null,
+          "const": null,
+          "default": null,
+          "dest": "project",
+          "flags": [
+            "-p",
+            "--project"
+          ],
+          "help": "project name (or id). 'test' finds 'test'; a partial name works if only one project matches",
+          "metavar": "NAME",
+          "multiple": false,
+          "nargs": null,
+          "positional": false,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "choices": null,
+          "const": null,
+          "default": "",
+          "dest": "dataset",
+          "flags": [
+            "-d",
+            "--dataset"
+          ],
+          "help": "optional target dataset to restrict image IDs",
+          "metavar": "DATASET",
+          "multiple": false,
+          "nargs": null,
+          "positional": false,
+          "required": false,
           "type": "string"
         }
       ],
@@ -13524,14 +13676,17 @@
         "agent": "cli/AGENT.md#labels",
         "api": [
           "/guide/api/#class-labels",
+          "/guide/api/#datasets",
           "/guide/api/#images",
-          "/guide/api/#labels"
+          "/guide/api/#labels",
+          "/guide/api/#projects"
         ],
         "cli": "/guide/cli/#cli-labels-import",
         "errors": "/guide/errors/"
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -13542,7 +13697,7 @@
         "trained_model_unavailable",
         "unreadable_image"
       ],
-      "example": "python trainox_cli.py labels import labels.json",
+      "example": "python trainox_cli.py labels import labels.json -p helmets",
       "exit_codes": [
         0,
         1,
@@ -13551,18 +13706,27 @@
         6,
         7
       ],
-      "help": "labels from a JSON file (bulk)",
+      "help": "bulk-import JSON box or polygon labels scoped to a project",
       "library": [
         "add_box",
+        "add_labels",
+        "add_polygon",
         "all_images",
+        "approve_above",
         "classes",
         "count_images",
         "create_class",
+        "datasets",
+        "find_project",
+        "heldout_splits",
         "images",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "labels_of",
+        "projects",
         "resolve_class",
+        "resolve_project",
         "upload_folder"
       ],
       "mcp": {
@@ -13570,12 +13734,22 @@
         "input_schema": {
           "additionalProperties": false,
           "properties": {
+            "dataset": {
+              "description": "optional target dataset to restrict image IDs",
+              "type": "string"
+            },
             "file": {
+              "description": "JSON file with [{image, label, x_center, y_center, width, height} or polygon points]",
+              "type": "string"
+            },
+            "project": {
+              "description": "project name (or id). 'test' finds 'test'; a partial name works if only one project matches",
               "type": "string"
             }
           },
           "required": [
-            "file"
+            "file",
+            "project"
           ],
           "type": "object"
         },
@@ -13598,6 +13772,12 @@
           "scope": "write"
         },
         {
+          "group": "datasets",
+          "method": "GET",
+          "path": "/api/v1/datasets/",
+          "scope": "read"
+        },
+        {
           "group": "images",
           "method": "GET",
           "path": "/api/v1/images/",
@@ -13612,12 +13792,24 @@
         {
           "group": "labels",
           "method": "POST",
+          "path": "/api/v1/labels/bulk-create/",
+          "scope": "write"
+        },
+        {
+          "group": "labels",
+          "method": "POST",
           "path": "/api/v1/labels/bulk/",
+          "scope": "read"
+        },
+        {
+          "group": "projects",
+          "method": "GET",
+          "path": "/api/v1/projects/",
           "scope": "read"
         }
       ],
       "scope": "write",
-      "usage": "trainox_cli.py labels import [-h] [--key TX_KEY] [--base-url URL]\n                                    [--debug] [--json]\n                                    FILE",
+      "usage": "trainox_cli.py labels import [-h] -p NAME [-d DATASET] [--key TX_KEY]\n                                    [--base-url URL] [--debug] [--json]\n                                    FILE",
       "verb": "import"
     },
     {
@@ -13649,6 +13841,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -13678,6 +13871,7 @@
         "delete_label",
         "find_project",
         "heldout_splits",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "labels",
@@ -13803,6 +13997,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -13977,6 +14172,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -14006,6 +14202,7 @@
         "delete_label",
         "find_project",
         "heldout_splits",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "labels",
@@ -14138,6 +14335,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -14253,6 +14451,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -14282,6 +14481,7 @@
         "delete_label",
         "find_project",
         "heldout_splits",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "labels",
@@ -14382,7 +14582,7 @@
         "errors": "/guide/errors/"
       },
       "error_codes": [],
-      "example": "python trainox_cli.py login tx_live_\u2026",
+      "example": "python trainox_cli.py login tx_live_…",
       "exit_codes": [
         0,
         1,
@@ -14407,7 +14607,7 @@
       "noun": "login",
       "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
       "routes": [],
-      "scope": "\u2014",
+      "scope": "—",
       "usage": "trainox_cli.py login [-h] [--key KEY] [--base-url URL] [--json]",
       "verb": ""
     },
@@ -14445,7 +14645,7 @@
       "noun": "logout",
       "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
       "routes": [],
-      "scope": "\u2014",
+      "scope": "—",
       "usage": "trainox_cli.py logout [-h] [--json]",
       "verb": ""
     },
@@ -14645,6 +14845,7 @@
         "classes",
         "detect",
         "find_project",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "import_status",
@@ -14785,18 +14986,18 @@
         {
           "choices": null,
           "const": null,
-          "default": null,
+          "default": "",
           "dest": "out",
           "flags": [
             "-o",
             "--out"
           ],
-          "help": "",
+          "help": "optional output JSON file path; omit to print COCO JSON",
           "metavar": "FILE",
           "multiple": false,
           "nargs": null,
           "positional": false,
-          "required": true,
+          "required": false,
           "type": "string"
         }
       ],
@@ -14814,6 +15015,7 @@
         "bad_format",
         "bad_has",
         "bad_modality",
+        "bad_request",
         "bad_split",
         "bad_threshold",
         "class_in_use",
@@ -14855,6 +15057,7 @@
           "additionalProperties": false,
           "properties": {
             "out": {
+              "description": "optional output JSON file path; omit to print COCO JSON",
               "type": "string"
             },
             "project": {
@@ -14866,8 +15069,7 @@
             }
           },
           "required": [
-            "project",
-            "out"
+            "project"
           ],
           "type": "object"
         },
@@ -14891,7 +15093,7 @@
         }
       ],
       "scope": "read",
-      "usage": "trainox_cli.py medical export-coco [-h] -p NAME [--split SPLIT] -o FILE\n                                          [--key TX_KEY] [--base-url URL]\n                                          [--debug] [--json]",
+      "usage": "trainox_cli.py medical export-coco [-h] -p NAME [--split SPLIT]\n                                          [-o FILE] [--key TX_KEY]\n                                          [--base-url URL] [--debug] [--json]",
       "verb": "export-coco"
     },
     {
@@ -15002,7 +15204,7 @@
           "flags": [
             "--windows"
           ],
-          "help": "several windows at once, comma list \u2192 one picture per window of the same slice (CT)",
+          "help": "several windows at once, comma list → one picture per window of the same slice (CT)",
           "metavar": null,
           "multiple": false,
           "nargs": null,
@@ -15190,6 +15392,7 @@
         "bad_kind",
         "bad_label",
         "bad_modality",
+        "bad_request",
         "bad_split",
         "bad_threshold",
         "class_in_use",
@@ -15325,7 +15528,7 @@
               "type": "string"
             },
             "windows": {
-              "description": "several windows at once, comma list \u2192 one picture per window of the same slice (CT)",
+              "description": "several windows at once, comma list → one picture per window of the same slice (CT)",
               "type": "string"
             },
             "yes": {
@@ -15460,6 +15663,7 @@
         "bad_format",
         "bad_has",
         "bad_modality",
+        "bad_request",
         "bad_split",
         "bad_threshold",
         "class_in_use",
@@ -15664,6 +15868,7 @@
         "bad_has",
         "bad_kind",
         "bad_label",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "create_failed",
@@ -15888,6 +16093,7 @@
         "bad_has",
         "bad_kind",
         "bad_label",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "create_failed",
@@ -16053,6 +16259,7 @@
         "bad_format",
         "bad_has",
         "bad_modality",
+        "bad_request",
         "bad_split",
         "bad_threshold",
         "class_in_use",
@@ -16182,6 +16389,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -16321,6 +16529,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -16546,6 +16755,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -16715,6 +16925,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -16857,6 +17068,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -17013,6 +17225,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -17210,6 +17423,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -17223,7 +17437,7 @@
         "trained_model_unavailable",
         "unreadable_image"
       ],
-      "example": "python trainox_cli.py members role 42 --role viewer -p helmets",
+      "example": "(not available to API keys — change member roles in the web app)",
       "exit_codes": [
         0,
         1,
@@ -17232,7 +17446,7 @@
         6,
         7
       ],
-      "help": "change a member's role (never the owner; not your own; admin: the owner only; needs `trainox login`, not an API key \u2014 V120)",
+      "help": "change a member's role (never the owner; not your own; admin: the owner only; needs `trainox login`, not an API key — V120)",
       "library": [
         "find_project",
         "invite_member",
@@ -17334,7 +17548,7 @@
           "scope": "write"
         }
       ],
-      "scope": "write",
+      "scope": "browser",
       "usage": "trainox_cli.py members role [-h] --role {admin,editor,viewer}\n                                   [--confirm-admin] -p PROJECT [--key TX_KEY]\n                                   [--base-url URL] [--debug] [--json]\n                                   USER_ID",
       "verb": "role"
     },
@@ -17389,6 +17603,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -17600,6 +17815,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -17613,7 +17829,7 @@
         "trained_model_unavailable",
         "unreadable_image"
       ],
-      "example": "python trainox_cli.py members spending 42 --on --monthly-cap 200 -p helmets",
+      "example": "(not available to API keys — manage member spending in the web app)",
       "exit_codes": [
         0,
         1,
@@ -17622,7 +17838,7 @@
         6,
         7
       ],
-      "help": "owner only: may this member start paid runs billed to you, and a monthly limit (needs `trainox login`, not an API key \u2014 V120)",
+      "help": "owner only: may this member start paid runs billed to you, and a monthly limit (needs `trainox login`, not an API key — V120)",
       "library": [
         "find_project",
         "invite_member",
@@ -17719,7 +17935,7 @@
           "scope": "write"
         }
       ],
-      "scope": "write",
+      "scope": "browser",
       "usage": "trainox_cli.py members spending [-h] [--on] [--off] [--monthly-cap N]\n                                       -p PROJECT [--key TX_KEY]\n                                       [--base-url URL] [--debug] [--json]\n                                       USER_ID",
       "verb": "spending"
     },
@@ -17788,6 +18004,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -17801,7 +18018,7 @@
         "trained_model_unavailable",
         "unreadable_image"
       ],
-      "example": "python trainox_cli.py members transfer --to 42 -p helmets --yes",
+      "example": "(not available to API keys — transfer project ownership in the web app)",
       "exit_codes": [
         0,
         1,
@@ -17810,7 +18027,7 @@
         6,
         7
       ],
-      "help": "offer ownership to an admin (it moves when they accept; needs `trainox login`, not an API key \u2014 V120)",
+      "help": "offer ownership to an admin (it moves when they accept; needs `trainox login`, not an API key — V120)",
       "library": [
         "find_project",
         "invite_member",
@@ -17903,7 +18120,7 @@
           "scope": "write"
         }
       ],
-      "scope": "write",
+      "scope": "browser",
       "usage": "trainox_cli.py members transfer [-h] --to USER_ID [-y] -p PROJECT\n                                       [--key TX_KEY] [--base-url URL]\n                                       [--debug] [--json]",
       "verb": "transfer"
     },
@@ -17950,7 +18167,7 @@
           "flags": [
             "--upload"
           ],
-          "help": "upload your own .pt weights as a model of the project (needs -p)",
+          "help": "alias for `models upload`: upload your own permissive .safetensors weights as a model of the project (needs -p)",
           "metavar": "FILE",
           "multiple": false,
           "nargs": null,
@@ -17973,6 +18190,7 @@
       "error_codes": [
         "artifact_unavailable",
         "bad_has",
+        "bad_request",
         "bad_suffix",
         "bad_threshold",
         "class_in_use",
@@ -18037,7 +18255,7 @@
               "type": "string"
             },
             "upload": {
-              "description": "upload your own .pt weights as a model of the project (needs -p)",
+              "description": "alias for `models upload`: upload your own permissive .safetensors weights as a model of the project (needs -p)",
               "type": "string"
             }
           },
@@ -18191,7 +18409,7 @@
           "default": null,
           "dest": "refs",
           "flags": [],
-          "help": "model ids or names (2\u20135)",
+          "help": "model ids or names (2–5)",
           "metavar": "MODEL",
           "multiple": false,
           "nargs": "*",
@@ -18247,6 +18465,7 @@
       "error_codes": [
         "artifact_unavailable",
         "bad_has",
+        "bad_request",
         "bad_suffix",
         "bad_threshold",
         "class_in_use",
@@ -18281,7 +18500,7 @@
         6,
         7
       ],
-      "help": "put 2\u20135 models side by side (ranked only when comparable)",
+      "help": "put 2–5 models side by side (ranked only when comparable)",
       "library": [
         "compare_models",
         "compare_models_csv",
@@ -18311,7 +18530,7 @@
               "type": "string"
             },
             "refs": {
-              "description": "model ids or names (2\u20135)",
+              "description": "model ids or names (2–5)",
               "items": {
                 "type": "string"
               },
@@ -18412,7 +18631,7 @@
           "flags": [
             "--kind"
           ],
-          "help": "fp false alarm \u00b7 fn miss \u00b7 loc loose match",
+          "help": "fp false alarm · fn miss · loc loose match",
           "metavar": null,
           "multiple": false,
           "nargs": null,
@@ -18459,7 +18678,7 @@
             },
             "kind": {
               "default": "fp",
-              "description": "fp false alarm \u00b7 fn miss \u00b7 loc loose match",
+              "description": "fp false alarm · fn miss · loc loose match",
               "enum": [
                 "fp",
                 "fn",
@@ -19153,6 +19372,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -19447,6 +19667,135 @@
         {
           "choices": null,
           "const": null,
+          "default": null,
+          "dest": "file",
+          "flags": [],
+          "help": "path to a permissive .safetensors checkpoint",
+          "metavar": "FILE",
+          "multiple": false,
+          "nargs": null,
+          "positional": true,
+          "required": true,
+          "type": "string"
+        },
+        {
+          "choices": null,
+          "const": null,
+          "default": null,
+          "dest": "project",
+          "flags": [
+            "-p",
+            "--project"
+          ],
+          "help": "project name (or id). 'test' finds 'test'; a partial name works if only one project matches",
+          "metavar": "NAME",
+          "multiple": false,
+          "nargs": null,
+          "positional": false,
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "docs": {
+        "agent": "cli/AGENT.md#models",
+        "api": [
+          "/guide/api/#billing",
+          "/guide/api/#projects"
+        ],
+        "cli": "/guide/cli/#cli-models-upload",
+        "errors": "/guide/errors/"
+      },
+      "error_codes": [
+        "artifact_unavailable",
+        "bad_has",
+        "bad_request",
+        "bad_suffix",
+        "bad_threshold",
+        "class_in_use",
+        "dataset_not_empty",
+        "empty",
+        "heldout_bulk_approve",
+        "heldout_delete_confirm",
+        "heldout_move_confirm",
+        "model_rejected",
+        "model_upload_staff_only",
+        "no_file",
+        "no_project",
+        "not_found",
+        "register_failed",
+        "storage_quota",
+        "storage_quota_exceeded",
+        "store_failed",
+        "too_large",
+        "too_many_models",
+        "trained_model_unavailable",
+        "unreadable_image"
+      ],
+      "example": "python trainox_cli.py models upload ./best.safetensors -p helmets",
+      "exit_codes": [
+        0,
+        1,
+        2,
+        5,
+        6,
+        7
+      ],
+      "help": "upload permissive .safetensors model weights into a project",
+      "library": [
+        "find_project",
+        "projects",
+        "resolve_project",
+        "upload_folder",
+        "upload_model"
+      ],
+      "mcp": {
+        "expose": true,
+        "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "file": {
+              "description": "path to a permissive .safetensors checkpoint",
+              "type": "string"
+            },
+            "project": {
+              "description": "project name (or id). 'test' finds 'test'; a partial name works if only one project matches",
+              "type": "string"
+            }
+          },
+          "required": [
+            "file",
+            "project"
+          ],
+          "type": "object"
+        },
+        "tool": "trainox_models_upload"
+      },
+      "name": "models upload",
+      "noun": "models",
+      "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
+      "routes": [
+        {
+          "group": "billing",
+          "method": "POST",
+          "path": "/api/v1/billing/models/upload/",
+          "scope": "write"
+        },
+        {
+          "group": "projects",
+          "method": "GET",
+          "path": "/api/v1/projects/",
+          "scope": "read"
+        }
+      ],
+      "scope": "write",
+      "usage": "trainox_cli.py models upload [-h] -p NAME [--key TX_KEY]\n                                    [--base-url URL] [--debug] [--json]\n                                    FILE",
+      "verb": "upload"
+    },
+    {
+      "args": [
+        {
+          "choices": null,
+          "const": null,
           "default": "",
           "dest": "project",
           "flags": [
@@ -19476,6 +19825,7 @@
       "error_codes": [
         "artifact_unavailable",
         "bad_has",
+        "bad_request",
         "bad_suffix",
         "bad_threshold",
         "class_in_use",
@@ -20104,6 +20454,7 @@
         "bad_medical",
         "bad_onboarding_task",
         "bad_project",
+        "bad_request",
         "bad_sample_kind",
         "bad_threshold",
         "class_in_use",
@@ -20684,7 +21035,7 @@
           "flags": [
             "--outputs"
           ],
-          "help": "batch lane: which files to make \u2014 json, zip, csv (default: all three). For --video, zip means the annotated mp4 and csv the per-second counts.",
+          "help": "batch lane: which files to make — json, zip, csv (default: all three). For --video, zip means the annotated mp4 and csv the per-second counts.",
           "metavar": "LIST",
           "multiple": false,
           "nargs": null,
@@ -20861,6 +21212,7 @@
         "nested_zip",
         "no_file",
         "no_images_in_zip",
+        "no_visual_preview",
         "not_a_predict_job",
         "not_a_runnable_model",
         "not_a_video_run",
@@ -20899,7 +21251,7 @@
         6,
         7
       ],
-      "help": "run one of your models over one image (free, instant) or over a dataset / zip / folder (SPENDS CREDITS)",
+      "help": "run one of your models over an image, a dataset, a video or a folder (SPENDS CREDITS) — pass one of --image, --folder, --zip, --video, --dataset, or --all-images",
       "library": [
         "approve_above",
         "cancel_job",
@@ -21002,7 +21354,7 @@
             },
             "outputs": {
               "default": "json,zip,csv",
-              "description": "batch lane: which files to make \u2014 json, zip, csv (default: all three). For --video, zip means the annotated mp4 and csv the per-second counts.",
+              "description": "batch lane: which files to make — json, zip, csv (default: all three). For --video, zip means the annotated mp4 and csv the per-second counts.",
               "type": "string"
             },
             "project": {
@@ -21166,6 +21518,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -21270,7 +21623,8 @@
       ],
       "help": "list archived projects",
       "library": [
-        "archived_projects"
+        "archived_projects",
+        "resolve_archived_project"
       ],
       "mcp": {
         "expose": true,
@@ -21378,6 +21732,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -21508,6 +21863,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "confirm_required",
@@ -21539,6 +21895,7 @@
         "archived_projects",
         "find_project",
         "projects",
+        "resolve_archived_project",
         "resolve_project",
         "upload_folder"
       ],
@@ -21620,6 +21977,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -21729,6 +22087,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -21853,6 +22212,7 @@
       "help": "bring an archived project back",
       "library": [
         "archived_projects",
+        "resolve_archived_project",
         "restore_project"
       ],
       "mcp": {
@@ -22074,7 +22434,7 @@
           "flags": [
             "--scope"
           ],
-          "help": "unlabeled (default) | all | \u2026",
+          "help": "unlabeled (default) | all | …",
           "metavar": null,
           "multiple": false,
           "nargs": null,
@@ -22109,6 +22469,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -22157,7 +22518,7 @@
             },
             "scope": {
               "default": "unlabeled",
-              "description": "unlabeled (default) | all | \u2026",
+              "description": "unlabeled (default) | all | …",
               "type": "string"
             },
             "splits": {
@@ -22242,6 +22603,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -22345,6 +22707,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -22460,6 +22823,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -22600,6 +22964,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -22702,6 +23067,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -24035,6 +24401,7 @@
         "add_reader_label",
         "classes",
         "find_project",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "projects",
@@ -25097,6 +25464,7 @@
         "fetch_failed",
         "idempotency_key_reused",
         "insufficient_credits",
+        "no_visual_preview",
         "not_a_predict_job",
         "not_a_video_run",
         "not_finished",
@@ -25209,6 +25577,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -25425,6 +25794,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -25592,6 +25962,25 @@
           "type": "string"
         },
         {
+          "choices": [
+            "label",
+            "segment"
+          ],
+          "const": null,
+          "default": "label",
+          "dest": "kind",
+          "flags": [
+            "--kind"
+          ],
+          "help": "",
+          "metavar": null,
+          "multiple": false,
+          "nargs": null,
+          "positional": false,
+          "required": false,
+          "type": "string"
+        },
+        {
           "choices": null,
           "const": true,
           "default": false,
@@ -25613,6 +26002,7 @@
         "agent": "cli/AGENT.md#review",
         "api": [
           "/guide/api/#auto-label-suggestions",
+          "/guide/api/#auto-seg-suggestions",
           "/guide/api/#projects"
         ],
         "cli": "/guide/cli/#cli-review-approve-all",
@@ -25620,6 +26010,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -25639,9 +26030,10 @@
         6,
         7
       ],
-      "help": "approve every pending auto-label suggestion",
+      "help": "approve every pending suggestion (--kind label | segment; train split, held-out protected)",
       "library": [
         "approve_all_suggestions",
+        "approve_bulk_suggestions",
         "find_project",
         "projects",
         "resolve_project",
@@ -25652,6 +26044,14 @@
         "input_schema": {
           "additionalProperties": false,
           "properties": {
+            "kind": {
+              "default": "label",
+              "enum": [
+                "label",
+                "segment"
+              ],
+              "type": "string"
+            },
             "project": {
               "description": "project name (or id). 'test' finds 'test'; a partial name works if only one project matches",
               "type": "string"
@@ -25678,6 +26078,12 @@
           "scope": "write"
         },
         {
+          "group": "auto-seg-suggestions",
+          "method": "POST",
+          "path": "/api/v1/auto-seg-suggestions/approve-bulk/",
+          "scope": "write"
+        },
+        {
           "group": "projects",
           "method": "GET",
           "path": "/api/v1/projects/",
@@ -25685,7 +26091,7 @@
         }
       ],
       "scope": "write",
-      "usage": "trainox_cli.py review approve-all [-h] -p NAME [-y] [--key TX_KEY]\n                                         [--base-url URL] [--debug] [--json]",
+      "usage": "trainox_cli.py review approve-all [-h] -p NAME [--kind {label,segment}]\n                                         [-y] [--key TX_KEY] [--base-url URL]\n                                         [--debug] [--json]",
       "verb": "approve-all"
     },
     {
@@ -25713,12 +26119,31 @@
           "default": null,
           "dest": "suggestion_ids",
           "flags": [],
-          "help": "",
+          "help": "auto-segment suggestion IDs to approve",
           "metavar": "ID",
           "multiple": false,
           "nargs": "+",
           "positional": true,
           "required": true,
+          "type": "string"
+        },
+        {
+          "choices": [
+            "segment",
+            "label"
+          ],
+          "const": null,
+          "default": "segment",
+          "dest": "kind",
+          "flags": [
+            "--kind"
+          ],
+          "help": "suggestion type (default: segment)",
+          "metavar": null,
+          "multiple": false,
+          "nargs": null,
+          "positional": false,
+          "required": false,
           "type": "string"
         }
       ],
@@ -25733,6 +26158,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -25752,8 +26178,9 @@
         6,
         7
       ],
-      "help": "approve the listed auto-segment suggestions",
+      "help": "approve the listed pending auto-segment suggestion IDs (`--kind segment`)",
       "library": [
+        "approve_all_suggestions",
         "approve_bulk_suggestions",
         "find_project",
         "projects",
@@ -25765,11 +26192,21 @@
         "input_schema": {
           "additionalProperties": false,
           "properties": {
+            "kind": {
+              "default": "segment",
+              "description": "suggestion type (default: segment)",
+              "enum": [
+                "segment",
+                "label"
+              ],
+              "type": "string"
+            },
             "project": {
               "description": "project name (or id). 'test' finds 'test'; a partial name works if only one project matches",
               "type": "string"
             },
             "suggestion_ids": {
+              "description": "auto-segment suggestion IDs to approve",
               "items": {
                 "type": "string"
               },
@@ -25802,7 +26239,7 @@
         }
       ],
       "scope": "write",
-      "usage": "trainox_cli.py review approve-bulk [-h] -p NAME [--key TX_KEY]\n                                          [--base-url URL] [--debug] [--json]\n                                          ID [ID ...]",
+      "usage": "trainox_cli.py review approve-bulk [-h] -p NAME\n                                          [--kind {segment,label}]\n                                          [--key TX_KEY] [--base-url URL]\n                                          [--debug] [--json]\n                                          ID [ID ...]",
       "verb": "approve-bulk"
     },
     {
@@ -25852,6 +26289,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -26017,6 +26455,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -26209,6 +26648,7 @@
         "bad_has",
         "bad_ids",
         "bad_limit",
+        "bad_request",
         "bad_series",
         "bad_threshold",
         "class_in_use",
@@ -26230,7 +26670,7 @@
         6,
         7
       ],
-      "help": "who changed a picture's label status, when, from \u2192 to, with the comment",
+      "help": "who changed a picture's label status, when, from → to, with the comment",
       "library": [
         "find_project",
         "label_review_queue",
@@ -26370,6 +26810,7 @@
         "bad_has",
         "bad_ids",
         "bad_limit",
+        "bad_request",
         "bad_series",
         "bad_threshold",
         "class_in_use",
@@ -26570,6 +27011,7 @@
         "bad_has",
         "bad_ids",
         "bad_limit",
+        "bad_request",
         "bad_series",
         "bad_threshold",
         "class_in_use",
@@ -26750,6 +27192,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -26898,6 +27341,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -27105,6 +27549,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -27235,6 +27680,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -27366,6 +27812,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -27488,6 +27935,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -27607,6 +28055,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -27690,11 +28139,19 @@
       "args": [],
       "docs": {
         "agent": "cli/AGENT.md#roles",
-        "api": [],
+        "api": [
+          "/guide/api/#roles"
+        ],
         "cli": "/guide/cli/#cli-roles",
         "errors": "/guide/errors/"
       },
-      "error_codes": [],
+      "error_codes": [
+        "bad_group",
+        "bad_member_change",
+        "bad_user",
+        "confirm_required",
+        "event_not_found"
+      ],
       "example": "python trainox_cli.py roles --json",
       "exit_codes": [
         0,
@@ -27705,7 +28162,9 @@
         7
       ],
       "help": "what owner / admin / editor / viewer may do, in plain words",
-      "library": [],
+      "library": [
+        "roles"
+      ],
       "mcp": {
         "expose": true,
         "input_schema": {
@@ -27719,7 +28178,14 @@
       "name": "roles",
       "noun": "roles",
       "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
-      "routes": [],
+      "routes": [
+        {
+          "group": "roles",
+          "method": "GET",
+          "path": "/api/v1/roles/",
+          "scope": "read"
+        }
+      ],
       "scope": "read",
       "usage": "trainox_cli.py roles [-h] [--key TX_KEY] [--base-url URL] [--debug]\n                            [--json]",
       "verb": ""
@@ -27808,6 +28274,7 @@
       "error_codes": [
         "bad_filter",
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -28115,6 +28582,44 @@
           "positional": true,
           "required": true,
           "type": "string"
+        },
+        {
+          "choices": [
+            "",
+            "annotated_zip",
+            "per_second_csv",
+            "heatmaps_zip"
+          ],
+          "const": null,
+          "default": "",
+          "dest": "kind",
+          "flags": [
+            "--kind"
+          ],
+          "help": "preview output kind (default: annotated_zip)",
+          "metavar": null,
+          "multiple": false,
+          "nargs": null,
+          "positional": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "choices": null,
+          "const": null,
+          "default": "",
+          "dest": "out",
+          "flags": [
+            "-o",
+            "--out"
+          ],
+          "help": "optional file path to save binary preview bytes",
+          "metavar": "FILE",
+          "multiple": false,
+          "nargs": null,
+          "positional": false,
+          "required": false,
+          "type": "string"
         }
       ],
       "docs": {
@@ -28132,6 +28637,7 @@
         "fetch_failed",
         "idempotency_key_reused",
         "insufficient_credits",
+        "no_visual_preview",
         "not_a_predict_job",
         "not_a_video_run",
         "not_finished",
@@ -28150,7 +28656,7 @@
         6,
         7
       ],
-      "help": "a prediction's results through the server",
+      "help": "a prediction's preview through the server (handles JSON and binary ZIP/CSV previews)",
       "library": [
         "results_preview"
       ],
@@ -28160,6 +28666,20 @@
           "additionalProperties": false,
           "properties": {
             "job_id": {
+              "type": "string"
+            },
+            "kind": {
+              "description": "preview output kind (default: annotated_zip)",
+              "enum": [
+                "",
+                "annotated_zip",
+                "per_second_csv",
+                "heatmaps_zip"
+              ],
+              "type": "string"
+            },
+            "out": {
+              "description": "optional file path to save binary preview bytes",
               "type": "string"
             }
           },
@@ -28182,7 +28702,7 @@
         }
       ],
       "scope": "read",
-      "usage": "trainox_cli.py runs preview [-h] [--key TX_KEY] [--base-url URL]\n                                   [--debug] [--json]\n                                   ID",
+      "usage": "trainox_cli.py runs preview [-h]\n                                   [--kind {,annotated_zip,per_second_csv,heatmaps_zip}]\n                                   [-o FILE] [--key TX_KEY] [--base-url URL]\n                                   [--debug] [--json]\n                                   ID",
       "verb": "preview"
     },
     {
@@ -28356,7 +28876,7 @@
         6,
         7
       ],
-      "help": "draw a sample project from a fixed seed (no photos, nothing downloaded) \u2014 a background job with steps; --wait follows it",
+      "help": "draw a sample project from a fixed seed (no photos, nothing downloaded) — a background job with steps; --wait follows it",
       "library": [
         "cancel_job",
         "detect",
@@ -29545,6 +30065,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -29888,6 +30409,7 @@
         "bad_has",
         "bad_kind",
         "bad_label",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "create_failed",
@@ -30124,6 +30646,7 @@
       "library": [
         "classes",
         "find_project",
+        "import_label_rows",
         "import_labels",
         "import_labels_csv",
         "projects",
@@ -30231,6 +30754,7 @@
         "bad_has",
         "bad_kind",
         "bad_label",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "create_failed",
@@ -30968,6 +31492,7 @@
         "bad_has",
         "bad_kind",
         "bad_label",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "create_failed",
@@ -31300,6 +31825,7 @@
         "bad_has",
         "bad_kind",
         "bad_label",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "create_failed",
@@ -31668,7 +32194,7 @@
           "flags": [
             "--url"
           ],
-          "help": "dicomweb: the DICOMweb root, e.g. https://pacs\u2026/dicom-web",
+          "help": "dicomweb: the DICOMweb root, e.g. https://pacs…/dicom-web",
           "metavar": "URL",
           "multiple": false,
           "nargs": null,
@@ -31747,7 +32273,7 @@
               "type": "string"
             },
             "pacs_url": {
-              "description": "dicomweb: the DICOMweb root, e.g. https://pacs\u2026/dicom-web",
+              "description": "dicomweb: the DICOMweb root, e.g. https://pacs…/dicom-web",
               "type": "string"
             },
             "prefix": {
@@ -31881,7 +32407,7 @@
             "--modality"
           ],
           "help": "dicomweb: filter studies",
-          "metavar": "CT|MR|\u2026",
+          "metavar": "CT|MR|…",
           "multiple": false,
           "nargs": null,
           "positional": false,
@@ -32030,7 +32556,7 @@
         }
       ],
       "scope": "read",
-      "usage": "trainox_cli.py source browse [-h] -p NAME [--under PATH/] [--after KEY]\n                                    [--study UID] [--modality CT|MR|\u2026]\n                                    [--date YYYYMMDD[-YYYYMMDD]] [--limit N]\n                                    [--key TX_KEY] [--base-url URL] [--debug]\n                                    [--json]\n                                    ID",
+      "usage": "trainox_cli.py source browse [-h] -p NAME [--under PATH/] [--after KEY]\n                                    [--study UID] [--modality CT|MR|…]\n                                    [--date YYYYMMDD[-YYYYMMDD]] [--limit N]\n                                    [--key TX_KEY] [--base-url URL] [--debug]\n                                    [--json]\n                                    ID",
       "verb": "browse"
     },
     {
@@ -32515,7 +33041,7 @@
         6,
         7
       ],
-      "help": "what is NEW since the last look (no scheduled sync \u2014 you ask)",
+      "help": "what is NEW since the last look (no scheduled sync — you ask)",
       "library": [
         "find_project",
         "projects",
@@ -32887,6 +33413,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -32900,7 +33427,7 @@
         "trained_model_unavailable",
         "unreadable_image"
       ],
-      "example": "python trainox_cli.py spending approve 7 -p helmets --cap 300",
+      "example": "(not available to API keys — approve spending requests in the web app)",
       "exit_codes": [
         0,
         1,
@@ -32909,7 +33436,7 @@
         6,
         7
       ],
-      "help": "owner only: switch spending on for the asker (--cap N: the monthly limit, 0 = none; needs `trainox login`, not an API key \u2014 V120)",
+      "help": "owner only: switch spending on for the asker (--cap N: the monthly limit, 0 = none; needs `trainox login`, not an API key — V120)",
       "library": [
         "decline_spending_request",
         "find_project",
@@ -32985,7 +33512,7 @@
           "scope": "write"
         }
       ],
-      "scope": "write",
+      "scope": "browser",
       "usage": "trainox_cli.py spending approve [-h] [--cap N] [--note NOTE] -p PROJECT\n                                       [--key TX_KEY] [--base-url URL]\n                                       [--debug] [--json]\n                                       REQUEST_ID",
       "verb": "approve"
     },
@@ -33051,6 +33578,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -33213,6 +33741,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -33342,6 +33871,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -33477,6 +34007,7 @@
         "bad_group",
         "bad_has",
         "bad_member_change",
+        "bad_request",
         "bad_threshold",
         "bad_user",
         "class_in_use",
@@ -33698,6 +34229,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -33902,6 +34434,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -34035,6 +34568,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -34153,6 +34687,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -34356,6 +34891,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -34794,7 +35330,7 @@
           "flags": [
             "--ack"
           ],
-          "help": "with --from: the warning codes you have read (FT_CLASS_ADDED, FT_FEWER_PICTURES, \u2026). A blocking problem can never be acknowledged",
+          "help": "with --from: the warning codes you have read (FT_CLASS_ADDED, FT_FEWER_PICTURES, …). A blocking problem can never be acknowledged",
           "metavar": "CODE[,CODE]",
           "multiple": false,
           "nargs": null,
@@ -34848,7 +35384,7 @@
           "flags": [
             "--task"
           ],
-          "help": "boxes (D-FINE) \u00b7 outlines (Mask R-CNN v2) \u00b7 medical volumes (UNet2D / ResNet34-UNet, RUO) \u00b7 one label per picture (MobileNetV3 / ConvNeXt); incompatible tasks return 409 task_mismatch (default detect)",
+          "help": "boxes (D-FINE) · outlines (Mask R-CNN v2) · medical volumes (UNet2D / ResNet34-UNet, RUO) · one label per picture (MobileNetV3 / ConvNeXt); incompatible tasks return 409 task_mismatch (default detect)",
           "metavar": null,
           "multiple": false,
           "nargs": null,
@@ -35102,6 +35638,7 @@
         "approved_only_unavailable",
         "artifact_unavailable",
         "bad_has",
+        "bad_request",
         "bad_suffix",
         "bad_threshold",
         "bad_version",
@@ -35181,7 +35718,7 @@
           "additionalProperties": false,
           "properties": {
             "ack": {
-              "description": "with --from: the warning codes you have read (FT_CLASS_ADDED, FT_FEWER_PICTURES, \u2026). A blocking problem can never be acknowledged",
+              "description": "with --from: the warning codes you have read (FT_CLASS_ADDED, FT_FEWER_PICTURES, …). A blocking problem can never be acknowledged",
               "type": "string"
             },
             "allow_anatomical_flips": {
@@ -35293,7 +35830,7 @@
             },
             "task": {
               "default": "detect",
-              "description": "boxes (D-FINE) \u00b7 outlines (Mask R-CNN v2) \u00b7 medical volumes (UNet2D / ResNet34-UNet, RUO) \u00b7 one label per picture (MobileNetV3 / ConvNeXt); incompatible tasks return 409 task_mismatch (default detect)",
+              "description": "boxes (D-FINE) · outlines (Mask R-CNN v2) · medical volumes (UNet2D / ResNet34-UNet, RUO) · one label per picture (MobileNetV3 / ConvNeXt); incompatible tasks return 409 task_mismatch (default detect)",
               "enum": [
                 "detect",
                 "segment",
@@ -35422,6 +35959,22 @@
           "choices": null,
           "const": true,
           "default": false,
+          "dest": "create",
+          "flags": [
+            "--create"
+          ],
+          "help": "create a new non-numeric project if it does not exist",
+          "metavar": null,
+          "multiple": false,
+          "nargs": 0,
+          "positional": false,
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "choices": null,
+          "const": true,
+          "default": false,
           "dest": "yes",
           "flags": [
             "-y",
@@ -35496,6 +36049,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "class_in_use",
         "dataset_not_empty",
@@ -35543,6 +36097,10 @@
               "default": 0,
               "description": "part size in MB (1-90; default: the server's, 64)",
               "type": "integer"
+            },
+            "create": {
+              "description": "create a new non-numeric project if it does not exist",
+              "type": "boolean"
             },
             "folder": {
               "description": "the dataset folder. Quote it if it has spaces.",
@@ -35625,7 +36183,7 @@
         }
       ],
       "scope": "write",
-      "usage": "trainox_cli.py upload [-h] -p NAME [--split {train,val,test}] [-y]\n                             [--no-wait] [--chunk-mb MB] [--parallel N]\n                             [--key TX_KEY] [--base-url URL] [--debug]\n                             [--json]\n                             FOLDER",
+      "usage": "trainox_cli.py upload [-h] -p NAME [--split {train,val,test}]\n                             [--create] [-y] [--no-wait] [--chunk-mb MB]\n                             [--parallel N] [--key TX_KEY] [--base-url URL]\n                             [--debug] [--json]\n                             FOLDER",
       "verb": ""
     },
     {
@@ -35972,8 +36530,8 @@
           "default": null,
           "dest": "version_id",
           "flags": [],
-          "help": "",
-          "metavar": "ID",
+          "help": "first version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest'",
+          "metavar": "VERSION",
           "multiple": false,
           "nargs": null,
           "positional": true,
@@ -36005,8 +36563,8 @@
           "flags": [
             "--with"
           ],
-          "help": "",
-          "metavar": "ID",
+          "help": "second version reference: database ID ('10' or '#10'), sequence number ('v2'), or 'latest'",
+          "metavar": "VERSION",
           "multiple": false,
           "nargs": null,
           "positional": false,
@@ -36024,6 +36582,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "bad_version_name",
         "class_in_use",
@@ -36045,13 +36604,15 @@
         6,
         7
       ],
-      "help": "two dataset versions side by side",
+      "help": "two dataset versions side by side (accepts '9', '#9', 'v1', or 'latest')",
       "library": [
         "compare_versions",
         "find_project",
         "projects",
         "resolve_project",
-        "upload_folder"
+        "resolve_version",
+        "upload_folder",
+        "versions"
       ],
       "mcp": {
         "expose": true,
@@ -36059,6 +36620,7 @@
           "additionalProperties": false,
           "properties": {
             "other": {
+              "description": "second version reference: database ID ('10' or '#10'), sequence number ('v2'), or 'latest'",
               "type": "string"
             },
             "project": {
@@ -36066,6 +36628,7 @@
               "type": "string"
             },
             "version_id": {
+              "description": "first version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest'",
               "type": "string"
             }
           },
@@ -36091,12 +36654,18 @@
         {
           "group": "projects",
           "method": "GET",
+          "path": "/api/v1/projects/<id>/versions/",
+          "scope": "read"
+        },
+        {
+          "group": "projects",
+          "method": "GET",
           "path": "/api/v1/projects/<id>/versions/<id>/compare/",
           "scope": "read"
         }
       ],
       "scope": "read",
-      "usage": "trainox_cli.py version compare [-h] -p NAME --with ID [--key TX_KEY]\n                                      [--base-url URL] [--debug] [--json]\n                                      ID",
+      "usage": "trainox_cli.py version compare [-h] -p NAME --with VERSION\n                                      [--key TX_KEY] [--base-url URL]\n                                      [--debug] [--json]\n                                      VERSION",
       "verb": "compare"
     },
     {
@@ -36194,6 +36763,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "bad_version",
         "bad_version_name",
@@ -36354,7 +36924,7 @@
           "default": "latest",
           "dest": "version_ref",
           "flags": [],
-          "help": "3, v3, #41 or latest (default)",
+          "help": "dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest' (default)",
           "metavar": "VERSION",
           "multiple": false,
           "nargs": "?",
@@ -36463,6 +37033,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "bad_version",
         "bad_version_name",
@@ -36550,7 +37121,7 @@
             },
             "version_ref": {
               "default": "latest",
-              "description": "3, v3, #41 or latest (default)",
+              "description": "dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest' (default)",
               "type": "string"
             }
           },
@@ -36665,6 +37236,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "bad_version",
         "bad_version_name",
@@ -36815,7 +37387,7 @@
           "default": "latest",
           "dest": "version_ref",
           "flags": [],
-          "help": "3, v3, #41 or latest (default)",
+          "help": "dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest' (default)",
           "metavar": "VERSION",
           "multiple": false,
           "nargs": "?",
@@ -36851,6 +37423,7 @@
       },
       "error_codes": [
         "bad_has",
+        "bad_request",
         "bad_threshold",
         "bad_version",
         "bad_version_name",
@@ -36913,7 +37486,7 @@
             },
             "version_ref": {
               "default": "latest",
-              "description": "3, v3, #41 or latest (default)",
+              "description": "dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest' (default)",
               "type": "string"
             }
           },
@@ -37665,7 +38238,7 @@
         6,
         7
       ],
-      "help": "sample a video into frames \u2014 any project, no consent step",
+      "help": "sample a video into frames — any project, no consent step",
       "library": [],
       "mcp": {
         "expose": true,
@@ -37786,6 +38359,7 @@
         "fetch_failed",
         "idempotency_key_reused",
         "insufficient_credits",
+        "no_visual_preview",
         "not_a_predict_job",
         "not_a_video_run",
         "not_finished",
@@ -38393,7 +38967,7 @@
         6,
         7
       ],
-      "help": "STAFF ONLY (V120): mint the key a dedicated worker runs with for one account (shown once; see /guide/workers/)",
+      "help": "STAFF ONLY (browser session only): mint the key a dedicated worker runs with for one account",
       "library": [],
       "mcp": {
         "expose": true,
@@ -38432,7 +39006,7 @@
       "noun": "worker",
       "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
       "routes": [],
-      "scope": "write",
+      "scope": "browser",
       "usage": "trainox_cli.py worker token-create [-h] [--for-user ID_OR_EMAIL]\n                                          [--worker-id ID]\n                                          [--tier {small,medium,large}]\n                                          [--key TX_KEY] [--base-url URL]\n                                          [--debug] [--json]\n                                          NAME",
       "verb": "token-create"
     },
@@ -38469,7 +39043,7 @@
         6,
         7
       ],
-      "help": "stop a token now (the worker holding it is refused on its next frame)",
+      "help": "stop a token now (browser session only; the worker holding it is refused on its next frame)",
       "library": [],
       "mcp": {
         "expose": true,
@@ -38491,7 +39065,7 @@
       "noun": "worker",
       "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
       "routes": [],
-      "scope": "write",
+      "scope": "browser",
       "usage": "trainox_cli.py worker token-revoke [-h] [--key TX_KEY] [--base-url URL]\n                                          [--debug] [--json]\n                                          ID",
       "verb": "token-revoke"
     },
@@ -38513,7 +39087,7 @@
         6,
         7
       ],
-      "help": "the machines allowed to take this account's jobs",
+      "help": "the machines allowed to take this account's jobs (browser session only)",
       "library": [],
       "mcp": {
         "expose": true,
@@ -38529,14 +39103,14 @@
       "noun": "worker",
       "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
       "routes": [],
-      "scope": "read",
+      "scope": "browser",
       "usage": "trainox_cli.py worker tokens [-h] [--key TX_KEY] [--base-url URL]\n                                    [--debug] [--json]",
       "verb": "tokens"
     }
   ],
   "counts": {
-    "commands": 249,
-    "routes": 289,
+    "commands": 250,
+    "routes": 290,
     "routes_without_cli": 8
   },
   "exit_by_code": {
@@ -38582,7 +39156,7 @@
     "4": "the job was cancelled",
     "5": "a quota or a limit (credits, caps, 429)",
     "6": "permission or terms (role, scope, research-use terms)",
-    "7": "the server could not be reached (network, timeout, 502\u2013504)"
+    "7": "the server could not be reached (network, timeout, 502–504)"
   },
   "mcp_server": {
     "destructive_verbs": [
@@ -38612,21 +39186,21 @@
           "project",
           "epochs (optional)"
         ],
-        "description": "project \u2192 pictures \u2192 classes \u2192 labels \u2192 estimate \u2192 train (D-FINE Apache-2.0 fast|balanced|accurate) \u2192 wait \u2192 download (.safetensors). Nothing is spent before `trainox_estimate` says what it costs.",
+        "description": "project → pictures → classes → labels → estimate → train (D-FINE Apache-2.0 fast|balanced|accurate) → wait → download (.safetensors). Nothing is spent before `trainox_estimate` says what it costs.",
         "name": "first_model",
         "proof": [
           "cli/test_product_cli_v101.py"
         ],
         "steps": [
-          "trainox_doctor \u2014 the server, the key and the versions, before anything else",
-          "trainox_project_create {name: $project} \u2014 or trainox_projects to find it",
+          "trainox_doctor — the server, the key and the versions, before anything else",
+          "trainox_project_create {name: $project} — or trainox_projects to find it",
           "trainox_images_upload {files: [...], project: $project, dataset: 'train'}",
           "trainox_classes_add {project: $project, name: '<class>'} for each class",
           "trainox_labels_add_box {image_id: <id>, class_id: <id>, xywh: [0.5, 0.5, 0.2, 0.3]} per object",
-          "trainox_estimate {project: $project, epochs: $epochs, variant: 'fast'} \u2014 free; read credits and ready",
-          "trainox_train {project: $project, epochs: $epochs, model: 'fast', yes: true, no_wait: true, idempotency_key: '<your run id>'} \u2192 a job id",
-          "trainox_wait {job: <id>} \u2014 one progress notification per step; exit 3 failed, 4 cancelled",
-          "trainox_download {project: $project, out: './models'} \u2014 the weights are yours"
+          "trainox_estimate {project: $project, epochs: $epochs, variant: 'fast'} — free; read credits and ready",
+          "trainox_train {project: $project, epochs: $epochs, model: 'fast', yes: true, no_wait: true, idempotency_key: '<your run id>'} → a job id",
+          "trainox_wait {job: <id>} — one progress notification per step; exit 3 failed, 4 cancelled",
+          "trainox_download {project: $project, out: './models'} — the weights are yours"
         ],
         "title": "Upload a labelled dataset and train the first model"
       },
@@ -38640,13 +39214,13 @@
           "test_health_gallery_v1013.py"
         ],
         "steps": [
-          "trainox_health_refresh {project: $project} \u2014 a job; the report comes back with findings by severity",
-          "read finding.unit, finding.images and finding.filter_token \u2014 the button counts PICTURES",
-          "trainox_images_filter_show {token: <filter_token>} \u2014 what the saved list holds, per split, and whether it is stale",
-          "trainox_images {project: $project, filter: <filter_token>} \u2014 exactly those pictures, in the list's order",
+          "trainox_health_refresh {project: $project} — a job; the report comes back with findings by severity",
+          "read finding.unit, finding.images and finding.filter_token — the button counts PICTURES",
+          "trainox_images_filter_show {token: <filter_token>} — what the saved list holds, per split, and whether it is stale",
+          "trainox_images {project: $project, filter: <filter_token>} — exactly those pictures, in the list's order",
           "fix them (trainox_labels_delete, trainox_labels_add_box, trainox_images_move, trainox_images_delete)",
-          "trainox_images_filter_show again \u2014 stale: true means the check is older than the data",
-          "trainox_health_refresh {project: $project} \u2014 the finding is gone, with its button and its list"
+          "trainox_images_filter_show again — stale: true means the check is older than the data",
+          "trainox_health_refresh {project: $project} — the finding is gone, with its button and its list"
         ],
         "title": "Check a dataset before spending anything on it"
       },
@@ -38662,13 +39236,13 @@
           "cli/test_review_v82.py"
         ],
         "steps": [
-          "trainox_models {project: $project} \u2014 pick a model, or 'latest'",
+          "trainox_models {project: $project} — pick a model, or 'latest'",
           "trainox_autolabel {project: $project, model: 'latest', threshold: $threshold, scope: 'unlabeled', yes: true, no_wait: true}",
           "trainox_wait {job: <id>}",
-          "trainox_review_summary {project: $project} \u2014 what is waiting, per dataset and class",
-          "trainox_review_pending_images {project: $project} \u2014 the pictures to look at",
-          "trainox_approve {project: $project, kind: 'label', above: 0.8, yes: true} \u2014 only the confident ones",
-          "trainox_review_reject_all {project: $project, yes: true} \u2014 or clear the rest"
+          "trainox_review_summary {project: $project} — what is waiting, per dataset and class",
+          "trainox_review_pending_images {project: $project} — the pictures to look at",
+          "trainox_approve {project: $project, kind: 'label', above: 0.8, yes: true} — only the confident ones",
+          "trainox_review_reject_all {project: $project, yes: true} — or clear the rest"
         ],
         "title": "Auto-label the unlabelled pictures, then approve the confident ones"
       },
@@ -38683,7 +39257,7 @@
           "test_prompt_api_v102.py"
         ],
         "steps": [
-          "trainox_autolabel {project: $project, prompt: $prompt, plan_only: true} \u2014 no job, no credits",
+          "trainox_autolabel {project: $project, prompt: $prompt, plan_only: true} — no job, no credits",
           "read unsupported and warnings: a pose, an action or 'behind' is NOT checked, and both objects are still found",
           "trainox_autolabel {project: $project, prompt: $prompt, model: 'words', yes: true, no_wait: true}",
           "trainox_wait {job: <id>} then trainox_review_pending_images {project: $project}",
@@ -38702,11 +39276,11 @@
           "test_versions_v101.py"
         ],
         "steps": [
-          "trainox_split_state {project: $project} \u2014 what the splits hold now",
-          "trainox_split_preview {project: $project, ratio: $ratio, seed: 7} \u2014 changes nothing",
-          "trainox_split_apply {project: $project, ratio: $ratio, seed: 7, keep_test: true, yes: true} \u2014 keep_test protects a frozen test split; without it a refusal (test_split_frozen) says so",
-          "trainox_version_create {project: $project, name: '<name>', idempotency_key: '<id>'} \u2014 the snapshot and its label hash",
-          "trainox_version_show {version_id: <id>} \u2014 counts, class order, the fingerprint recorded at training time"
+          "trainox_split_state {project: $project} — what the splits hold now",
+          "trainox_split_preview {project: $project, ratio: $ratio, seed: 7} — changes nothing",
+          "trainox_split_apply {project: $project, ratio: $ratio, seed: 7, keep_test: true, yes: true} — keep_test protects a frozen test split; without it a refusal (test_split_frozen) says so",
+          "trainox_version_create {project: $project, name: '<name>', idempotency_key: '<id>'} — the snapshot and its label hash",
+          "trainox_version_show {version_id: <id>} — counts, class order, the fingerprint recorded at training time"
         ],
         "title": "Freeze a comparable test split and a dataset version"
       },
@@ -38722,10 +39296,10 @@
           "test_public_api_v94.py"
         ],
         "steps": [
-          "trainox_predict {project: $project, folder: $source, yes: true, no_wait: true} \u2014 or image / zip / video / dataset",
+          "trainox_predict {project: $project, folder: $source, yes: true, no_wait: true} — or image / zip / video / dataset",
           "trainox_wait {job: <id>}",
-          "trainox_results {job: <id>, out: './out'} \u2014 results.json, the annotated pictures or video, the CSV",
-          "trainox_runs {project: $project} \u2014 every run, so a finished one can always be found again"
+          "trainox_results {job: <id>, out: './out'} — results.json, the annotated pictures or video, the CSV",
+          "trainox_runs {project: $project} — every run, so a finished one can always be found again"
         ],
         "title": "Run a trained model over new pictures and fetch the results"
       },
@@ -38741,10 +39315,10 @@
           "test_examples_v75.py"
         ],
         "steps": [
-          "trainox_export {project: $project, format: $format, no_wait: true, idempotency_key: '<id>'} \u2014 a job id (an identical export already on its way is reused)",
+          "trainox_export {project: $project, format: $format, no_wait: true, idempotency_key: '<id>'} — a job id (an identical export already on its way is reused)",
           "trainox_wait {job: <id>}",
-          "trainox_export {project: $project, format: $format, out: './export'} \u2014 the same command with -o downloads the finished archive",
-          "trainox_medical_export_coco {project: $project, out: 'labels.json'} \u2014 COCO with provenance, for a medical project"
+          "trainox_export {project: $project, format: $format, out: './export'} — the same command with -o downloads the finished archive",
+          "trainox_medical_export_coco {project: $project, out: 'labels.json'} — COCO with provenance, for a medical project"
         ],
         "title": "Export the dataset and download the archive"
       },
@@ -38760,12 +39334,12 @@
           "test_team_audit_v1011.py"
         ],
         "steps": [
-          "trainox_members_invite {project: $project, email: $email, role: $role} \u2014 the address comes back masked",
+          "trainox_members_invite {project: $project, email: $email, role: $role} — the address comes back masked",
           "they accept: trainox_invites_list then trainox_invites_accept {token: <id>}",
-          "trainox_members_list {project: $project} \u2014 your_role and what each person may do",
-          "trainox_members_spending {project: $project, user_id: <id>, on: true, monthly_cap: 500} \u2014 only the owner",
-          "trainox_members_role {project: $project, user_id: <id>, role: 'admin', confirm_admin: true} \u2014 only the owner grants admin",
-          "trainox_audit_list {project: $project} \u2014 who changed what, append-only"
+          "trainox_members_list {project: $project} — your_role and what each person may do",
+          "trainox_members_spending {project: $project, user_id: <id>, on: true, monthly_cap: 500} — only the owner",
+          "trainox_members_role {project: $project, user_id: <id>, role: 'admin', confirm_admin: true} — only the owner grants admin",
+          "trainox_audit_list {project: $project} — who changed what, append-only"
         ],
         "title": "Share a project: roles, spending, and who did what"
       },
@@ -38781,12 +39355,12 @@
           "cli/test_docs_v83.py"
         ],
         "steps": [
-          "trainox_project_modality {project: $project, modality: 'xray'} \u2014 or ct, mri, ultrasound, pathology",
-          "trainox_medical_terms {verb: 'accept', project: $project, yes: true} \u2014 the research-use terms, once per project",
+          "trainox_project_modality {project: $project, modality: 'xray'} — or ct, mri, ultrasound, pathology",
+          "trainox_medical_terms {verb: 'accept', project: $project, yes: true} — the research-use terms, once per project",
           "trainox_medical_import {kind: 'dicom', source: $archive, project: $project, confirm_deidentified: true, idempotency_key: '<id>'}",
-          "trainox_import_status {id: 'medical-<n>'} \u2014 queued \u2192 running \u2192 done | partial, with the step list",
-          "trainox_medical_imports {verb: 'report', id: <n>, project: $project} \u2014 what was dropped, hashed UIDs, counts",
-          "trainox_medical_imports {verb: 'release', id: <n>, project: $project} \u2014 the pictures join the dataset"
+          "trainox_import_status {id: 'medical-<n>'} — queued → running → done | partial, with the step list",
+          "trainox_medical_imports {verb: 'report', id: <n>, project: $project} — what was dropped, hashed UIDs, counts",
+          "trainox_medical_imports {verb: 'release', id: <n>, project: $project} — the pictures join the dataset"
         ],
         "title": "Import de-identified medical images (research use only)"
       },
@@ -38795,7 +39369,7 @@
           "project",
           "series"
         ],
-        "description": "A volume is a stack of stored slices. Look at it in three planes, draw one mask, carry it along the stack, confirm what is right, and read the volume in mm\u00b3 \u2014 or export the masks as NIfTI / DICOM-SEG.",
+        "description": "A volume is a stack of stored slices. Look at it in three planes, draw one mask, carry it along the stack, confirm what is right, and read the volume in mm³ — or export the masks as NIfTI / DICOM-SEG.",
         "name": "label_a_ct_volume",
         "proof": [
           "test_series_3d_v102.py",
@@ -38803,15 +39377,15 @@
           "test_export_masks_v102.py"
         ],
         "steps": [
-          "trainox_series_view {series_id: $series, project: $project} \u2014 the geometry, the three planes, what is measurable",
-          "trainox_series_plane {series_id: $series, project: $project, plane: 'coronal', index: <n>, out: 'cut.png'} \u2014 a cut across the stack",
-          "draw one mask on the slice you choose (the segmentation studio, or Smart Select) \u2014 that is the seed",
-          "trainox_masks_propagate {series_id: $series, project: $project, image: <seed picture id>, cls: '<class>', slices: 8} \u2014 a job, no credits",
-          "trainox_wait {job: <id>} \u2014 one line per slice, with the overlap that decided whether to go on",
-          "trainox_review_summary {project: $project, kind: 'segment'} then trainox_approve {project: $project, kind: 'segment', above: 0.5, yes: true} \u2014 every propagated mask waits for a person",
-          "trainox_series_measure {series_id: $series, project: $project} \u2014 area per class and volume in mm\u00b3; an unconfirmed mask is not counted",
+          "trainox_series_view {series_id: $series, project: $project} — the geometry, the three planes, what is measurable",
+          "trainox_series_plane {series_id: $series, project: $project, plane: 'coronal', index: <n>, out: 'cut.png'} — a cut across the stack",
+          "draw one mask on the slice you choose (the segmentation studio, or Smart Select) — that is the seed",
+          "trainox_masks_propagate {series_id: $series, project: $project, image: <seed picture id>, cls: '<class>', slices: 8} — a job, no credits",
+          "trainox_wait {job: <id>} — one line per slice, with the overlap that decided whether to go on",
+          "trainox_review_summary {project: $project, kind: 'segment'} then trainox_approve {project: $project, kind: 'segment', above: 0.5, yes: true} — every propagated mask waits for a person",
+          "trainox_series_measure {series_id: $series, project: $project} — area per class and volume in mm³; an unconfirmed mask is not counted",
           "trainox_series_finding {series_id: $series, project: $project, cls: '<class>', value: 'yes'} and trainox_series_review {series_id: $series, project: $project, status: 'approved'}",
-          "trainox_export {project: $project, format: 'nifti_masks'} \u2014 one NIfTI per class per series, with the import's own affine (or dicom_seg)"
+          "trainox_export {project: $project, format: 'nifti_masks'} — one NIfTI per class per series, with the import's own affine (or dicom_seg)"
         ],
         "title": "Label a CT volume: three planes, one drawn mask, measurements in millimetres"
       },
@@ -38820,17 +39394,17 @@
           "project",
           "model"
         ],
-        "description": "One document per trained model with the dataset version and its hashes, the split fingerprint, the training configuration, the metrics, a Methods paragraph and a BibTeX entry \u2014 plus a datasheet for the data itself. Byte-stable, and verifiable later.",
+        "description": "One document per trained model with the dataset version and its hashes, the split fingerprint, the training configuration, the metrics, a Methods paragraph and a BibTeX entry — plus a datasheet for the data itself. Byte-stable, and verifiable later.",
         "name": "write_the_methods_section",
         "proof": [
           "test_pack_v102.py"
         ],
         "steps": [
-          "trainox_datasheet_set {version_ref: <version id>, project: $project, set: ['licence=CC-BY-4.0', 'source=...']} \u2014 only the owner knows these; what is not typed prints as \"not stated\"",
-          "trainox_datasheet_show {version_ref: <version id>, project: $project, markdown: true} \u2014 the data's own page: counts, classes, splits, schema_version (v2 frozen targets vs legacy_exploratory v1), de-identification, limitations",
-          "trainox_pack_show {model_id: $model} \u2014 read `methods` (including validation-locked threshold provenance, evaluation coverage, flip_policy, runtime_versions) and `citation.bibtex`",
-          "trainox_pack_download {model_id: $model, out: 'pack.zip'} \u2014 pack.json, methods.md, citation.bib, datasheet.md",
-          "trainox_pack_verify {model_id: $model, file: 'pack.json'} \u2014 before you submit, and again after review: `self_hash` catches an edited file, `recomputed.label_hash` catches a box/mask/class/confirmed-empty edit after the version was frozen"
+          "trainox_datasheet_set {version_ref: <version id>, project: $project, set: ['licence=CC-BY-4.0', 'source=...']} — only the owner knows these; what is not typed prints as \"not stated\"",
+          "trainox_datasheet_show {version_ref: <version id>, project: $project, markdown: true} — the data's own page: counts, classes, splits, schema_version (v2 frozen targets vs legacy_exploratory v1), de-identification, limitations",
+          "trainox_pack_show {model_id: $model} — read `methods` (including validation-locked threshold provenance, evaluation coverage, flip_policy, runtime_versions) and `citation.bibtex`",
+          "trainox_pack_download {model_id: $model, out: 'pack.zip'} — pack.json, methods.md, citation.bib, datasheet.md",
+          "trainox_pack_verify {model_id: $model, file: 'pack.json'} — before you submit, and again after review: `self_hash` catches an edited file, `recomputed.label_hash` catches a box/mask/class/confirmed-empty edit after the version was frozen"
         ],
         "title": "Write the Methods section: a pack a reviewer can check"
       },
@@ -38845,14 +39419,14 @@
           "test_readers_v102.py"
         ],
         "steps": [
-          "trainox_readers_create {project: $project, name: '\u2026', dataset: 'train', reader: [<user id>, <user id>]} \u2014 2-5 members, any role; the picture list freezes here",
-          "each reader: trainox_readers_open {set_id: $set, project: $project} \u2014 THEIR assignment id and studio link; on a medical project trainox_readers_consent {assignment_id: <id>, project: $project} first",
-          "each reader: trainox_readers_mark {assignment_id: <id>, project: $project, image: <id>, cls: '<class>', box: '0.4,0.5,0.2,0.3'} and trainox_readers_done per finished picture \u2014 a picture with no finding is still finishable",
-          "trainox_readers_show {set_id: $set, project: $project} \u2014 progress per reader, counts only, never labels",
-          "trainox_readers_close {set_id: $set, project: $project} \u2014 labels freeze; before this, the report answers set_still_open",
-          "trainox_readers_report {set_id: $set, project: $project} \u2014 kappa with its plain words (null = no variance, never 1.0), per-pair F1/IoU/Dice, reader bias, the disagreement ranking",
-          "per disagreement: trainox_readers_image {set_id: $set, project: $project, image: <id>} \u2014 every reader's boxes side by side \u2014 then trainox_readers_adjudicate {set_id: $set, project: $project, image: <id>, from_reader: <position>} (or waive: true)",
-          "trainox_readers_promote_test {set_id: $set, project: $project, dataset: 'test', confirm: true} \u2014 the gold pictures become the test-split candidate (the held-out confirm applies)"
+          "trainox_readers_create {project: $project, name: '…', dataset: 'train', reader: [<user id>, <user id>]} — 2-5 members, any role; the picture list freezes here",
+          "each reader: trainox_readers_open {set_id: $set, project: $project} — THEIR assignment id and studio link; on a medical project trainox_readers_consent {assignment_id: <id>, project: $project} first",
+          "each reader: trainox_readers_mark {assignment_id: <id>, project: $project, image: <id>, cls: '<class>', box: '0.4,0.5,0.2,0.3'} and trainox_readers_done per finished picture — a picture with no finding is still finishable",
+          "trainox_readers_show {set_id: $set, project: $project} — progress per reader, counts only, never labels",
+          "trainox_readers_close {set_id: $set, project: $project} — labels freeze; before this, the report answers set_still_open",
+          "trainox_readers_report {set_id: $set, project: $project} — kappa with its plain words (null = no variance, never 1.0), per-pair F1/IoU/Dice, reader bias, the disagreement ranking",
+          "per disagreement: trainox_readers_image {set_id: $set, project: $project, image: <id>} — every reader's boxes side by side — then trainox_readers_adjudicate {set_id: $set, project: $project, image: <id>, from_reader: <position>} (or waive: true)",
+          "trainox_readers_promote_test {set_id: $set, project: $project, dataset: 'test', confirm: true} — the gold pictures become the test-split candidate (the held-out confirm applies)"
         ],
         "title": "Two radiologists, one gold standard"
       },
@@ -38864,34 +39438,34 @@
           "cli/test_discipline_v102.py"
         ],
         "steps": [
-          "trainox_doctor \u2014 exit 7 the server cannot be reached (retry later; running jobs survive), 6 the key, role or terms, 1 the key was refused",
-          "trainox_status {job: <id>} \u2014 the job's status, progress, message, error and steps",
+          "trainox_doctor — exit 7 the server cannot be reached (retry later; running jobs survive), 6 the key, role or terms, 1 the key was refused",
+          "trainox_status {job: <id>} — the job's status, progress, message, error and steps",
           "read trainox://guide/errors for the code the error carried: meaning, cause, fix, next_action, retry",
           "retry with the SAME idempotency_key after a timeout: you get the first answer back, never a second charge",
-          "trainox_cancel {job_id: <id>, yes: true} \u2014 a job that should not finish"
+          "trainox_cancel {job_id: <id>, yes: true} — a job that should not finish"
         ],
-        "title": "Something failed \u2014 find out what, in order"
+        "title": "Something failed — find out what, in order"
       },
       {
         "arguments": [
           "project",
           "pacs_url"
         ],
-        "description": "A DICOMweb server (Orthanc, dcm4chee) connected read-only; one series fetched and pushed through the SAME medical import an upload gets \u2014 whitelist de-identification, the report, your release. The secret lives in your environment, is sealed at rest, and is never answered back.",
+        "description": "A DICOMweb server (Orthanc, dcm4chee) connected read-only; one series fetched and pushed through the SAME medical import an upload gets — whitelist de-identification, the report, your release. The secret lives in your environment, is sealed at rest, and is never answered back.",
         "name": "connect_your_pacs",
         "proof": [
           "test_sources_v102.py"
         ],
         "steps": [
-          "trainox_source_add {name: 'the PACS', project: $project, kind: 'dicomweb', url: $pacs_url} \u2014 the address must be public: private and metadata ranges are refused (host_not_allowed)",
-          "trainox_source_test {source_id: <id>, project: $project} \u2014 one real read-only call, answered in words",
-          "trainox_source_browse {source_id: <id>, project: $project} \u2014 the studies, by de-identified criteria only",
-          "trainox_source_browse {source_id: <id>, project: $project, study: <study_uid>} \u2014 that study's series",
-          "trainox_source_import {source_id: <id>, project: $project, dataset: 'slices', study: <study_uid>, series: <series_uid>, confirm_deidentified: true, idempotency_key: '<your run id>'} \u2014 a fetch job with steps",
+          "trainox_source_add {name: 'the PACS', project: $project, kind: 'dicomweb', url: $pacs_url} — the address must be public: private and metadata ranges are refused (host_not_allowed)",
+          "trainox_source_test {source_id: <id>, project: $project} — one real read-only call, answered in words",
+          "trainox_source_browse {source_id: <id>, project: $project} — the studies, by de-identified criteria only",
+          "trainox_source_browse {source_id: <id>, project: $project, study: <study_uid>} — that study's series",
+          "trainox_source_import {source_id: <id>, project: $project, dataset: 'slices', study: <study_uid>, series: <series_uid>, confirm_deidentified: true, idempotency_key: '<your run id>'} — a fetch job with steps",
           "trainox_status {job: <fetch job id>} until it names the medical import it created",
-          "trainox_medical_imports {project: $project} \u2014 the import's progress and its de-identification report",
+          "trainox_medical_imports {project: $project} — the import's progress and its de-identification report",
           "read the report, then release the pictures into the dataset (the same two-step every upload follows)",
-          "trainox_source_recheck {source_id: <id>, project: $project} \u2014 later: what is NEW on the PACS since this look"
+          "trainox_source_recheck {source_id: <id>, project: $project} — later: what is NEW on the PACS since this look"
         ],
         "title": "Connect your PACS and import a series, de-identified"
       },
@@ -38906,9 +39480,9 @@
           "test_v130a_permissive_foundation.py"
         ],
         "steps": [
-          "trainox_models_capabilities {task: 'detect'} \u2014 inspect approved permissive families, tiers, licenses, and action matrix",
-          "trainox_models {project: $project} \u2014 list trained models in the project and check weights_format",
-          "trainox_models_rights {model_id: $model, notice: true} \u2014 retrieve truthful rights, LICENSE_NOTICE.txt, and sidecar license metadata"
+          "trainox_models_capabilities {task: 'detect'} — inspect approved permissive families, tiers, licenses, and action matrix",
+          "trainox_models {project: $project} — list trained models in the project and check weights_format",
+          "trainox_models_rights {model_id: $model, notice: true} — retrieve truthful rights, LICENSE_NOTICE.txt, and sidecar license metadata"
         ],
         "title": "Check permissive model capabilities and download a model's LICENSE_NOTICE.txt"
       }
@@ -38939,7 +39513,7 @@
         "uri": "trainox://commands"
       },
       {
-        "description": "every command, flag, scope and exit code \u2014 Markdown from the server",
+        "description": "every command, flag, scope and exit code — Markdown from the server",
         "mime": "text/markdown",
         "name": "CLI reference",
         "uri": "trainox://guide/cli"
@@ -38951,7 +39525,7 @@
         "uri": "trainox://guide/errors"
       },
       {
-        "description": "the first ten minutes \u2014 live Markdown from the server",
+        "description": "the first ten minutes — live Markdown from the server",
         "mime": "text/markdown",
         "name": "Quick start",
         "uri": "trainox://guide/quickstart"
@@ -38974,7 +39548,7 @@
       },
       "2": {
         "retry": false,
-        "why": "fix the arguments (the schema is in tools/list) \u2014 or read the findings; nothing is blocked"
+        "why": "fix the arguments (the schema is in tools/list) — or read the findings; nothing is blocked"
       },
       "3": {
         "retry": false,
@@ -39023,7 +39597,7 @@
       "command": "images filter-show",
       "tool": "trainox_images_filter_show"
     },
-    "version": "1.4.2"
+    "version": "1.4.3"
   },
   "routes_without_cli": [
     {
@@ -39031,6 +39605,7 @@
       "cli": [],
       "library": [],
       "method": "GET",
+      "module": "projects/views.py",
       "path": "/api/v1/projects/<id>/export-yolo/",
       "scope": "run"
     },
@@ -39039,6 +39614,7 @@
       "cli": [],
       "library": [],
       "method": "GET",
+      "module": "projects/medical_views.py",
       "path": "/api/v1/projects/<id>/series/<id>/overview/",
       "scope": "read"
     },
@@ -39047,6 +39623,7 @@
       "cli": [],
       "library": [],
       "method": "GET",
+      "module": "projects/medical_views.py",
       "path": "/api/v1/projects/<id>/series/<id>/tiles/<id>/<id>_<id>/",
       "scope": "read"
     },
@@ -39057,6 +39634,7 @@
         "update_reader_label"
       ],
       "method": "PATCH",
+      "module": "projects/reader_views.py",
       "path": "/api/v1/reader-labels/<id>/",
       "scope": "write"
     },
@@ -39065,6 +39643,7 @@
       "cli": [],
       "library": [],
       "method": "POST",
+      "module": "projects/views.py",
       "path": "/api/v1/projects/<id>/export-yolo/",
       "scope": "run"
     },
@@ -39075,6 +39654,7 @@
         "add_reader_labels"
       ],
       "method": "POST",
+      "module": "projects/reader_views.py",
       "path": "/api/v1/reader-labels/bulk-create/",
       "scope": "write"
     },
@@ -39085,6 +39665,7 @@
         "relabel_reader_labels"
       ],
       "method": "POST",
+      "module": "projects/reader_views.py",
       "path": "/api/v1/reader-labels/bulk-relabel/",
       "scope": "write"
     },
@@ -39095,6 +39676,7 @@
         "reader_labels_bulk"
       ],
       "method": "POST",
+      "module": "projects/reader_views.py",
       "path": "/api/v1/reader-labels/bulk/",
       "scope": "read"
     }

@@ -238,7 +238,7 @@ train/images/a.jpg + train/labels/a.txt      a.jpg        + a.txt
   (even, ≥6 numbers) is a **segmentation polygon**. Both import correctly.
 * **a folder with no labels imports as plain images** — that is a normal,
   supported outcome, not an error
-* the project is created if it does not exist
+* non-numeric project names are created if they do not exist (numeric / `#ID` targets strictly resolve existing project IDs and never create stray numeric projects)
 * re-running the same upload is safe: images already in the project are
   skipped, and the command says how many
 
@@ -1273,7 +1273,8 @@ python trainox_cli.py images status 501 --status approved [--comment TEXT]   # t
 python trainox_cli.py labels show 9001
 python trainox_cli.py labels replace 9001 --set label=12 --set x_center=0.5
 python trainox_cli.py labels by-images -p NAME -d train --images 501,502
-python trainox_cli.py labels import labels.json
+python trainox_cli.py labels import labels.json -p NAME [-d train]
+python trainox_cli.py models upload ./best.safetensors -p NAME
 python trainox_cli.py classes show 12
 python trainox_cli.py classes replace 12 --name helmet [--color "#ff0000"]
 python trainox_cli.py project update -p NAME --set description="site A" [--replace]
