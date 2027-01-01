@@ -2243,8 +2243,9 @@ usage: trainox_cli.py models export [-h]
                                     [--format {onnx,tensorrt,coreml,tflite}]
                                     [--profile {standard_onnx,phone_pwa}]
                                     [--imgsz PX] [--opset N] [--half] [--wait]
-                                    [--idempotency-key KEY] [--key TX_KEY]
-                                    [--base-url URL] [--debug] [--json]
+                                    [--no-wait] [--idempotency-key KEY]
+                                    [--key TX_KEY] [--base-url URL] [--debug]
+                                    [--json]
                                     MODEL
 ```
 
@@ -2256,7 +2257,8 @@ usage: trainox_cli.py models export [-h]
 | --imgsz | the picture size to trace at (default: what the model was trained at, else task default) |
 | --opset | ONNX opset version |
 | --half | half precision (fp16) |
-| --wait | follow the job to the end |
+| --wait | follow the job to terminal completion (default) |
+| --no-wait | return immediately after queueing without waiting |
 | --idempotency-key |  |
 
 scope: run · example: python trainox_cli.py models export 66 --format onnx --profile standard_onnx --wait
@@ -3659,10 +3661,11 @@ Smart Select (SAM 2.1) interactive masks: preview, status, refine, assign, disca
 commit a succeeded Smart Select draft to ground-truth Label rows (never auto-approves)
 
 ```
-usage: trainox_cli.py seg assign [-h] --class CLASS [-p PROJECT]
-                                 [--create-class] [--labels-version V]
-                                 [--key TX_KEY] [--base-url URL] [--debug]
-                                 [--json] [--idempotency-key KEY]
+usage: trainox_cli.py seg assign [-h] --class CLASS [-p PROJECT] [-d DATASET]
+                                 [--image-id IMAGE_ID] [--create-class]
+                                 [--labels-version V] [--key TX_KEY]
+                                 [--base-url URL] [--debug] [--json]
+                                 [--idempotency-key KEY]
                                  REQUEST_ID
 ```
 
@@ -3671,6 +3674,8 @@ usage: trainox_cli.py seg assign [-h] --class CLASS [-p PROJECT]
 | REQUEST_ID | succeeded Smart Select request id |
 | --class | target class id or class name |
 | -p --project | optional project guard (name or id) |
+| -d --dataset | optional dataset guard (name or id) |
+| --image-id | optional image guard |
 | --create-class | create the class in the project if it does not exist |
 | --labels-version | optional optimistic concurrency guard (X-Labels-Version) |
 | --idempotency-key | send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back |
@@ -3682,14 +3687,18 @@ scope: write · example: python trainox_cli.py seg assign 77 --class 12
 cancel an active Smart Select request or discard an uncommitted draft
 
 ```
-usage: trainox_cli.py seg discard [-h] [--key TX_KEY] [--base-url URL]
-                                  [--debug] [--json]
+usage: trainox_cli.py seg discard [-h] [-p PROJECT] [-d DATASET]
+                                  [--image-id IMAGE_ID] [--key TX_KEY]
+                                  [--base-url URL] [--debug] [--json]
                                   REQUEST_ID
 ```
 
 | option | meaning |
 |---|---|
 | REQUEST_ID | Smart Select request id to cancel or discard |
+| -p --project | optional project guard (name or id) |
+| -d --dataset | optional dataset guard (name or id) |
+| --image-id | optional image guard |
 
 scope: write · example: python trainox_cli.py seg discard 77
 
@@ -3745,7 +3754,8 @@ scope: run · example: python trainox_cli.py seg preview 501 --point 0.42,0.43
 refine an existing Smart Select draft with additional positive/negative points or a box
 
 ```
-usage: trainox_cli.py seg refine [-h] [--point X,Y[:pos|neg]]
+usage: trainox_cli.py seg refine [-h] [-p PROJECT] [-d DATASET]
+                                 [--image-id IMAGE_ID] [--point X,Y[:pos|neg]]
                                  [--box X1,Y1,X2,Y2] [--replace-points]
                                  [--wait] [--no-wait] [--timeout SECONDS]
                                  [--key TX_KEY] [--base-url URL] [--debug]
@@ -3756,6 +3766,9 @@ usage: trainox_cli.py seg refine [-h] [--point X,Y[:pos|neg]]
 | option | meaning |
 |---|---|
 | REQUEST_ID | previous Smart Select request id |
+| -p --project | optional project guard (name or id) |
+| -d --dataset | optional dataset guard (name or id) |
+| --image-id | optional image guard |
 | --point | normalized [0..1] refinement click (e.g. 0.4,0.5:neg); repeat for multiple points |
 | --box | updated normalized [0..1] box prompt |
 | --replace-points | replace prior prompt points instead of appending |
@@ -3771,15 +3784,19 @@ scope: run · example: python trainox_cli.py seg refine 77 --point 0.10,0.78:neg
 read status, polygons, bbox, cleanup diagnostics, and provenance of a Smart Select request
 
 ```
-usage: trainox_cli.py seg status [-h] [--wait] [--timeout SECONDS]
-                                 [--key TX_KEY] [--base-url URL] [--debug]
-                                 [--json]
+usage: trainox_cli.py seg status [-h] [-p PROJECT] [-d DATASET]
+                                 [--image-id IMAGE_ID] [--wait]
+                                 [--timeout SECONDS] [--key TX_KEY]
+                                 [--base-url URL] [--debug] [--json]
                                  REQUEST_ID
 ```
 
 | option | meaning |
 |---|---|
 | REQUEST_ID | Smart Select request id |
+| -p --project | optional project guard (name or id) |
+| -d --dataset | optional dataset guard (name or id) |
+| --image-id | optional image guard |
 | --wait | poll until the request reaches a terminal status |
 | --timeout | wait timeout in seconds (default 45) |
 

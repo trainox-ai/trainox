@@ -813,6 +813,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "bad_has",
     "bad_item",
     "bad_request",
@@ -824,6 +825,7 @@
     "heldout_move_confirm",
     "item_not_found",
     "not_a_runnable_model",
+    "quote_exceeded",
     "storage_quota_exceeded",
     "task_mismatch",
     "trained_model_unavailable",
@@ -1075,6 +1077,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "bad_has",
     "bad_item",
     "bad_request",
@@ -1086,6 +1089,7 @@
     "heldout_move_confirm",
     "item_not_found",
     "not_a_runnable_model",
+    "quote_exceeded",
     "storage_quota_exceeded",
     "task_mismatch",
     "trained_model_unavailable",
@@ -1323,6 +1327,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "bad_has",
     "bad_item",
     "bad_request",
@@ -1334,6 +1339,7 @@
     "heldout_move_confirm",
     "item_not_found",
     "not_a_runnable_model",
+    "quote_exceeded",
     "storage_quota_exceeded",
     "task_mismatch",
     "trained_model_unavailable",
@@ -1494,9 +1500,8 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "item_not_found",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py active runs -p helmets",
@@ -1632,6 +1637,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "bad_has",
     "bad_item",
     "bad_request",
@@ -1643,6 +1649,7 @@
     "heldout_move_confirm",
     "item_not_found",
     "not_a_runnable_model",
+    "quote_exceeded",
     "storage_quota_exceeded",
     "task_mismatch",
     "trained_model_unavailable",
@@ -1797,9 +1804,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py allowance show -p helmets",
@@ -1968,9 +1974,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py approve -p helmets --above 0.8 -y",
@@ -2140,10 +2145,9 @@
     "images_deleting",
     "project_busy",
     "project_deleting",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_exclusions",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py archive images-scope -p helmets",
@@ -2314,10 +2318,9 @@
     "images_deleting",
     "project_busy",
     "project_deleting",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_exclusions",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py archive restore-all-images -p helmets -y",
@@ -2923,9 +2926,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py audit list -p helmets",
@@ -3125,9 +3127,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py audit list -p helmets --group data --json",
@@ -3270,9 +3271,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "(not available to API keys — trace audit grant chains in the web app)",
@@ -3493,9 +3493,8 @@
     "heldout_move_confirm",
     "preview_images_required",
     "preview_too_many_images",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py augment preview -p helmets --images 501,502 --augment light -o ./preview",
@@ -3845,9 +3844,8 @@
     "heldout_move_confirm",
     "prompt_empty",
     "prompt_unsupported",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py autolabel -p helmets --prompt \"the cat on the car\" --plan-only",
@@ -4243,9 +4241,8 @@
     "heldout_move_confirm",
     "prompt_empty",
     "prompt_unsupported",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py autoseg -p helmets --prompt \"polyp\" -y",
@@ -4455,9 +4452,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py backup -p helmets -o ./backup",
@@ -4737,9 +4733,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py classes -p helmets",
@@ -4909,9 +4904,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py classes add -p helmets helmet",
@@ -5091,9 +5085,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py classes delete 12 -y",
@@ -5287,9 +5280,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py classes rename 12 hard-hat",
@@ -5468,9 +5460,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py classes replace 12 --name helmet --color \"#ff0000\"",
@@ -5558,9 +5549,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py classes show 12",
@@ -5646,9 +5636,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py datasets -p helmets",
@@ -5789,9 +5778,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py datasets clear -p helmets batch-2 -y",
@@ -5946,9 +5934,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py datasets create -p helmets batch-2 --split train",
@@ -6087,9 +6074,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py datasets delete 12 -y",
@@ -6302,9 +6288,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py datasets update 12 --set name=batch-3",
@@ -6438,9 +6423,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py datasheet set 41 -p helmets --set licence=CC-BY-4.0 --set source=\"our clinic, 2026\"",
@@ -6606,9 +6590,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py datasheet show 41 -p helmets --markdown",
@@ -6915,6 +6898,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "already_predicted",
     "already_running",
     "bad_has",
@@ -6944,6 +6928,7 @@
     "polyglot",
     "preprocess_version_unknown",
     "preview_too_large",
+    "quote_exceeded",
     "storage_quota_exceeded",
     "task_mismatch",
     "trained_model_unavailable",
@@ -7254,6 +7239,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "artifact_expired",
     "artifact_unavailable",
     "bad_has",
@@ -7272,6 +7258,7 @@
     "no_project",
     "not_a_runnable_model",
     "not_found",
+    "quote_exceeded",
     "register_failed",
     "storage_quota",
     "storage_quota_exceeded",
@@ -7531,9 +7518,9 @@
     "heldout_move_confirm",
     "medical_val_series_missing",
     "not_ready",
+    "quote_exceeded",
     "series_split_leak",
     "storage_quota_exceeded",
-    "task_mismatch",
     "trained_model_unavailable",
     "unreadable_image",
     "version_images_missing",
@@ -7765,6 +7752,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "bad_coco",
     "bad_format",
     "bad_has",
@@ -7782,6 +7770,7 @@
     "modality_not_enabled",
     "no_evaluation",
     "not_a_runnable_model",
+    "quote_exceeded",
     "refused",
     "storage_quota_exceeded",
     "task_mismatch",
@@ -8085,9 +8074,8 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "not_active",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image",
     "version_not_found"
    ],
@@ -8310,9 +8298,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py health refresh -p helmets -d batch-2",
@@ -8462,9 +8449,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py health show -p helmets --json",
@@ -8676,11 +8662,10 @@
     "images_deleting",
     "project_busy",
     "project_deleting",
+    "quote_exceeded",
     "series_not_found",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_exclusions",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py images -p helmets -d batch-2 -n 20 --has masks",
@@ -8910,11 +8895,10 @@
     "images_deleting",
     "project_busy",
     "project_deleting",
+    "quote_exceeded",
     "series_not_found",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_exclusions",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py images archived -p helmets",
@@ -9142,11 +9126,10 @@
     "images_deleting",
     "project_busy",
     "project_deleting",
+    "quote_exceeded",
     "series_not_found",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_exclusions",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py images counts -p helmets -d batch-2",
@@ -9390,11 +9373,10 @@
     "images_deleting",
     "project_busy",
     "project_deleting",
+    "quote_exceeded",
     "series_not_found",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_exclusions",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py images delete 501 502 -y",
@@ -9678,11 +9660,10 @@
     "images_deleting",
     "project_busy",
     "project_deleting",
+    "quote_exceeded",
     "series_not_found",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_exclusions",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py images filter-create -p helmets --status needs_review",
@@ -9889,11 +9870,10 @@
     "images_deleting",
     "project_busy",
     "project_deleting",
+    "quote_exceeded",
     "series_not_found",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_exclusions",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py images filter-show TOKEN",
@@ -10120,9 +10100,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py images locate 501 -p helmets -d train",
@@ -10294,11 +10273,10 @@
     "images_deleting",
     "project_busy",
     "project_deleting",
+    "quote_exceeded",
     "series_not_found",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_exclusions",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py images move 501 502 -p helmets --to batch-3",
@@ -10519,11 +10497,10 @@
     "images_deleting",
     "project_busy",
     "project_deleting",
+    "quote_exceeded",
     "series_not_found",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_exclusions",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py images restore 501",
@@ -10757,9 +10734,8 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "image_not_found",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py images set-class 410 -p shapes --class circle",
@@ -11030,9 +11006,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py images update 501 --set source_name=cam-2.jpg",
@@ -11175,11 +11150,10 @@
     "images_deleting",
     "project_busy",
     "project_deleting",
+    "quote_exceeded",
     "series_not_found",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_exclusions",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py images upload a.jpg b.jpg -p helmets -d batch-2",
@@ -11725,9 +11699,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py import images pics.zip -p helmets -d train --parallel 3",
@@ -12344,9 +12317,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py invites",
@@ -12474,9 +12446,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py invites accept 12",
@@ -12599,9 +12570,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "(not available to API keys — decline invitations in the web app)",
@@ -12705,9 +12675,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py invites list",
@@ -12836,9 +12805,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py invites revoke 12 -p helmets",
@@ -12962,9 +12930,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py invites show 12",
@@ -13110,9 +13077,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py label open 501 --open",
@@ -13242,9 +13208,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py labels add-box 501 --class 12 --xywh 0.5 0.5 0.2 0.3",
@@ -13429,9 +13394,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py labels add-polygon 501 --class 12 --points \"0.1,0.1 0.5,0.1 0.5,0.6\"",
@@ -13617,9 +13581,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py labels by-images -p helmets -d train --images 501,502",
@@ -13730,9 +13693,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py labels delete 9001 9002",
@@ -13912,9 +13874,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py labels import labels.json -p helmets",
@@ -14068,9 +14029,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py labels list 501",
@@ -14225,9 +14185,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py labels replace 9001 --set label=12 --set x_center=0.5",
@@ -14401,9 +14360,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py labels set-class --to 13 --from 12 -p helmets -d batch-2",
@@ -14565,9 +14523,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py labels show 9001",
@@ -14682,9 +14639,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py labels update 9001 --class 13",
@@ -15050,9 +15006,8 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "not_active",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py masks propagate 7 -p study --image 501 --class lesion --slices 8",
@@ -15254,11 +15209,10 @@
     "heldout_move_confirm",
     "modality_not_enabled",
     "no_evaluation",
+    "quote_exceeded",
     "refused",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_images",
-    "trained_model_unavailable",
     "unreadable_image",
     "unsupported_media_type"
    ],
@@ -15646,16 +15600,15 @@
     "not_a_slide",
     "not_active",
     "not_finished",
+    "quote_exceeded",
     "refused",
     "size_required",
     "staging_full",
     "storage_quota_exceeded",
     "store_failed",
-    "task_mismatch",
     "tile_not_stored",
     "too_many_images",
     "too_many_imports",
-    "trained_model_unavailable",
     "unreadable_image",
     "unsupported_media_type",
     "wsi_not_enabled"
@@ -15904,11 +15857,10 @@
     "heldout_move_confirm",
     "modality_not_enabled",
     "no_evaluation",
+    "quote_exceeded",
     "refused",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_images",
-    "trained_model_unavailable",
     "unreadable_image",
     "unsupported_media_type"
    ],
@@ -16119,14 +16071,13 @@
     "not_a_slide",
     "not_active",
     "not_finished",
+    "quote_exceeded",
     "size_required",
     "staging_full",
     "storage_quota_exceeded",
     "store_failed",
-    "task_mismatch",
     "tile_not_stored",
     "too_many_imports",
-    "trained_model_unavailable",
     "unreadable_image",
     "wsi_not_enabled"
    ],
@@ -16345,14 +16296,13 @@
     "not_a_slide",
     "not_active",
     "not_finished",
+    "quote_exceeded",
     "size_required",
     "staging_full",
     "storage_quota_exceeded",
     "store_failed",
-    "task_mismatch",
     "tile_not_stored",
     "too_many_imports",
-    "trained_model_unavailable",
     "unreadable_image",
     "wsi_not_enabled"
    ],
@@ -16503,11 +16453,10 @@
     "heldout_move_confirm",
     "modality_not_enabled",
     "no_evaluation",
+    "quote_exceeded",
     "refused",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_images",
-    "trained_model_unavailable",
     "unreadable_image",
     "unsupported_media_type"
    ],
@@ -16632,9 +16581,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py members list -p helmets",
@@ -16773,9 +16721,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py members audit -p helmets",
@@ -17000,9 +16947,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py members invite ada@example.com --role editor -p helmets",
@@ -17171,9 +17117,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py members leave -p helmets",
@@ -17315,9 +17260,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py members list -p helmets --json",
@@ -17473,9 +17417,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py members remove 42 -p helmets",
@@ -17672,9 +17615,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "(not available to API keys — change member roles in the web app)",
@@ -17853,9 +17795,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py members sharing -p helmets --viewer-can-export on",
@@ -18066,9 +18007,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "(not available to API keys — manage member spending in the web app)",
@@ -18256,9 +18196,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "(not available to API keys — transfer project ownership in the web app)",
@@ -18431,6 +18370,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "artifact_expired",
     "artifact_unavailable",
     "bad_has",
@@ -18450,6 +18390,7 @@
     "no_project",
     "not_a_runnable_model",
     "not_found",
+    "quote_exceeded",
     "register_failed",
     "storage_quota",
     "storage_quota_exceeded",
@@ -18590,7 +18531,9 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "not_a_runnable_model",
+    "task_mismatch",
     "trained_model_unavailable",
     "unknown_task"
    ],
@@ -18708,6 +18651,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "artifact_expired",
     "artifact_unavailable",
     "bad_has",
@@ -18727,6 +18671,7 @@
     "no_project",
     "not_a_runnable_model",
     "not_found",
+    "quote_exceeded",
     "register_failed",
     "storage_quota",
     "storage_quota_exceeded",
@@ -19187,7 +19132,23 @@
      "flags": [
       "--wait"
      ],
-     "help": "follow the job to the end",
+     "help": "follow the job to terminal completion (default)",
+     "metavar": null,
+     "multiple": false,
+     "nargs": 0,
+     "positional": false,
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "choices": null,
+     "const": true,
+     "default": false,
+     "dest": "no_wait",
+     "flags": [
+      "--no-wait"
+     ],
+     "help": "return immediately after queueing without waiting",
      "metavar": null,
      "multiple": false,
      "nargs": 0,
@@ -19248,6 +19209,7 @@
     "export_model",
     "import_status",
     "job",
+    "model_exports",
     "predict_and_wait",
     "sample_create",
     "train_and_wait",
@@ -19283,6 +19245,10 @@
       "model_id": {
        "type": "string"
       },
+      "no_wait": {
+       "description": "return immediately after queueing without waiting",
+       "type": "boolean"
+      },
       "opset": {
        "description": "ONNX opset version",
        "type": "integer"
@@ -19297,7 +19263,7 @@
        "type": "string"
       },
       "wait": {
-       "description": "follow the job to the end",
+       "description": "follow the job to terminal completion (default)",
        "type": "boolean"
       }
      },
@@ -19320,13 +19286,19 @@
     },
     {
      "group": "trained-models",
+     "method": "GET",
+     "path": "/api/v1/trained-models/<id>/exports/",
+     "scope": "read"
+    },
+    {
+     "group": "trained-models",
      "method": "POST",
      "path": "/api/v1/trained-models/<id>/exports/",
      "scope": "run"
     }
    ],
    "scope": "run",
-   "usage": "trainox_cli.py models export [-h]\n                                    [--format {onnx,tensorrt,coreml,tflite}]\n                                    [--profile {standard_onnx,phone_pwa}]\n                                    [--imgsz PX] [--opset N] [--half] [--wait]\n                                    [--idempotency-key KEY] [--key TX_KEY]\n                                    [--base-url URL] [--debug] [--json]\n                                    MODEL",
+   "usage": "trainox_cli.py models export [-h]\n                                    [--format {onnx,tensorrt,coreml,tflite}]\n                                    [--profile {standard_onnx,phone_pwa}]\n                                    [--imgsz PX] [--opset N] [--half] [--wait]\n                                    [--no-wait] [--idempotency-key KEY]\n                                    [--key TX_KEY] [--base-url URL] [--debug]\n                                    [--json]\n                                    MODEL",
    "verb": "export"
   },
   {
@@ -19520,7 +19492,9 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "not_a_runnable_model",
+    "task_mismatch",
     "trained_model_unavailable",
     "unknown_task"
    ],
@@ -19619,6 +19593,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "bad_has",
     "bad_request",
     "bad_threshold",
@@ -19628,6 +19603,7 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "not_a_runnable_model",
+    "quote_exceeded",
     "storage_quota_exceeded",
     "task_mismatch",
     "trained_model_unavailable",
@@ -19972,14 +19948,13 @@
     "no_file",
     "no_project",
     "not_found",
+    "quote_exceeded",
     "register_failed",
     "storage_quota",
     "storage_quota_exceeded",
     "store_failed",
-    "task_mismatch",
     "too_large",
     "too_many_models",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py models upload ./best.safetensors -p helmets",
@@ -20074,6 +20049,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "artifact_expired",
     "artifact_unavailable",
     "bad_has",
@@ -20093,6 +20069,7 @@
     "no_project",
     "not_a_runnable_model",
     "not_found",
+    "quote_exceeded",
     "register_failed",
     "storage_quota",
     "storage_quota_exceeded",
@@ -20716,9 +20693,8 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "not_found",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py onboarding show --project helmets --task detect",
@@ -21463,6 +21439,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "already_predicted",
     "already_running",
     "bad_has",
@@ -21499,6 +21476,7 @@
     "output_expired",
     "preprocess_version_unknown",
     "preview_too_large",
+    "quote_exceeded",
     "staging_full",
     "storage_quota_exceeded",
     "store_failed",
@@ -21803,9 +21781,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py project archive -p helmets -y",
@@ -22018,9 +21995,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py project create \"Chest X-ray study\"",
@@ -22155,10 +22131,9 @@
     "images_deleting",
     "project_busy",
     "project_deleting",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_exclusions",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "(not available to API keys)",
@@ -22265,9 +22240,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py project heldout -p helmets",
@@ -22376,9 +22350,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py project modality -p helmets radiology",
@@ -22594,9 +22567,8 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "owner_only",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py project runs-on -p study",
@@ -22760,9 +22732,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py project scope -p helmets --kind auto_label --splits train",
@@ -22895,9 +22866,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py project scope-get -p helmets",
@@ -23000,9 +22970,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py project show -p helmets --json",
@@ -23120,9 +23089,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py project terms -p ct-liver",
@@ -23259,9 +23227,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py project update -p helmets --set description=\"site A\"",
@@ -23363,9 +23330,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py projects",
@@ -23520,13 +23486,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers adjudicate 3 -p mri --image 410 --from-reader 1",
@@ -23662,13 +23627,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers close 3 -p mri",
@@ -23794,13 +23758,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers consent 7 -p mri",
@@ -23992,13 +23955,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers create -p mri --name \"study 1\" --dataset train --reader 12 --reader 15",
@@ -24185,13 +24147,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers done 7 -p mri --image 410",
@@ -24340,13 +24301,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers image 3 -p mri --image 410",
@@ -24492,13 +24452,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers labels 7 -p mri",
@@ -24676,13 +24635,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers mark 7 -p mri --image 410 --class lesion --box 0.4,0.5,0.2,0.3",
@@ -24817,13 +24775,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers mine -p mri",
@@ -24944,13 +24901,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers open 3 -p mri",
@@ -25108,13 +25064,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers promote-test 3 -p mri --dataset test --confirm",
@@ -25271,13 +25226,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers report 3 -p mri",
@@ -25393,13 +25347,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers -p mri",
@@ -25520,13 +25473,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers show 3 -p mri",
@@ -25652,13 +25604,12 @@
     "not_a_member",
     "not_a_reader",
     "not_your_assignment",
+    "quote_exceeded",
     "set_closed",
     "set_not_found",
     "set_still_open",
     "set_too_large",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py readers unmark 91 -p mri",
@@ -25890,9 +25841,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review -p helmets",
@@ -26108,9 +26058,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review approve 501 502 -p helmets",
@@ -26325,9 +26274,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review approve-all -p helmets -y",
@@ -26474,9 +26422,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review approve-bulk 501 502 -p helmets",
@@ -26606,9 +26553,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review delete 501",
@@ -26773,9 +26719,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review edit 77 --class 12",
@@ -26968,10 +26913,9 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "series_not_found",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review history 501 -p helmets",
@@ -27131,10 +27075,9 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "series_not_found",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review list -p helmets --status needs_review",
@@ -27333,10 +27276,9 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "series_not_found",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review mark 501 502 -p helmets --as approved",
@@ -27514,9 +27456,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review pending-images -p helmets",
@@ -27664,9 +27605,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review reject 503 -p helmets",
@@ -27873,9 +27813,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review reject-all -p helmets -y",
@@ -28005,9 +27944,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review reject-pending -p helmets -y",
@@ -28138,9 +28076,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review replace 501 --set label=12",
@@ -28262,9 +28199,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review show 501",
@@ -28383,9 +28319,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py review summary -p helmets",
@@ -28594,6 +28529,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "bad_filter",
     "bad_has",
     "bad_request",
@@ -28616,6 +28552,7 @@
     "no_images_in_zip",
     "not_a_runnable_model",
     "object_missing",
+    "quote_exceeded",
     "staging_full",
     "storage_quota_exceeded",
     "store_failed",
@@ -29360,9 +29297,8 @@
     "image_not_found",
     "image_not_in_dataset",
     "not_embedded",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py search diverse -p helmets -n 50 --unlabeled",
@@ -29509,9 +29445,8 @@
     "image_not_found",
     "image_not_in_dataset",
     "not_embedded",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py search duplicates -p helmets",
@@ -29672,9 +29607,8 @@
     "image_not_in_dataset",
     "not_active",
     "not_embedded",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py search embed -p helmets --wait",
@@ -29867,9 +29801,8 @@
     "image_not_found",
     "image_not_in_dataset",
     "not_embedded",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py search like 501 -p helmets",
@@ -30005,9 +29938,8 @@
     "image_not_found",
     "image_not_in_dataset",
     "not_embedded",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py search status -p helmets",
@@ -30233,9 +30165,8 @@
     "image_not_in_dataset",
     "not_active",
     "not_embedded",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py search text \"a ruler\" -p helmets --wait",
@@ -30389,6 +30320,39 @@
     },
     {
      "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "dataset",
+     "flags": [
+      "-d",
+      "--dataset"
+     ],
+     "help": "optional dataset guard (name or id)",
+     "metavar": "DATASET",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": null,
+     "dest": "image_id",
+     "flags": [
+      "--image-id"
+     ],
+     "help": "optional image guard",
+     "metavar": "IMAGE_ID",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "choices": null,
      "const": true,
      "default": false,
      "dest": "create_class",
@@ -30439,6 +30403,7 @@
    "docs": {
     "agent": "cli/AGENT.md#seg",
     "api": [
+     "/guide/api/#datasets",
      "/guide/api/#interactive-seg-requests",
      "/guide/api/#projects"
     ],
@@ -30451,6 +30416,7 @@
     "bad_coordinates",
     "bad_has",
     "bad_image_id",
+    "bad_labels_version",
     "bad_previous_request",
     "bad_prompt",
     "bad_request",
@@ -30462,19 +30428,19 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
-    "image_dataset_mismatch",
-    "image_project_mismatch",
     "images_deleting",
     "missing_class",
     "not_found",
     "project_deleting",
+    "quote_exceeded",
+    "request_dataset_mismatch",
     "request_discarded",
     "request_image_mismatch",
     "request_not_ready",
+    "request_project_mismatch",
+    "request_superseded",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_points",
-    "trained_model_unavailable",
     "unreadable_image",
     "unsupported_model_key"
    ],
@@ -30489,7 +30455,10 @@
    ],
    "help": "commit a succeeded Smart Select draft to ground-truth Label rows (never auto-approves)",
    "library": [
+    "approve_above",
+    "datasets",
     "find_project",
+    "heldout_splits",
     "projects",
     "resolve_project",
     "seg_assign",
@@ -30508,9 +30477,17 @@
        "description": "create the class in the project if it does not exist",
        "type": "boolean"
       },
+      "dataset": {
+       "description": "optional dataset guard (name or id)",
+       "type": "string"
+      },
       "idempotency_key": {
        "description": "send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back",
        "type": "string"
+      },
+      "image_id": {
+       "description": "optional image guard",
+       "type": "integer"
       },
       "labels_version": {
        "description": "optional optimistic concurrency guard (X-Labels-Version)",
@@ -30538,6 +30515,12 @@
    "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
    "routes": [
     {
+     "group": "datasets",
+     "method": "GET",
+     "path": "/api/v1/datasets/",
+     "scope": "read"
+    },
+    {
      "group": "interactive-seg-requests",
      "method": "POST",
      "path": "/api/v1/interactive-seg-requests/<id>/assign-label/",
@@ -30551,7 +30534,7 @@
     }
    ],
    "scope": "write",
-   "usage": "trainox_cli.py seg assign [-h] --class CLASS [-p PROJECT]\n                                 [--create-class] [--labels-version V]\n                                 [--key TX_KEY] [--base-url URL] [--debug]\n                                 [--json] [--idempotency-key KEY]\n                                 REQUEST_ID",
+   "usage": "trainox_cli.py seg assign [-h] --class CLASS [-p PROJECT] [-d DATASET]\n                                 [--image-id IMAGE_ID] [--create-class]\n                                 [--labels-version V] [--key TX_KEY]\n                                 [--base-url URL] [--debug] [--json]\n                                 [--idempotency-key KEY]\n                                 REQUEST_ID",
    "verb": "assign"
   },
   {
@@ -30569,12 +30552,64 @@
      "positional": true,
      "required": true,
      "type": "integer"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "project",
+     "flags": [
+      "-p",
+      "--project"
+     ],
+     "help": "optional project guard (name or id)",
+     "metavar": "PROJECT",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "dataset",
+     "flags": [
+      "-d",
+      "--dataset"
+     ],
+     "help": "optional dataset guard (name or id)",
+     "metavar": "DATASET",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": null,
+     "dest": "image_id",
+     "flags": [
+      "--image-id"
+     ],
+     "help": "optional image guard",
+     "metavar": "IMAGE_ID",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "integer"
     }
    ],
    "docs": {
     "agent": "cli/AGENT.md#seg",
     "api": [
-     "/guide/api/#interactive-seg-requests"
+     "/guide/api/#datasets",
+     "/guide/api/#interactive-seg-requests",
+     "/guide/api/#projects"
     ],
     "cli": "/guide/cli/#cli-seg-discard",
     "errors": "/guide/errors/"
@@ -30583,21 +30618,34 @@
     "already_committed",
     "bad_box",
     "bad_coordinates",
+    "bad_has",
     "bad_image_id",
+    "bad_labels_version",
     "bad_previous_request",
     "bad_prompt",
+    "bad_request",
+    "bad_threshold",
+    "class_in_use",
     "class_not_found",
+    "dataset_not_empty",
     "empty_mask",
-    "image_dataset_mismatch",
-    "image_project_mismatch",
+    "heldout_bulk_approve",
+    "heldout_delete_confirm",
+    "heldout_move_confirm",
     "images_deleting",
     "missing_class",
     "not_found",
     "project_deleting",
+    "quote_exceeded",
+    "request_dataset_mismatch",
     "request_discarded",
     "request_image_mismatch",
     "request_not_ready",
+    "request_project_mismatch",
+    "request_superseded",
+    "storage_quota_exceeded",
     "too_many_points",
+    "unreadable_image",
     "unsupported_model_key"
    ],
    "example": "python trainox_cli.py seg discard 77",
@@ -30611,13 +30659,32 @@
    ],
    "help": "cancel an active Smart Select request or discard an uncommitted draft",
    "library": [
-    "seg_discard"
+    "approve_above",
+    "datasets",
+    "find_project",
+    "heldout_splits",
+    "projects",
+    "resolve_project",
+    "seg_discard",
+    "upload_folder"
    ],
    "mcp": {
     "expose": true,
     "input_schema": {
      "additionalProperties": false,
      "properties": {
+      "dataset": {
+       "description": "optional dataset guard (name or id)",
+       "type": "string"
+      },
+      "image_id": {
+       "description": "optional image guard",
+       "type": "integer"
+      },
+      "project": {
+       "description": "optional project guard (name or id)",
+       "type": "string"
+      },
       "request_id": {
        "description": "Smart Select request id to cancel or discard",
        "type": "integer"
@@ -30635,14 +30702,26 @@
    "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
    "routes": [
     {
+     "group": "datasets",
+     "method": "GET",
+     "path": "/api/v1/datasets/",
+     "scope": "read"
+    },
+    {
      "group": "interactive-seg-requests",
      "method": "POST",
      "path": "/api/v1/interactive-seg-requests/<id>/discard/",
      "scope": "write"
+    },
+    {
+     "group": "projects",
+     "method": "GET",
+     "path": "/api/v1/projects/",
+     "scope": "read"
     }
    ],
    "scope": "write",
-   "usage": "trainox_cli.py seg discard [-h] [--key TX_KEY] [--base-url URL]\n                                  [--debug] [--json]\n                                  REQUEST_ID",
+   "usage": "trainox_cli.py seg discard [-h] [-p PROJECT] [-d DATASET]\n                                  [--image-id IMAGE_ID] [--key TX_KEY]\n                                  [--base-url URL] [--debug] [--json]\n                                  REQUEST_ID",
    "verb": "discard"
   },
   {
@@ -30712,9 +30791,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py seg open 501",
@@ -30954,6 +31032,7 @@
     "bad_coordinates",
     "bad_has",
     "bad_image_id",
+    "bad_labels_version",
     "bad_previous_request",
     "bad_prompt",
     "bad_request",
@@ -30965,19 +31044,19 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
-    "image_dataset_mismatch",
-    "image_project_mismatch",
     "images_deleting",
     "missing_class",
     "not_found",
     "project_deleting",
+    "quote_exceeded",
+    "request_dataset_mismatch",
     "request_discarded",
     "request_image_mismatch",
     "request_not_ready",
+    "request_project_mismatch",
+    "request_superseded",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_points",
-    "trained_model_unavailable",
     "unreadable_image",
     "unsupported_model_key"
    ],
@@ -31108,6 +31187,56 @@
     {
      "choices": null,
      "const": null,
+     "default": "",
+     "dest": "project",
+     "flags": [
+      "-p",
+      "--project"
+     ],
+     "help": "optional project guard (name or id)",
+     "metavar": "PROJECT",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "dataset",
+     "flags": [
+      "-d",
+      "--dataset"
+     ],
+     "help": "optional dataset guard (name or id)",
+     "metavar": "DATASET",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": null,
+     "dest": "image_id",
+     "flags": [
+      "--image-id"
+     ],
+     "help": "optional image guard",
+     "metavar": "IMAGE_ID",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "choices": null,
+     "const": null,
      "default": "[]",
      "dest": "point",
      "flags": [
@@ -31221,7 +31350,9 @@
    "docs": {
     "agent": "cli/AGENT.md#seg",
     "api": [
-     "/guide/api/#interactive-seg-requests"
+     "/guide/api/#datasets",
+     "/guide/api/#interactive-seg-requests",
+     "/guide/api/#projects"
     ],
     "cli": "/guide/cli/#cli-seg-refine",
     "errors": "/guide/errors/"
@@ -31230,21 +31361,34 @@
     "already_committed",
     "bad_box",
     "bad_coordinates",
+    "bad_has",
     "bad_image_id",
+    "bad_labels_version",
     "bad_previous_request",
     "bad_prompt",
+    "bad_request",
+    "bad_threshold",
+    "class_in_use",
     "class_not_found",
+    "dataset_not_empty",
     "empty_mask",
-    "image_dataset_mismatch",
-    "image_project_mismatch",
+    "heldout_bulk_approve",
+    "heldout_delete_confirm",
+    "heldout_move_confirm",
     "images_deleting",
     "missing_class",
     "not_found",
     "project_deleting",
+    "quote_exceeded",
+    "request_dataset_mismatch",
     "request_discarded",
     "request_image_mismatch",
     "request_not_ready",
+    "request_project_mismatch",
+    "request_superseded",
+    "storage_quota_exceeded",
     "too_many_points",
+    "unreadable_image",
     "unsupported_model_key"
    ],
    "example": "python trainox_cli.py seg refine 77 --point 0.10,0.78:neg",
@@ -31260,9 +31404,16 @@
    ],
    "help": "refine an existing Smart Select draft with additional positive/negative points or a box",
    "library": [
+    "approve_above",
+    "datasets",
+    "find_project",
+    "heldout_splits",
+    "projects",
+    "resolve_project",
     "seg_preview",
     "seg_refine",
     "seg_status",
+    "upload_folder",
     "wait_for_seg_request"
    ],
    "mcp": {
@@ -31274,9 +31425,17 @@
        "description": "updated normalized [0..1] box prompt",
        "type": "string"
       },
+      "dataset": {
+       "description": "optional dataset guard (name or id)",
+       "type": "string"
+      },
       "idempotency_key": {
        "description": "send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back",
        "type": "string"
+      },
+      "image_id": {
+       "description": "optional image guard",
+       "type": "integer"
       },
       "no_wait": {
        "description": "return immediately after queueing the refinement",
@@ -31289,6 +31448,10 @@
         "type": "string"
        },
        "type": "array"
+      },
+      "project": {
+       "description": "optional project guard (name or id)",
+       "type": "string"
       },
       "replace_points": {
        "description": "replace prior prompt points instead of appending",
@@ -31320,6 +31483,12 @@
    "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
    "routes": [
     {
+     "group": "datasets",
+     "method": "GET",
+     "path": "/api/v1/datasets/",
+     "scope": "read"
+    },
+    {
      "group": "interactive-seg-requests",
      "method": "POST",
      "path": "/api/v1/interactive-seg-requests/",
@@ -31330,10 +31499,16 @@
      "method": "GET",
      "path": "/api/v1/interactive-seg-requests/<id>/",
      "scope": "read"
+    },
+    {
+     "group": "projects",
+     "method": "GET",
+     "path": "/api/v1/projects/",
+     "scope": "read"
     }
    ],
    "scope": "run",
-   "usage": "trainox_cli.py seg refine [-h] [--point X,Y[:pos|neg]]\n                                 [--box X1,Y1,X2,Y2] [--replace-points]\n                                 [--wait] [--no-wait] [--timeout SECONDS]\n                                 [--key TX_KEY] [--base-url URL] [--debug]\n                                 [--json] [--idempotency-key KEY]\n                                 REQUEST_ID",
+   "usage": "trainox_cli.py seg refine [-h] [-p PROJECT] [-d DATASET]\n                                 [--image-id IMAGE_ID] [--point X,Y[:pos|neg]]\n                                 [--box X1,Y1,X2,Y2] [--replace-points]\n                                 [--wait] [--no-wait] [--timeout SECONDS]\n                                 [--key TX_KEY] [--base-url URL] [--debug]\n                                 [--json] [--idempotency-key KEY]\n                                 REQUEST_ID",
    "verb": "refine"
   },
   {
@@ -31350,6 +31525,56 @@
      "nargs": null,
      "positional": true,
      "required": true,
+     "type": "integer"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "project",
+     "flags": [
+      "-p",
+      "--project"
+     ],
+     "help": "optional project guard (name or id)",
+     "metavar": "PROJECT",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "dataset",
+     "flags": [
+      "-d",
+      "--dataset"
+     ],
+     "help": "optional dataset guard (name or id)",
+     "metavar": "DATASET",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": null,
+     "dest": "image_id",
+     "flags": [
+      "--image-id"
+     ],
+     "help": "optional image guard",
+     "metavar": "IMAGE_ID",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
      "type": "integer"
     },
     {
@@ -31388,7 +31613,9 @@
    "docs": {
     "agent": "cli/AGENT.md#seg",
     "api": [
-     "/guide/api/#interactive-seg-requests"
+     "/guide/api/#datasets",
+     "/guide/api/#interactive-seg-requests",
+     "/guide/api/#projects"
     ],
     "cli": "/guide/cli/#cli-seg-status",
     "errors": "/guide/errors/"
@@ -31397,21 +31624,34 @@
     "already_committed",
     "bad_box",
     "bad_coordinates",
+    "bad_has",
     "bad_image_id",
+    "bad_labels_version",
     "bad_previous_request",
     "bad_prompt",
+    "bad_request",
+    "bad_threshold",
+    "class_in_use",
     "class_not_found",
+    "dataset_not_empty",
     "empty_mask",
-    "image_dataset_mismatch",
-    "image_project_mismatch",
+    "heldout_bulk_approve",
+    "heldout_delete_confirm",
+    "heldout_move_confirm",
     "images_deleting",
     "missing_class",
     "not_found",
     "project_deleting",
+    "quote_exceeded",
+    "request_dataset_mismatch",
     "request_discarded",
     "request_image_mismatch",
     "request_not_ready",
+    "request_project_mismatch",
+    "request_superseded",
+    "storage_quota_exceeded",
     "too_many_points",
+    "unreadable_image",
     "unsupported_model_key"
    ],
    "example": "python trainox_cli.py seg status 77",
@@ -31425,9 +31665,16 @@
    ],
    "help": "read status, polygons, bbox, cleanup diagnostics, and provenance of a Smart Select request",
    "library": [
+    "approve_above",
+    "datasets",
+    "find_project",
+    "heldout_splits",
+    "projects",
+    "resolve_project",
     "seg_preview",
     "seg_refine",
     "seg_status",
+    "upload_folder",
     "wait_for_seg_request"
    ],
    "mcp": {
@@ -31435,6 +31682,18 @@
     "input_schema": {
      "additionalProperties": false,
      "properties": {
+      "dataset": {
+       "description": "optional dataset guard (name or id)",
+       "type": "string"
+      },
+      "image_id": {
+       "description": "optional image guard",
+       "type": "integer"
+      },
+      "project": {
+       "description": "optional project guard (name or id)",
+       "type": "string"
+      },
       "request_id": {
        "description": "Smart Select request id",
        "type": "integer"
@@ -31461,14 +31720,26 @@
    "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
    "routes": [
     {
+     "group": "datasets",
+     "method": "GET",
+     "path": "/api/v1/datasets/",
+     "scope": "read"
+    },
+    {
      "group": "interactive-seg-requests",
      "method": "GET",
      "path": "/api/v1/interactive-seg-requests/<id>/",
      "scope": "read"
+    },
+    {
+     "group": "projects",
+     "method": "GET",
+     "path": "/api/v1/projects/",
+     "scope": "read"
     }
    ],
    "scope": "read",
-   "usage": "trainox_cli.py seg status [-h] [--wait] [--timeout SECONDS]\n                                 [--key TX_KEY] [--base-url URL] [--debug]\n                                 [--json]\n                                 REQUEST_ID",
+   "usage": "trainox_cli.py seg status [-h] [-p PROJECT] [-d DATASET]\n                                 [--image-id IMAGE_ID] [--wait]\n                                 [--timeout SECONDS] [--key TX_KEY]\n                                 [--base-url URL] [--debug] [--json]\n                                 REQUEST_ID",
    "verb": "status"
   },
   {
@@ -31596,9 +31867,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py series crosshair 7 -p study --plane coronal --index 12 --x 100 --y 40",
@@ -31767,14 +32037,13 @@
     "not_a_slide",
     "not_active",
     "not_finished",
+    "quote_exceeded",
     "size_required",
     "staging_full",
     "storage_quota_exceeded",
     "store_failed",
-    "task_mismatch",
     "tile_not_stored",
     "too_many_imports",
-    "trained_model_unavailable",
     "unreadable_image",
     "wsi_not_enabled"
    ],
@@ -31967,9 +32236,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py series finding 7 -p study --class lesion --value yes",
@@ -32114,14 +32382,13 @@
     "not_a_slide",
     "not_active",
     "not_finished",
+    "quote_exceeded",
     "size_required",
     "staging_full",
     "storage_quota_exceeded",
     "store_failed",
-    "task_mismatch",
     "tile_not_stored",
     "too_many_imports",
-    "trained_model_unavailable",
     "unreadable_image",
     "wsi_not_enabled"
    ],
@@ -32274,9 +32541,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py series measure 7 -p study --json",
@@ -32531,9 +32797,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py series plane 7 -p study --plane coronal --index 12 -o cut.png",
@@ -32703,9 +32968,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py series planes 7 -p study",
@@ -32856,14 +33120,13 @@
     "not_a_slide",
     "not_active",
     "not_finished",
+    "quote_exceeded",
     "size_required",
     "staging_full",
     "storage_quota_exceeded",
     "store_failed",
-    "task_mismatch",
     "tile_not_stored",
     "too_many_imports",
-    "trained_model_unavailable",
     "unreadable_image",
     "wsi_not_enabled"
    ],
@@ -33045,9 +33308,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py series review 7 -p study --status approved",
@@ -33191,14 +33453,13 @@
     "not_a_slide",
     "not_active",
     "not_finished",
+    "quote_exceeded",
     "size_required",
     "staging_full",
     "storage_quota_exceeded",
     "store_failed",
-    "task_mismatch",
     "tile_not_stored",
     "too_many_imports",
-    "trained_model_unavailable",
     "unreadable_image",
     "wsi_not_enabled"
    ],
@@ -33339,9 +33600,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py series view 7 -p study --json",
@@ -33571,13 +33831,12 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "invalid_dataset_zip",
+    "quote_exceeded",
     "source_not_found",
     "source_revoked",
     "sources_limit",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_objects",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py source add \"lab bucket\" -p study --kind s3 --endpoint https://s3.amazonaws.com --bucket scans --prefix 2026/",
@@ -33816,13 +34075,12 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "invalid_dataset_zip",
+    "quote_exceeded",
     "source_not_found",
     "source_revoked",
     "sources_limit",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_objects",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py source browse 3 -p study",
@@ -34097,13 +34355,12 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "invalid_dataset_zip",
+    "quote_exceeded",
     "source_not_found",
     "source_revoked",
     "sources_limit",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_objects",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py source import 3 -p study -d train --object 2026/a.jpg --object 2026/b.jpg",
@@ -34256,13 +34513,12 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "invalid_dataset_zip",
+    "quote_exceeded",
     "source_not_found",
     "source_revoked",
     "sources_limit",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_objects",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py source list -p study",
@@ -34375,13 +34631,12 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "invalid_dataset_zip",
+    "quote_exceeded",
     "source_not_found",
     "source_revoked",
     "sources_limit",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_objects",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py source recheck 3 -p study",
@@ -34498,13 +34753,12 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "invalid_dataset_zip",
+    "quote_exceeded",
     "source_not_found",
     "source_revoked",
     "sources_limit",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_objects",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py source revoke 3 -p study",
@@ -34621,13 +34875,12 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "invalid_dataset_zip",
+    "quote_exceeded",
     "source_not_found",
     "source_revoked",
     "sources_limit",
     "storage_quota_exceeded",
-    "task_mismatch",
     "too_many_objects",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py source test 3 -p study",
@@ -34777,9 +35030,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "(not available to API keys — approve spending requests in the web app)",
@@ -34943,9 +35195,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py spending decline 7 -p helmets --note \"not this month\"",
@@ -35107,9 +35358,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py spending request -p helmets --cap 500 --message \"for the cat model\"",
@@ -35238,9 +35488,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py spending requests -p helmets",
@@ -35375,9 +35624,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py spending withdraw 7 -p helmets",
@@ -35596,15 +35844,14 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "nothing_to_split",
+    "quote_exceeded",
     "split_already_undone",
     "split_preview_stale",
     "split_run_not_found",
     "split_token_required",
     "split_undo_expired",
     "storage_quota_exceeded",
-    "task_mismatch",
     "test_split_frozen",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py split apply -p helmets --ratio 70/20/10 --keep-test -y",
@@ -35802,15 +36049,14 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "nothing_to_split",
+    "quote_exceeded",
     "split_already_undone",
     "split_preview_stale",
     "split_run_not_found",
     "split_token_required",
     "split_undo_expired",
     "storage_quota_exceeded",
-    "task_mismatch",
     "test_split_frozen",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py split preview -p helmets --ratio 70/20/10 --seed 7",
@@ -35937,15 +36183,14 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "nothing_to_split",
+    "quote_exceeded",
     "split_already_undone",
     "split_preview_stale",
     "split_run_not_found",
     "split_token_required",
     "split_undo_expired",
     "storage_quota_exceeded",
-    "task_mismatch",
     "test_split_frozen",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py split state -p helmets",
@@ -36057,15 +36302,14 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "nothing_to_split",
+    "quote_exceeded",
     "split_already_undone",
     "split_preview_stale",
     "split_run_not_found",
     "split_token_required",
     "split_undo_expired",
     "storage_quota_exceeded",
-    "task_mismatch",
     "test_split_frozen",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py split undo -p helmets",
@@ -36262,9 +36506,8 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "not_active",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py status --json",
@@ -37020,6 +37263,7 @@
     "errors": "/guide/errors/"
    },
    "error_codes": [
+    "active_model_changed",
     "approved_only_unavailable",
     "artifact_expired",
     "artifact_unavailable",
@@ -37048,6 +37292,7 @@
     "not_active",
     "not_found",
     "not_ready",
+    "quote_exceeded",
     "register_failed",
     "series_split_leak",
     "storage_quota",
@@ -37448,9 +37693,8 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "not_active",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py upload ./my-dataset -p helmets",
@@ -37984,9 +38228,8 @@
     "heldout_bulk_approve",
     "heldout_delete_confirm",
     "heldout_move_confirm",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py version compare 3 -p helmets --with 2",
@@ -38168,9 +38411,8 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "not_active",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image",
     "version_not_found"
    ],
@@ -38440,9 +38682,8 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "not_active",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image",
     "version_not_found"
    ],
@@ -38645,9 +38886,8 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "not_active",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image",
     "version_not_found"
    ],
@@ -38834,9 +39074,8 @@
     "heldout_delete_confirm",
     "heldout_move_confirm",
     "not_active",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
-    "trained_model_unavailable",
     "unreadable_image",
     "version_not_found"
    ],
@@ -39092,10 +39331,9 @@
     "heldout_move_confirm",
     "no_frames",
     "one_keyframe_only",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
     "track_not_found",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py video draw 7 -p site --frame 0 --class van --box 0.4,0.5,0.2,0.3",
@@ -39267,10 +39505,9 @@
     "heldout_move_confirm",
     "no_frames",
     "one_keyframe_only",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
     "track_not_found",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py video export 7 -p site -o tracks.zip",
@@ -39412,10 +39649,9 @@
     "heldout_move_confirm",
     "no_frames",
     "one_keyframe_only",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
     "track_not_found",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py video fill 7 -p site --track 1",
@@ -39883,10 +40119,9 @@
     "heldout_move_confirm",
     "no_frames",
     "one_keyframe_only",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
     "track_not_found",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py video tracks 7 -p site",
@@ -40036,10 +40271,9 @@
     "heldout_move_confirm",
     "no_frames",
     "one_keyframe_only",
+    "quote_exceeded",
     "storage_quota_exceeded",
-    "task_mismatch",
     "track_not_found",
-    "trained_model_unavailable",
     "unreadable_image"
    ],
    "example": "python trainox_cli.py video untrack 7 -p site --track 1 --guesses-only",
@@ -40971,7 +41205,7 @@
    "command": "images filter-show",
    "tool": "trainox_images_filter_show"
   },
-  "version": "1.4.5"
+  "version": "1.4.6"
  },
  "routes_without_cli": [
   {
@@ -40979,6 +41213,7 @@
    "cli": [],
    "library": [],
    "method": "GET",
+   "module": "server endpoint",
    "path": "/api/v1/projects/<id>/export-yolo/",
    "scope": "run"
   },
@@ -40987,6 +41222,7 @@
    "cli": [],
    "library": [],
    "method": "GET",
+   "module": "server endpoint",
    "path": "/api/v1/projects/<id>/series/<id>/overview/",
    "scope": "read"
   },
@@ -40995,6 +41231,7 @@
    "cli": [],
    "library": [],
    "method": "GET",
+   "module": "server endpoint",
    "path": "/api/v1/projects/<id>/series/<id>/tiles/<id>/<id>_<id>/",
    "scope": "read"
   },
@@ -41005,6 +41242,7 @@
     "update_reader_label"
    ],
    "method": "PATCH",
+   "module": "server endpoint",
    "path": "/api/v1/reader-labels/<id>/",
    "scope": "write"
   },
@@ -41013,6 +41251,7 @@
    "cli": [],
    "library": [],
    "method": "POST",
+   "module": "server endpoint",
    "path": "/api/v1/projects/<id>/export-yolo/",
    "scope": "run"
   },
@@ -41023,6 +41262,7 @@
     "add_reader_labels"
    ],
    "method": "POST",
+   "module": "server endpoint",
    "path": "/api/v1/reader-labels/bulk-create/",
    "scope": "write"
   },
@@ -41033,6 +41273,7 @@
     "relabel_reader_labels"
    ],
    "method": "POST",
+   "module": "server endpoint",
    "path": "/api/v1/reader-labels/bulk-relabel/",
    "scope": "write"
   },
@@ -41043,9 +41284,10 @@
     "reader_labels_bulk"
    ],
    "method": "POST",
+   "module": "server endpoint",
    "path": "/api/v1/reader-labels/bulk/",
    "scope": "read"
   }
  ],
- "version": "1.4.5"
+ "version": "1.4.6"
 }

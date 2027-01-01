@@ -1639,35 +1639,52 @@ def _spend_and_watch(args, verb: str, endpoint) -> int:
     #
     # It also fails EARLY on a split this project does not have -- before the
     # confirmation, before the job, before the credit hold.
+    # --model is a NAME or ID. Resolve it BEFORE scope_preview so quote and
+    # submit validate the exact same immutable artifact capability (G2.9 P2-03).
+    pipeline = args.model_key
+    chosen = ""
+    resolved_model = None
+    if args.model:
+        resolved_model = tx.resolve_model(project["id"], args.model)
+        pipeline = f"trained:artifact:{resolved_model['id']}"
+        chosen = (f"{resolved_model.get('display_name') or resolved_model.get('name')}  "
+                  f"(#{resolved_model['id']}, {resolved_model.get('model_task', '?')})")
+    args.pipeline = pipeline
+
     splits = list(getattr(args, "splits", None) or [])
     preview_kind = "auto_seg" if args.kind == "segment" else "auto_label"
     held_out_warning = ""
     class_refusal = None
+    capability_refusal = None
     try:
         preview = tx.scope_preview(project["id"], kind=preview_kind,
                                    scope=scope, splits=splits,
-                                   pipeline=args.model_key or "",
+                                   pipeline=pipeline or "",
                                    prompt=getattr(args, "prompt", "") or "")
         in_scope = int(preview.get("images_count", in_scope))
         held_out_warning = preview.get("held_out_warning") or ""
-        # v90 — the run cannot name a single class, so it can only produce
-        # nothing. Said here, BEFORE the price and before the confirmation --
-        # the enqueue refuses it too, but by then the user has already been
-        # asked to agree to spend on it.
+        capability_refusal = preview.get("capability_refusal") or None
         class_refusal = preview.get("class_refusal") or None
         if splits:
             what = f"images in {' and '.join(preview.get('splits') or splits)}"
             if scope != "all":
                 what += " with no labels yet"
     except TrainoxError as exc:
-        # An unknown split is a real refusal and must stop the run. Anything
-        # else (an older server with no preview route) falls back to the
-        # project row's counts, which is what this command always used.
-        if splits:
-            # One sentence and what to do about it -- the server's refusal
-            # already names the splits this project really has.
+        if splits or exc.code in ("task_mismatch", "trained_model_unavailable", "legacy_ultralytics_retired", "segment_engine_migrating"):
             return show_error(exc, args.project)
     args.splits = splits
+
+    if capability_refusal:
+        ref_code = str(capability_refusal.get("code") or "task_mismatch")
+        ref_detail = str(capability_refusal.get("detail") or capability_refusal.get("message") or "Model is incompatible with this run.")
+        ref_hint = str(capability_refusal.get("hint") or "Choose a compatible model or workflow.")
+        if local_refusal(ref_code, ref_detail, ref_hint):
+            return FAILED
+        say(ref_detail)
+        if ref_hint:
+            say(f"  -> {ref_hint}")
+        say("  Nothing was started and nothing was charged.")
+        return FAILED
 
     if class_refusal:
         if local_refusal(str(class_refusal.get("code") or "no_classes"), class_refusal.get("detail") or "This project has no classes.",
@@ -1679,25 +1696,17 @@ def _spend_and_watch(args, verb: str, endpoint) -> int:
         say("  Nothing was started and nothing was charged.")
         return FAILED
 
-    # --model is a NAME. Resolve it here so a typo fails before any credits
-    # move, and so the confirmation shows which model it really found.
-    pipeline = args.model_key
-    chosen = ""
-    if args.model:
-        model = tx.resolve_model(project["id"], args.model)
-        pipeline = f"trained:artifact:{model['id']}"
-        chosen = (f"{model.get('display_name') or model.get('name')}  "
-                  f"(#{model['id']}, {model.get('model_task', '?')})")
-        # V131A -- a detect model in an autoseg run pairs boxes with a SAM 2.1 pass.
-        _mt = str(model.get("model_task") or "").strip().lower()
+    if resolved_model is not None:
+        _mt = str(resolved_model.get("model_task") or "").strip().lower()
         if str(getattr(args, "kind", "") or "").startswith("auto_seg") or \
            "seg" in str(getattr(args, "command", "") or ""):
-            say("This model predicts "
-                + ("outlines (instance-segment engine migrating to Mask R-CNN v2 in V131B)."
-                   if _mt == "segment"
-                   else "boxes -- SAM 2.1 will turn each box into an outline."))
+            if _mt == "segmentation-medical":
+                say("This model predicts medical slice masks directly in a single pass.")
+            elif _mt == "segment":
+                say("This model predicts outlines directly (Mask R-CNN v2 single-pass).")
+            else:
+                say("This model predicts boxes -- SAM 2.1 will turn each box into an outline.")
             say()
-    args.pipeline = pipeline
 
     say(f"Project     {project['name']}  (#{project['id']})")
     row("run on", f"{in_scope} {what}")
@@ -4229,11 +4238,41 @@ def cmd_seg_preview(args) -> int:
     return OK
 
 
+def _resolve_optional_seg_scope(tx: Trainox, args):
+    """Resolve optional -p/--project, -d/--dataset, and --image-id scope constraints on seg verbs."""
+    project_id = None
+    project_obj = None
+    if getattr(args, "project", ""):
+        project_obj = tx.resolve_project(args.project)
+        project_id = int(project_obj["id"])
+    dataset_id = None
+    raw_ds = str(getattr(args, "dataset", "") or "").strip()
+    if raw_ds:
+        if raw_ds.isdigit():
+            dataset_id = int(raw_ds)
+        elif project_obj is not None:
+            dataset_id = int(_dataset_of(tx, project_obj, raw_ds)["id"])
+        else:
+            raise TrainoxError(
+                "Pass -p/--project when specifying --dataset by name (or pass a numeric dataset id).",
+                code="bad_usage",
+                hint="Pass -p <project> --dataset <name> or --dataset <id>.",
+            )
+    image_id = getattr(args, "image_id", None)
+    if image_id is not None:
+        image_id = int(image_id)
+    return project_id, dataset_id, image_id
+
+
 def cmd_seg_status(args) -> int:
     """`seg status` — inspect or wait for a Smart Select request (Scope.READ)."""
     tx = client(args)
+    project_id, dataset_id, image_id = _resolve_optional_seg_scope(tx, args)
     res = tx.seg_status(
         int(args.request_id),
+        project_id=project_id,
+        dataset_id=dataset_id,
+        image_id=image_id,
         wait=bool(getattr(args, "wait", False)),
         timeout=float(getattr(args, "timeout", 45.0) or 45.0),
     )
@@ -4267,12 +4306,16 @@ def cmd_seg_refine(args) -> int:
         return BAD_USAGE
 
     tx = client(args)
+    project_id, dataset_id, image_id = _resolve_optional_seg_scope(tx, args)
     should_wait = not bool(getattr(args, "no_wait", False))
     res = tx.seg_refine(
         int(args.request_id),
         points=pts if pts else None,
         box=box,
         replace_points=bool(getattr(args, "replace_points", False)),
+        project_id=project_id,
+        dataset_id=dataset_id,
+        image_id=image_id,
         wait=should_wait,
         timeout=float(getattr(args, "timeout", 45.0) or 45.0),
         idempotency_key=_idem(args),
@@ -4286,9 +4329,7 @@ def cmd_seg_refine(args) -> int:
 def cmd_seg_assign(args) -> int:
     """`seg assign` — commit a succeeded Smart Select draft to ground-truth Label rows (Scope.WRITE)."""
     tx = client(args)
-    project_id = None
-    if getattr(args, "project", ""):
-        project_id = int(tx.resolve_project(args.project)["id"])
+    project_id, dataset_id, image_id = _resolve_optional_seg_scope(tx, args)
     raw_cls = str(getattr(args, "cls", "") or "").strip()
     if not raw_cls:
         if local_refusal("missing_class", "--class is required (class id or class name).",
@@ -4303,6 +4344,8 @@ def cmd_seg_assign(args) -> int:
         class_id=class_id,
         class_name=class_name,
         project_id=project_id,
+        dataset_id=dataset_id,
+        image_id=image_id,
         create_class=bool(getattr(args, "create_class", False)),
         expected_labels_version=getattr(args, "labels_version", None),
         idempotency_key=_idem(args),
@@ -4320,7 +4363,13 @@ def cmd_seg_assign(args) -> int:
 def cmd_seg_discard(args) -> int:
     """`seg discard` — cancel an active Smart Select request or discard an uncommitted draft (Scope.WRITE)."""
     tx = client(args)
-    res = tx.seg_discard(int(args.request_id))
+    project_id, dataset_id, image_id = _resolve_optional_seg_scope(tx, args)
+    res = tx.seg_discard(
+        int(args.request_id),
+        project_id=project_id,
+        dataset_id=dataset_id,
+        image_id=image_id,
+    )
     if emit_json(args, res):
         return OK
     say(f"Discarded Smart Select draft #{res.get('id', args.request_id)} (status={res.get('status')}).")
@@ -6799,32 +6848,100 @@ def cmd_models_export(args) -> int:
     out = tx.export_model(int(args.model_id), fmt=args.format, imgsz=args.imgsz, half=bool(args.half),
                           opset=args.opset, profile=profile, idempotency_key=_idem(args))
     job = out.get("job") or {}
-    if emit_json(args, out):
-        return OK
+    should_wait = not bool(getattr(args, "no_wait", False))
+    if getattr(args, "wait", False):
+        should_wait = True
+
     if out.get("reused"):
+        reused_doc = {
+            **out,
+            "ok": True,
+            "completed": True,
+            "phase": "succeeded",
+            "status": "succeeded",
+            "waited": False,
+        }
+        if emit_json(args, reused_doc):
+            return OK
         # V102.9.4 — this exact export already exists and has not expired: no job, nothing counted
         say(out.get("message") or "Using the file you exported earlier.")
         say(f"  download it (with its sidecar):  python trainox_cli.py download --model-id {out.get('artifact_id')} -o .")
         return OK
-    sanity = out.get("sanity") or {}
-    prof_txt = f" ({out.get('profile')})" if out.get("profile") and out.get("profile") != "standard_onnx" else ""
-    say(f"Job #{job.get('id')} queued: exporting model #{args.model_id} to {out.get('format')}{prof_txt} — no credits.")
-    if out.get("research_use_only"):
-        row("notice", "Research Use Only (RUO) — not for clinical diagnosis.")
-    row("needs on the worker", ", ".join(out.get("requires_on_worker") or []) or "nothing extra")
-    row("runtime licence", out.get("runtime_licence") or "")
-    row("your model", out.get("model_licence") or "")
-    row("checked with", f"up to {sanity.get('images')} of the model's own pictures, tolerance {sanity.get('tolerance')}")
-    if out.get("typical_seconds"):
-        row("usually takes", f"about {out.get('typical_seconds')} s once a worker has it")
-    say(f"  {out.get('note') or ''}")
-    if out.get("ready_for_hours"):
-        row("file kept for", f"{out.get('ready_for_hours')} hours after it is made")
-    if args.wait and job.get("id"):
-        return watch(tx, int(job["id"]), "Export")
-    say(f"  follow it:  python trainox_cli.py wait {job.get('id')}")
-    say(f"  then:       python trainox_cli.py models exports {args.model_id}")
-    return OK
+
+    if not should_wait or not job.get("id"):
+        queued_phase = str(job.get("status") or "queued")
+        queued_doc = {
+            **out,
+            "ok": True,
+            "job_id": job.get("id"),
+            "completed": queued_phase == "succeeded",
+            "phase": queued_phase,
+            "status": queued_phase,
+            "waited": False,
+        }
+        if emit_json(args, queued_doc):
+            return OK
+        sanity = out.get("sanity") or {}
+        prof_txt = f" ({out.get('profile')})" if out.get("profile") and out.get("profile") != "standard_onnx" else ""
+        say(f"Job #{job.get('id')} queued: exporting model #{args.model_id} to {out.get('format')}{prof_txt} — no credits.")
+        if out.get("research_use_only"):
+            row("notice", "Research Use Only (RUO) — not for clinical diagnosis.")
+        row("needs on the worker", ", ".join(out.get("requires_on_worker") or []) or "nothing extra")
+        row("runtime licence", out.get("runtime_licence") or "")
+        row("your model", out.get("model_licence") or "")
+        row("checked with", f"up to {sanity.get('images')} of the model's own pictures, tolerance {sanity.get('tolerance')}")
+        if out.get("typical_seconds"):
+            row("usually takes", f"about {out.get('typical_seconds')} s once a worker has it")
+        say(f"  {out.get('note') or ''}")
+        if out.get("ready_for_hours"):
+            row("file kept for", f"{out.get('ready_for_hours')} hours after it is made")
+        say(f"  follow it:  python trainox_cli.py wait {job.get('id')}")
+        say(f"  then:       python trainox_cli.py models exports {args.model_id}")
+        return OK
+
+    jid = int(job["id"])
+    if not JSON_MODE:
+        prof_txt = f" ({out.get('profile')})" if out.get("profile") and out.get("profile") != "standard_onnx" else ""
+        say(f"Job #{jid} queued: exporting model #{args.model_id} to {out.get('format')}{prof_txt} — no credits.")
+        if out.get("research_use_only"):
+            row("notice", "Research Use Only (RUO) — not for clinical diagnosis.")
+    code = watch(tx, jid, "Export", emit_result_json=False)
+    try:
+        final_job = tx.job(jid)
+        final_status = str(final_job.status or ("succeeded" if code == OK else "failed")).lower()
+        final_job_doc = _jsonable(final_job)
+    except Exception:
+        final_status = "succeeded" if code == OK else ("canceled" if code == CANCELED else "failed")
+        final_job_doc = dict(job)
+        final_job_doc["status"] = final_status
+    matched_export = None
+    if final_status == "succeeded":
+        try:
+            exp_rows = (tx.model_exports(int(args.model_id)) or {}).get("exports") or []
+            for row_item in exp_rows:
+                if int((row_item or {}).get("job_id") or 0) == jid:
+                    matched_export = row_item
+                    break
+        except Exception:
+            matched_export = None
+    final_doc = {
+        **out,
+        "ok": code == OK,
+        "job_id": jid,
+        "completed": final_status == "succeeded",
+        "phase": final_status,
+        "status": final_status,
+        "waited": True,
+        "job": final_job_doc,
+        "export": matched_export,
+    }
+    if matched_export and matched_export.get("artifact_id"):
+        final_doc["artifact_id"] = matched_export["artifact_id"]
+    if emit_json(args, final_doc):
+        return code
+    if code == OK and matched_export and matched_export.get("artifact_id"):
+        say(f"  download it (with its sidecar):  python trainox_cli.py download --model-id {matched_export['artifact_id']} -o .")
+    return code
 
 
 # --------------------------------------------------------------------------------------------------------
@@ -7671,7 +7788,8 @@ V102_VERBS = [
                      "help": "the picture size to trace at (default: what the model was trained at, else task default)"}),
       (["--opset"], {"type": int, "default": None, "metavar": "N", "help": "ONNX opset version"}),
       (["--half"], {"action": "store_true", "help": "half precision (fp16)"}),
-      (["--wait"], {"action": "store_true", "help": "follow the job to the end"}),
+      (["--wait"], {"action": "store_true", "help": "follow the job to terminal completion (default)"}),
+      (["--no-wait"], {"action": "store_true", "help": "return immediately after queueing without waiting"}),
       (["--idempotency-key"], {"default": "", "metavar": "KEY"})],
      "run", "python trainox_cli.py models export 66 --format onnx --profile standard_onnx --wait"),
     # V102 P8 — the measured curves, the threshold picker, the error doors
@@ -8765,6 +8883,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = gv_seg.add_parser("status", help="read status, polygons, bbox, cleanup diagnostics, and provenance of a Smart Select request")
     c.add_argument("request_id", metavar="REQUEST_ID", type=int, help="Smart Select request id")
+    c.add_argument("-p", "--project", default="", metavar="PROJECT", help="optional project guard (name or id)")
+    c.add_argument("-d", "--dataset", default="", metavar="DATASET", help="optional dataset guard (name or id)")
+    c.add_argument("--image-id", type=int, default=None, metavar="IMAGE_ID", help="optional image guard")
     c.add_argument("--wait", action="store_true", help="poll until the request reaches a terminal status")
     c.add_argument("--timeout", type=float, default=45.0, metavar="SECONDS", help="wait timeout in seconds (default 45)")
     add_common(c)
@@ -8772,6 +8893,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = gv_seg.add_parser("refine", help="refine an existing Smart Select draft with additional positive/negative points or a box")
     c.add_argument("request_id", metavar="REQUEST_ID", type=int, help="previous Smart Select request id")
+    c.add_argument("-p", "--project", default="", metavar="PROJECT", help="optional project guard (name or id)")
+    c.add_argument("-d", "--dataset", default="", metavar="DATASET", help="optional dataset guard (name or id)")
+    c.add_argument("--image-id", type=int, default=None, metavar="IMAGE_ID", help="optional image guard")
     c.add_argument("--point", action="append", default=[], metavar="X,Y[:pos|neg]",
                    help="normalized [0..1] refinement click (e.g. 0.4,0.5:neg); repeat for multiple points")
     c.add_argument("--box", default="", metavar="X1,Y1,X2,Y2", help="updated normalized [0..1] box prompt")
@@ -8787,6 +8911,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("request_id", metavar="REQUEST_ID", type=int, help="succeeded Smart Select request id")
     c.add_argument("--class", dest="cls", required=True, metavar="CLASS", help="target class id or class name")
     c.add_argument("-p", "--project", default="", metavar="PROJECT", help="optional project guard (name or id)")
+    c.add_argument("-d", "--dataset", default="", metavar="DATASET", help="optional dataset guard (name or id)")
+    c.add_argument("--image-id", type=int, default=None, metavar="IMAGE_ID", help="optional image guard")
     c.add_argument("--create-class", action="store_true", help="create the class in the project if it does not exist")
     c.add_argument("--labels-version", type=int, default=None, metavar="V",
                    help="optional optimistic concurrency guard (X-Labels-Version)")
@@ -8796,6 +8922,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = gv_seg.add_parser("discard", help="cancel an active Smart Select request or discard an uncommitted draft")
     c.add_argument("request_id", metavar="REQUEST_ID", type=int, help="Smart Select request id to cancel or discard")
+    c.add_argument("-p", "--project", default="", metavar="PROJECT", help="optional project guard (name or id)")
+    c.add_argument("-d", "--dataset", default="", metavar="DATASET", help="optional dataset guard (name or id)")
+    c.add_argument("--image-id", type=int, default=None, metavar="IMAGE_ID", help="optional image guard")
     add_common(c)
     c.set_defaults(run=cmd_seg_discard)
 

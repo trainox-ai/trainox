@@ -25,7 +25,7 @@ pip install trainox-mcp
 pipx install git+https://github.com/trainox-ai/trainox.git
 ```
 
-From the source files instead (or standalone via `curl -O https://trainox.ai/cli/trainox.py` and `curl -O https://trainox.ai/cli/trainox_cli.py` with the `trainox_mcp` folder beside them): `python -m trainox_mcp` works from that folder with nothing installed. `trainox <command>` and `python trainox_cli.py <command>` are the same program, so every example on http://localhost/guide/cli/ works either way.
+From the source files instead (or standalone via `curl -O https://trainox.ai/cli/trainox.py` and `curl -O https://trainox.ai/cli/trainox_cli.py` with the `trainox_mcp` folder beside them): `python -m trainox_mcp` works from that folder with nothing installed. `trainox <command>` and `python trainox_cli.py <command>` are the same program, so every example on https://trainox.ai/guide/cli/ works either way.
 
 ## Toolset profiles, meta-tools and annotations
 
@@ -96,7 +96,7 @@ Anything that can take more than about a second is a job. Start it with no_wait 
 
 ## Errors an agent can act on
 
-A failed call comes back as an error result carrying the same body as the API and the command line — {"error": {code, message, hint, next_action, status}} — plus the exit code, what that code means, and whether to retry. Every code is listed at http://localhost/guide/errors/. Arguments that do not match a tool's schema are refused before anything runs (bad_input, exit 2), and a number where the command takes text (or the other way round) is converted rather than refused.
+A failed call comes back as an error result carrying the same body as the API and the command line — {"error": {code, message, hint, next_action, status}} — plus the exit code, what that code means, and whether to retry. Every code is listed at https://trainox.ai/guide/errors/. Arguments that do not match a tool's schema are refused before anything runs (bad_input, exit 2), and a number where the command takes text (or the other way round) is converted rather than refused.
 
 | exit | meaning | retry? |
 |---|---|---|
@@ -146,7 +146,7 @@ Four first-class offline resources (`trainox://quickstart`, `trainox://models-an
 | check_model_rights | 3 | project, model | Inspect the approved 100% permissive catalog (Apache-2.0 / BSD-3-Clause / MIT, zero Objects365) and verify an individual trained model's commercial, RUO, phone-demo, and attribution rights before embedding or publishing. |
 | smart_select_mask | 5 | project, image_id, cls | Drive the same warm Apache-2.0 SAM 2.1 Smart Select lane as Seg Studio: preview and refine stay strictly draft-only (zero Label writes), and explicit commit writes ground-truth polygon labels without ever auto-approving. |
 
-The same 16 recipes, written out step by step, are at http://localhost/guide/recipes/.
+The same 16 recipes, written out step by step, are at https://trainox.ai/guide/recipes/.
 
 ## Check it yourself
 

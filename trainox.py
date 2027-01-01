@@ -72,7 +72,7 @@ try:
 except ImportError:  # pragma: no cover
     raise SystemExit("This library needs `requests`.  pip install requests")
 
-__version__ = "1.4.5"
+__version__ = "1.4.6"
 __all__ = ["Trainox", "TrainoxError", "Account", "UploadResult",
            "ImportResult", "BackupResult", "Job", "Estimate", "ReviewQueue"]
 
@@ -4031,7 +4031,8 @@ class Trainox:
     def scope_preview(self, project_id: int, kind: str = "auto_label",
                       scope: str = "unlabeled", splits=None,
                       pipeline: str = "", dataset_id: int = 0,
-                      prompt: str = "") -> dict:
+                      prompt: str = "", artifact_id: Optional[int] = None,
+                      model: str = "") -> dict:
         """How many images a run WOULD cover, and roughly what it would cost.
 
         Costs nothing and holds nothing — it counts rows. Ask this before
@@ -4045,15 +4046,19 @@ class Trainox:
         the number of images that will actually be processed, not an estimate
         of it.
 
-        v90 — the reply also carries `class_refusal`: null when the run can go
-        ahead, and otherwise the exact body auto_label() would raise with. Ask
-        for it here and you can refuse before you show anyone a price.
+        v90 / G2.9 — the reply also carries `capability_refusal` and `class_refusal`
+        plus `executable`: null / true when the run can go ahead, and otherwise the
+        exact refusal body auto_label() / auto_segment() would raise with.
         """
-        body = {"kind": kind, "scope": scope}
+        body: Dict[str, Any] = {"kind": kind, "scope": scope}
         if splits:
             body["splits"] = [splits] if isinstance(splits, str) else list(splits)
         if pipeline:
             body["pipeline_key"] = pipeline
+        if artifact_id is not None:
+            body["artifact_id"] = int(artifact_id)
+        if model:
+            body["model"] = str(model)
         if dataset_id:
             body["dataset_id"] = dataset_id
         if prompt:
@@ -4888,14 +4893,29 @@ class Trainox:
         self,
         request_id: int,
         *,
+        project_id: Optional[int] = None,
+        dataset_id: Optional[int] = None,
+        image_id: Optional[int] = None,
         wait: bool = False,
         timeout: float = 45.0,
     ) -> Dict[str, Any]:
         """Fetch status, polygons, bbox, cleanup diagnostics, and provenance of a Smart Select request (Scope.READ)."""
         rid = int(request_id)
+        params: Dict[str, Any] = {}
+        if project_id is not None:
+            params["project_id"] = int(project_id)
+        if dataset_id is not None:
+            params["dataset_id"] = int(dataset_id)
+        if image_id is not None:
+            params["image_id"] = int(image_id)
         if wait:
+            if params:
+                # Validate explicit scope guards upfront before polling.
+                first = self._get(f"/interactive-seg-requests/{rid}/", **params)
+                if str((first or {}).get("status") or "").lower() not in ("pending", "processing"):
+                    return first
             return self.wait_for_seg_request(rid, timeout=timeout)
-        return self._get(f"/interactive-seg-requests/{rid}/")
+        return self._get(f"/interactive-seg-requests/{rid}/", **params)
 
     def seg_refine(
         self,
@@ -4904,12 +4924,21 @@ class Trainox:
         points: Optional[List[Dict[str, Any]]] = None,
         box: Any = None,
         replace_points: bool = False,
+        project_id: Optional[int] = None,
+        dataset_id: Optional[int] = None,
+        image_id: Optional[int] = None,
         wait: bool = True,
         timeout: float = 45.0,
         idempotency_key: str = "",
     ) -> Dict[str, Any]:
         """Refine an existing Smart Select draft with additional positive/negative points or a new box (Scope.RUN)."""
         body: Dict[str, Any] = {"previous_request_id": int(request_id)}
+        if project_id is not None:
+            body["project_id"] = int(project_id)
+        if dataset_id is not None:
+            body["dataset_id"] = int(dataset_id)
+        if image_id is not None:
+            body["image_id"] = int(image_id)
         if box is not None:
             body["box"] = box
         if points is not None:
@@ -4931,6 +4960,8 @@ class Trainox:
         class_id: Optional[int] = None,
         class_name: str = "",
         project_id: Optional[int] = None,
+        dataset_id: Optional[int] = None,
+        image_id: Optional[int] = None,
         create_class: bool = False,
         expected_labels_version: Optional[int] = None,
         idempotency_key: str = "",
@@ -4944,6 +4975,10 @@ class Trainox:
             body["class_name"] = str(class_name)
         if project_id is not None:
             body["project_id"] = int(project_id)
+        if dataset_id is not None:
+            body["dataset_id"] = int(dataset_id)
+        if image_id is not None:
+            body["image_id"] = int(image_id)
         if create_class:
             body["create_class"] = True
         if expected_labels_version is not None:
@@ -4959,10 +4994,24 @@ class Trainox:
             headers=headers or None,
         )
 
-    def seg_discard(self, request_id: int) -> Dict[str, Any]:
+    def seg_discard(
+        self,
+        request_id: int,
+        *,
+        project_id: Optional[int] = None,
+        dataset_id: Optional[int] = None,
+        image_id: Optional[int] = None,
+    ) -> Dict[str, Any]:
         """Cancel an active request or discard an uncommitted Smart Select draft (Scope.WRITE)."""
         rid = int(request_id)
-        return self._post(f"/interactive-seg-requests/{rid}/discard/", {})
+        body: Dict[str, Any] = {}
+        if project_id is not None:
+            body["project_id"] = int(project_id)
+        if dataset_id is not None:
+            body["dataset_id"] = int(dataset_id)
+        if image_id is not None:
+            body["image_id"] = int(image_id)
+        return self._post(f"/interactive-seg-requests/{rid}/discard/", body)
 
     # V100 T8 — is the server there? One GET to the public /health/ route, a short timeout, NO retry
     # ladder: the answer is wanted now. Raises TrainoxError(code="unreachable") when it is not.
@@ -4978,12 +5027,20 @@ class Trainox:
         if r.status_code >= 500:
             raise TrainoxError(f"The server at {self.base_url} answered {r.status_code} to the health probe.",
                                hint="It is up but unwell; retry in a minute.", code=Code.UNREACHABLE, status=r.status_code)
-        body = {}
-        try:
-            body = r.json() if r.content else {}
-        except ValueError:
-            body = {}
-        return {"ok": bool(body.get("ok", r.status_code == 200)), "status": r.status_code,
+        body: Any = None
+        malformed = False
+        if r.content:
+            try:
+                body = r.json()
+            except ValueError:
+                malformed = True
+        if malformed or not isinstance(body, dict):
+            return {"ok": False, "status": r.status_code, "malformed": True,
+                    "latency_ms": int((time.time() - started) * 1000), "time": None,
+                    "cli_version": None, "support_contact": {}}
+        raw_ok = body.get("ok")
+        is_ok = (r.status_code == 200) and (raw_ok is True if "ok" in body else False)
+        return {"ok": bool(is_ok), "status": r.status_code,
                 "latency_ms": int((time.time() - started) * 1000), "time": body.get("time"),
                 "cli_version": body.get("cli_version"),   # V102 P3.3 — the CLI the server ships (version skew)
                 # V102.14.14 — {"available": bool}: whether this deployment has a contact address at all.
