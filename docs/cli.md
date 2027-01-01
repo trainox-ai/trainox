@@ -3652,7 +3652,46 @@ scope: read · example: python trainox_cli.py search text "a ruler" -p helmets -
 
 ## seg
 
-open: print the masks studio page of one picture (the part that needs a browser)
+Smart Select (SAM 2.1) interactive masks: preview, status, refine, assign, discard, open
+
+### seg assign
+
+commit a succeeded Smart Select draft to ground-truth Label rows (never auto-approves)
+
+```
+usage: trainox_cli.py seg assign [-h] --class CLASS [-p PROJECT]
+                                 [--create-class] [--labels-version V]
+                                 [--key TX_KEY] [--base-url URL] [--debug]
+                                 [--json] [--idempotency-key KEY]
+                                 REQUEST_ID
+```
+
+| option | meaning |
+|---|---|
+| REQUEST_ID | succeeded Smart Select request id |
+| --class | target class id or class name |
+| -p --project | optional project guard (name or id) |
+| --create-class | create the class in the project if it does not exist |
+| --labels-version | optional optimistic concurrency guard (X-Labels-Version) |
+| --idempotency-key | send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back |
+
+scope: write · example: python trainox_cli.py seg assign 77 --class 12
+
+### seg discard
+
+cancel an active Smart Select request or discard an uncommitted draft
+
+```
+usage: trainox_cli.py seg discard [-h] [--key TX_KEY] [--base-url URL]
+                                  [--debug] [--json]
+                                  REQUEST_ID
+```
+
+| option | meaning |
+|---|---|
+| REQUEST_ID | Smart Select request id to cancel or discard |
+
+scope: write · example: python trainox_cli.py seg discard 77
 
 ### seg open
 
@@ -3671,6 +3710,80 @@ usage: trainox_cli.py seg open [-h] [--open] [--app-url URL] [--key TX_KEY]
 | --app-url | the web app's origin when it is not this server (TRAINOX_APP_URL) |
 
 scope: read · example: python trainox_cli.py seg open 501
+
+### seg preview
+
+run a SAM 2.1 Smart Select draft preview on one image (never writes Label rows)
+
+```
+usage: trainox_cli.py seg preview [-h] [-p PROJECT] [-d DATASET]
+                                  [--point X,Y[:pos|neg]] [--box X1,Y1,X2,Y2]
+                                  [--model MODEL_KEY] [--wait] [--no-wait]
+                                  [--timeout SECONDS] [--key TX_KEY]
+                                  [--base-url URL] [--debug] [--json]
+                                  [--idempotency-key KEY]
+                                  IMAGE_ID
+```
+
+| option | meaning |
+|---|---|
+| IMAGE_ID | target picture id |
+| -p --project | optional project guard (name or id) |
+| -d --dataset | optional dataset guard (name or id) |
+| --point | normalized [0..1] click point; repeat for multiple points (default positive) |
+| --box | normalized [0..1] box prompt |
+| --model | Smart Select model key (default sam2.1_hiera_small) |
+| --wait | wait for the mask result (default unless --no-wait is given) |
+| --no-wait | return immediately after queueing the draft request |
+| --timeout | wait timeout in seconds (default 45) |
+| --idempotency-key | send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back |
+
+scope: run · example: python trainox_cli.py seg preview 501 --point 0.42,0.43
+
+### seg refine
+
+refine an existing Smart Select draft with additional positive/negative points or a box
+
+```
+usage: trainox_cli.py seg refine [-h] [--point X,Y[:pos|neg]]
+                                 [--box X1,Y1,X2,Y2] [--replace-points]
+                                 [--wait] [--no-wait] [--timeout SECONDS]
+                                 [--key TX_KEY] [--base-url URL] [--debug]
+                                 [--json] [--idempotency-key KEY]
+                                 REQUEST_ID
+```
+
+| option | meaning |
+|---|---|
+| REQUEST_ID | previous Smart Select request id |
+| --point | normalized [0..1] refinement click (e.g. 0.4,0.5:neg); repeat for multiple points |
+| --box | updated normalized [0..1] box prompt |
+| --replace-points | replace prior prompt points instead of appending |
+| --wait | wait for the refined mask result (default unless --no-wait is given) |
+| --no-wait | return immediately after queueing the refinement |
+| --timeout | wait timeout in seconds (default 45) |
+| --idempotency-key | send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back |
+
+scope: run · example: python trainox_cli.py seg refine 77 --point 0.10,0.78:neg
+
+### seg status
+
+read status, polygons, bbox, cleanup diagnostics, and provenance of a Smart Select request
+
+```
+usage: trainox_cli.py seg status [-h] [--wait] [--timeout SECONDS]
+                                 [--key TX_KEY] [--base-url URL] [--debug]
+                                 [--json]
+                                 REQUEST_ID
+```
+
+| option | meaning |
+|---|---|
+| REQUEST_ID | Smart Select request id |
+| --wait | poll until the request reaches a terminal status |
+| --timeout | wait timeout in seconds (default 45) |
+
+scope: read · example: python trainox_cli.py seg status 77
 
 ## series
 

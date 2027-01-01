@@ -30344,6 +30344,313 @@
      "choices": null,
      "const": null,
      "default": null,
+     "dest": "request_id",
+     "flags": [],
+     "help": "succeeded Smart Select request id",
+     "metavar": "REQUEST_ID",
+     "multiple": false,
+     "nargs": null,
+     "positional": true,
+     "required": true,
+     "type": "integer"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": null,
+     "dest": "cls",
+     "flags": [
+      "--class"
+     ],
+     "help": "target class id or class name",
+     "metavar": "CLASS",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": true,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "project",
+     "flags": [
+      "-p",
+      "--project"
+     ],
+     "help": "optional project guard (name or id)",
+     "metavar": "PROJECT",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": true,
+     "default": false,
+     "dest": "create_class",
+     "flags": [
+      "--create-class"
+     ],
+     "help": "create the class in the project if it does not exist",
+     "metavar": null,
+     "multiple": false,
+     "nargs": 0,
+     "positional": false,
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": null,
+     "dest": "labels_version",
+     "flags": [
+      "--labels-version"
+     ],
+     "help": "optional optimistic concurrency guard (X-Labels-Version)",
+     "metavar": "V",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "idempotency_key",
+     "flags": [
+      "--idempotency-key"
+     ],
+     "help": "send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back",
+     "metavar": "KEY",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "docs": {
+    "agent": "cli/AGENT.md#seg",
+    "api": [
+     "/guide/api/#interactive-seg-requests",
+     "/guide/api/#projects"
+    ],
+    "cli": "/guide/cli/#cli-seg-assign",
+    "errors": "/guide/errors/"
+   },
+   "error_codes": [
+    "already_committed",
+    "bad_box",
+    "bad_coordinates",
+    "bad_has",
+    "bad_image_id",
+    "bad_previous_request",
+    "bad_prompt",
+    "bad_request",
+    "bad_threshold",
+    "class_in_use",
+    "class_not_found",
+    "dataset_not_empty",
+    "empty_mask",
+    "heldout_bulk_approve",
+    "heldout_delete_confirm",
+    "heldout_move_confirm",
+    "image_dataset_mismatch",
+    "image_project_mismatch",
+    "images_deleting",
+    "missing_class",
+    "not_found",
+    "project_deleting",
+    "request_discarded",
+    "request_image_mismatch",
+    "request_not_ready",
+    "storage_quota_exceeded",
+    "task_mismatch",
+    "too_many_points",
+    "trained_model_unavailable",
+    "unreadable_image",
+    "unsupported_model_key"
+   ],
+   "example": "python trainox_cli.py seg assign 77 --class 12",
+   "exit_codes": [
+    0,
+    1,
+    2,
+    5,
+    6,
+    7
+   ],
+   "help": "commit a succeeded Smart Select draft to ground-truth Label rows (never auto-approves)",
+   "library": [
+    "find_project",
+    "projects",
+    "resolve_project",
+    "seg_assign",
+    "upload_folder"
+   ],
+   "mcp": {
+    "expose": true,
+    "input_schema": {
+     "additionalProperties": false,
+     "properties": {
+      "cls": {
+       "description": "target class id or class name",
+       "type": "string"
+      },
+      "create_class": {
+       "description": "create the class in the project if it does not exist",
+       "type": "boolean"
+      },
+      "idempotency_key": {
+       "description": "send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back",
+       "type": "string"
+      },
+      "labels_version": {
+       "description": "optional optimistic concurrency guard (X-Labels-Version)",
+       "type": "integer"
+      },
+      "project": {
+       "description": "optional project guard (name or id)",
+       "type": "string"
+      },
+      "request_id": {
+       "description": "succeeded Smart Select request id",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "request_id",
+      "cls"
+     ],
+     "type": "object"
+    },
+    "tool": "trainox_seg_assign"
+   },
+   "name": "seg assign",
+   "noun": "seg",
+   "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
+   "routes": [
+    {
+     "group": "interactive-seg-requests",
+     "method": "POST",
+     "path": "/api/v1/interactive-seg-requests/<id>/assign-label/",
+     "scope": "write"
+    },
+    {
+     "group": "projects",
+     "method": "GET",
+     "path": "/api/v1/projects/",
+     "scope": "read"
+    }
+   ],
+   "scope": "write",
+   "usage": "trainox_cli.py seg assign [-h] --class CLASS [-p PROJECT]\n                                 [--create-class] [--labels-version V]\n                                 [--key TX_KEY] [--base-url URL] [--debug]\n                                 [--json] [--idempotency-key KEY]\n                                 REQUEST_ID",
+   "verb": "assign"
+  },
+  {
+   "args": [
+    {
+     "choices": null,
+     "const": null,
+     "default": null,
+     "dest": "request_id",
+     "flags": [],
+     "help": "Smart Select request id to cancel or discard",
+     "metavar": "REQUEST_ID",
+     "multiple": false,
+     "nargs": null,
+     "positional": true,
+     "required": true,
+     "type": "integer"
+    }
+   ],
+   "docs": {
+    "agent": "cli/AGENT.md#seg",
+    "api": [
+     "/guide/api/#interactive-seg-requests"
+    ],
+    "cli": "/guide/cli/#cli-seg-discard",
+    "errors": "/guide/errors/"
+   },
+   "error_codes": [
+    "already_committed",
+    "bad_box",
+    "bad_coordinates",
+    "bad_image_id",
+    "bad_previous_request",
+    "bad_prompt",
+    "class_not_found",
+    "empty_mask",
+    "image_dataset_mismatch",
+    "image_project_mismatch",
+    "images_deleting",
+    "missing_class",
+    "not_found",
+    "project_deleting",
+    "request_discarded",
+    "request_image_mismatch",
+    "request_not_ready",
+    "too_many_points",
+    "unsupported_model_key"
+   ],
+   "example": "python trainox_cli.py seg discard 77",
+   "exit_codes": [
+    0,
+    1,
+    2,
+    5,
+    6,
+    7
+   ],
+   "help": "cancel an active Smart Select request or discard an uncommitted draft",
+   "library": [
+    "seg_discard"
+   ],
+   "mcp": {
+    "expose": true,
+    "input_schema": {
+     "additionalProperties": false,
+     "properties": {
+      "request_id": {
+       "description": "Smart Select request id to cancel or discard",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "request_id"
+     ],
+     "type": "object"
+    },
+    "tool": "trainox_seg_discard"
+   },
+   "name": "seg discard",
+   "noun": "seg",
+   "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
+   "routes": [
+    {
+     "group": "interactive-seg-requests",
+     "method": "POST",
+     "path": "/api/v1/interactive-seg-requests/<id>/discard/",
+     "scope": "write"
+    }
+   ],
+   "scope": "write",
+   "usage": "trainox_cli.py seg discard [-h] [--key TX_KEY] [--base-url URL]\n                                  [--debug] [--json]\n                                  REQUEST_ID",
+   "verb": "discard"
+  },
+  {
+   "args": [
+    {
+     "choices": null,
+     "const": null,
+     "default": null,
      "dest": "image_id",
      "flags": [],
      "help": "",
@@ -30468,6 +30775,701 @@
    "scope": "read",
    "usage": "trainox_cli.py seg open [-h] [--open] [--app-url URL] [--key TX_KEY]\n                               [--base-url URL] [--debug] [--json]\n                               IMAGE_ID",
    "verb": "open"
+  },
+  {
+   "args": [
+    {
+     "choices": null,
+     "const": null,
+     "default": null,
+     "dest": "image_id",
+     "flags": [],
+     "help": "target picture id",
+     "metavar": "IMAGE_ID",
+     "multiple": false,
+     "nargs": null,
+     "positional": true,
+     "required": true,
+     "type": "integer"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "project",
+     "flags": [
+      "-p",
+      "--project"
+     ],
+     "help": "optional project guard (name or id)",
+     "metavar": "PROJECT",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "dataset",
+     "flags": [
+      "-d",
+      "--dataset"
+     ],
+     "help": "optional dataset guard (name or id)",
+     "metavar": "DATASET",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "[]",
+     "dest": "point",
+     "flags": [
+      "--point"
+     ],
+     "help": "normalized [0..1] click point; repeat for multiple points (default positive)",
+     "metavar": "X,Y[:pos|neg]",
+     "multiple": true,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "box",
+     "flags": [
+      "--box"
+     ],
+     "help": "normalized [0..1] box prompt",
+     "metavar": "X1,Y1,X2,Y2",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "sam2.1_hiera_small",
+     "dest": "model",
+     "flags": [
+      "--model"
+     ],
+     "help": "Smart Select model key (default sam2.1_hiera_small)",
+     "metavar": "MODEL_KEY",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": true,
+     "default": false,
+     "dest": "wait",
+     "flags": [
+      "--wait"
+     ],
+     "help": "wait for the mask result (default unless --no-wait is given)",
+     "metavar": null,
+     "multiple": false,
+     "nargs": 0,
+     "positional": false,
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "choices": null,
+     "const": true,
+     "default": false,
+     "dest": "no_wait",
+     "flags": [
+      "--no-wait"
+     ],
+     "help": "return immediately after queueing the draft request",
+     "metavar": null,
+     "multiple": false,
+     "nargs": 0,
+     "positional": false,
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": 45.0,
+     "dest": "timeout",
+     "flags": [
+      "--timeout"
+     ],
+     "help": "wait timeout in seconds (default 45)",
+     "metavar": "SECONDS",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "number"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "idempotency_key",
+     "flags": [
+      "--idempotency-key"
+     ],
+     "help": "send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back",
+     "metavar": "KEY",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "docs": {
+    "agent": "cli/AGENT.md#seg",
+    "api": [
+     "/guide/api/#interactive-seg-requests",
+     "/guide/api/#projects"
+    ],
+    "cli": "/guide/cli/#cli-seg-preview",
+    "errors": "/guide/errors/"
+   },
+   "error_codes": [
+    "already_committed",
+    "bad_box",
+    "bad_coordinates",
+    "bad_has",
+    "bad_image_id",
+    "bad_previous_request",
+    "bad_prompt",
+    "bad_request",
+    "bad_threshold",
+    "class_in_use",
+    "class_not_found",
+    "dataset_not_empty",
+    "empty_mask",
+    "heldout_bulk_approve",
+    "heldout_delete_confirm",
+    "heldout_move_confirm",
+    "image_dataset_mismatch",
+    "image_project_mismatch",
+    "images_deleting",
+    "missing_class",
+    "not_found",
+    "project_deleting",
+    "request_discarded",
+    "request_image_mismatch",
+    "request_not_ready",
+    "storage_quota_exceeded",
+    "task_mismatch",
+    "too_many_points",
+    "trained_model_unavailable",
+    "unreadable_image",
+    "unsupported_model_key"
+   ],
+   "example": "python trainox_cli.py seg preview 501 --point 0.42,0.43",
+   "exit_codes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "help": "run a SAM 2.1 Smart Select draft preview on one image (never writes Label rows)",
+   "library": [
+    "find_project",
+    "projects",
+    "resolve_project",
+    "seg_preview",
+    "seg_refine",
+    "seg_status",
+    "upload_folder",
+    "wait_for_seg_request"
+   ],
+   "mcp": {
+    "expose": true,
+    "input_schema": {
+     "additionalProperties": false,
+     "properties": {
+      "box": {
+       "description": "normalized [0..1] box prompt",
+       "type": "string"
+      },
+      "dataset": {
+       "description": "optional dataset guard (name or id)",
+       "type": "string"
+      },
+      "idempotency_key": {
+       "description": "send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back",
+       "type": "string"
+      },
+      "image_id": {
+       "description": "target picture id",
+       "type": "integer"
+      },
+      "model": {
+       "default": "sam2.1_hiera_small",
+       "description": "Smart Select model key (default sam2.1_hiera_small)",
+       "type": "string"
+      },
+      "no_wait": {
+       "description": "return immediately after queueing the draft request",
+       "type": "boolean"
+      },
+      "point": {
+       "default": "[]",
+       "description": "normalized [0..1] click point; repeat for multiple points (default positive)",
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "project": {
+       "description": "optional project guard (name or id)",
+       "type": "string"
+      },
+      "timeout": {
+       "default": 45.0,
+       "description": "wait timeout in seconds (default 45)",
+       "type": "number"
+      },
+      "wait": {
+       "description": "wait for the mask result (default unless --no-wait is given)",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "image_id"
+     ],
+     "type": "object"
+    },
+    "tool": "trainox_seg_preview"
+   },
+   "name": "seg preview",
+   "noun": "seg",
+   "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
+   "routes": [
+    {
+     "group": "interactive-seg-requests",
+     "method": "POST",
+     "path": "/api/v1/interactive-seg-requests/",
+     "scope": "run"
+    },
+    {
+     "group": "interactive-seg-requests",
+     "method": "GET",
+     "path": "/api/v1/interactive-seg-requests/<id>/",
+     "scope": "read"
+    },
+    {
+     "group": "projects",
+     "method": "GET",
+     "path": "/api/v1/projects/",
+     "scope": "read"
+    }
+   ],
+   "scope": "run",
+   "usage": "trainox_cli.py seg preview [-h] [-p PROJECT] [-d DATASET]\n                                  [--point X,Y[:pos|neg]] [--box X1,Y1,X2,Y2]\n                                  [--model MODEL_KEY] [--wait] [--no-wait]\n                                  [--timeout SECONDS] [--key TX_KEY]\n                                  [--base-url URL] [--debug] [--json]\n                                  [--idempotency-key KEY]\n                                  IMAGE_ID",
+   "verb": "preview"
+  },
+  {
+   "args": [
+    {
+     "choices": null,
+     "const": null,
+     "default": null,
+     "dest": "request_id",
+     "flags": [],
+     "help": "previous Smart Select request id",
+     "metavar": "REQUEST_ID",
+     "multiple": false,
+     "nargs": null,
+     "positional": true,
+     "required": true,
+     "type": "integer"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "[]",
+     "dest": "point",
+     "flags": [
+      "--point"
+     ],
+     "help": "normalized [0..1] refinement click (e.g. 0.4,0.5:neg); repeat for multiple points",
+     "metavar": "X,Y[:pos|neg]",
+     "multiple": true,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "box",
+     "flags": [
+      "--box"
+     ],
+     "help": "updated normalized [0..1] box prompt",
+     "metavar": "X1,Y1,X2,Y2",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    },
+    {
+     "choices": null,
+     "const": true,
+     "default": false,
+     "dest": "replace_points",
+     "flags": [
+      "--replace-points"
+     ],
+     "help": "replace prior prompt points instead of appending",
+     "metavar": null,
+     "multiple": false,
+     "nargs": 0,
+     "positional": false,
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "choices": null,
+     "const": true,
+     "default": false,
+     "dest": "wait",
+     "flags": [
+      "--wait"
+     ],
+     "help": "wait for the refined mask result (default unless --no-wait is given)",
+     "metavar": null,
+     "multiple": false,
+     "nargs": 0,
+     "positional": false,
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "choices": null,
+     "const": true,
+     "default": false,
+     "dest": "no_wait",
+     "flags": [
+      "--no-wait"
+     ],
+     "help": "return immediately after queueing the refinement",
+     "metavar": null,
+     "multiple": false,
+     "nargs": 0,
+     "positional": false,
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": 45.0,
+     "dest": "timeout",
+     "flags": [
+      "--timeout"
+     ],
+     "help": "wait timeout in seconds (default 45)",
+     "metavar": "SECONDS",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "number"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": "",
+     "dest": "idempotency_key",
+     "flags": [
+      "--idempotency-key"
+     ],
+     "help": "send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back",
+     "metavar": "KEY",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "docs": {
+    "agent": "cli/AGENT.md#seg",
+    "api": [
+     "/guide/api/#interactive-seg-requests"
+    ],
+    "cli": "/guide/cli/#cli-seg-refine",
+    "errors": "/guide/errors/"
+   },
+   "error_codes": [
+    "already_committed",
+    "bad_box",
+    "bad_coordinates",
+    "bad_image_id",
+    "bad_previous_request",
+    "bad_prompt",
+    "class_not_found",
+    "empty_mask",
+    "image_dataset_mismatch",
+    "image_project_mismatch",
+    "images_deleting",
+    "missing_class",
+    "not_found",
+    "project_deleting",
+    "request_discarded",
+    "request_image_mismatch",
+    "request_not_ready",
+    "too_many_points",
+    "unsupported_model_key"
+   ],
+   "example": "python trainox_cli.py seg refine 77 --point 0.10,0.78:neg",
+   "exit_codes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "help": "refine an existing Smart Select draft with additional positive/negative points or a box",
+   "library": [
+    "seg_preview",
+    "seg_refine",
+    "seg_status",
+    "wait_for_seg_request"
+   ],
+   "mcp": {
+    "expose": true,
+    "input_schema": {
+     "additionalProperties": false,
+     "properties": {
+      "box": {
+       "description": "updated normalized [0..1] box prompt",
+       "type": "string"
+      },
+      "idempotency_key": {
+       "description": "send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back",
+       "type": "string"
+      },
+      "no_wait": {
+       "description": "return immediately after queueing the refinement",
+       "type": "boolean"
+      },
+      "point": {
+       "default": "[]",
+       "description": "normalized [0..1] refinement click (e.g. 0.4,0.5:neg); repeat for multiple points",
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "replace_points": {
+       "description": "replace prior prompt points instead of appending",
+       "type": "boolean"
+      },
+      "request_id": {
+       "description": "previous Smart Select request id",
+       "type": "integer"
+      },
+      "timeout": {
+       "default": 45.0,
+       "description": "wait timeout in seconds (default 45)",
+       "type": "number"
+      },
+      "wait": {
+       "description": "wait for the refined mask result (default unless --no-wait is given)",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "request_id"
+     ],
+     "type": "object"
+    },
+    "tool": "trainox_seg_refine"
+   },
+   "name": "seg refine",
+   "noun": "seg",
+   "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
+   "routes": [
+    {
+     "group": "interactive-seg-requests",
+     "method": "POST",
+     "path": "/api/v1/interactive-seg-requests/",
+     "scope": "run"
+    },
+    {
+     "group": "interactive-seg-requests",
+     "method": "GET",
+     "path": "/api/v1/interactive-seg-requests/<id>/",
+     "scope": "read"
+    }
+   ],
+   "scope": "run",
+   "usage": "trainox_cli.py seg refine [-h] [--point X,Y[:pos|neg]]\n                                 [--box X1,Y1,X2,Y2] [--replace-points]\n                                 [--wait] [--no-wait] [--timeout SECONDS]\n                                 [--key TX_KEY] [--base-url URL] [--debug]\n                                 [--json] [--idempotency-key KEY]\n                                 REQUEST_ID",
+   "verb": "refine"
+  },
+  {
+   "args": [
+    {
+     "choices": null,
+     "const": null,
+     "default": null,
+     "dest": "request_id",
+     "flags": [],
+     "help": "Smart Select request id",
+     "metavar": "REQUEST_ID",
+     "multiple": false,
+     "nargs": null,
+     "positional": true,
+     "required": true,
+     "type": "integer"
+    },
+    {
+     "choices": null,
+     "const": true,
+     "default": false,
+     "dest": "wait",
+     "flags": [
+      "--wait"
+     ],
+     "help": "poll until the request reaches a terminal status",
+     "metavar": null,
+     "multiple": false,
+     "nargs": 0,
+     "positional": false,
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "choices": null,
+     "const": null,
+     "default": 45.0,
+     "dest": "timeout",
+     "flags": [
+      "--timeout"
+     ],
+     "help": "wait timeout in seconds (default 45)",
+     "metavar": "SECONDS",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "number"
+    }
+   ],
+   "docs": {
+    "agent": "cli/AGENT.md#seg",
+    "api": [
+     "/guide/api/#interactive-seg-requests"
+    ],
+    "cli": "/guide/cli/#cli-seg-status",
+    "errors": "/guide/errors/"
+   },
+   "error_codes": [
+    "already_committed",
+    "bad_box",
+    "bad_coordinates",
+    "bad_image_id",
+    "bad_previous_request",
+    "bad_prompt",
+    "class_not_found",
+    "empty_mask",
+    "image_dataset_mismatch",
+    "image_project_mismatch",
+    "images_deleting",
+    "missing_class",
+    "not_found",
+    "project_deleting",
+    "request_discarded",
+    "request_image_mismatch",
+    "request_not_ready",
+    "too_many_points",
+    "unsupported_model_key"
+   ],
+   "example": "python trainox_cli.py seg status 77",
+   "exit_codes": [
+    0,
+    1,
+    2,
+    5,
+    6,
+    7
+   ],
+   "help": "read status, polygons, bbox, cleanup diagnostics, and provenance of a Smart Select request",
+   "library": [
+    "seg_preview",
+    "seg_refine",
+    "seg_status",
+    "wait_for_seg_request"
+   ],
+   "mcp": {
+    "expose": true,
+    "input_schema": {
+     "additionalProperties": false,
+     "properties": {
+      "request_id": {
+       "description": "Smart Select request id",
+       "type": "integer"
+      },
+      "timeout": {
+       "default": 45.0,
+       "description": "wait timeout in seconds (default 45)",
+       "type": "number"
+      },
+      "wait": {
+       "description": "poll until the request reaches a terminal status",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "request_id"
+     ],
+     "type": "object"
+    },
+    "tool": "trainox_seg_status"
+   },
+   "name": "seg status",
+   "noun": "seg",
+   "outputs": "one JSON document on stdout with --json (the answer, or {\"error\": {code, message, hint, next_action, status}})",
+   "routes": [
+    {
+     "group": "interactive-seg-requests",
+     "method": "GET",
+     "path": "/api/v1/interactive-seg-requests/<id>/",
+     "scope": "read"
+    }
+   ],
+   "scope": "read",
+   "usage": "trainox_cli.py seg status [-h] [--wait] [--timeout SECONDS]\n                                 [--key TX_KEY] [--base-url URL] [--debug]\n                                 [--json]\n                                 REQUEST_ID",
+   "verb": "status"
   },
   {
    "args": [
@@ -39515,8 +40517,8 @@
   }
  ],
  "counts": {
-  "commands": 250,
-  "routes": 291,
+  "commands": 255,
+  "routes": 295,
   "routes_without_cli": 8
  },
  "exit_by_code": {
@@ -39840,6 +40842,23 @@
      "trainox_models_rights {model_id: $model, notice: true} — retrieve truthful rights, LICENSE_NOTICE.txt, and sidecar license metadata"
     ],
     "title": "Check permissive model capabilities and download a model's LICENSE_NOTICE.txt"
+   },
+   {
+    "arguments": [
+     "project",
+     "image_id",
+     "cls"
+    ],
+    "description": "Drive the same warm Apache-2.0 SAM 2.1 Smart Select lane as Seg Studio: preview and refine stay strictly draft-only (zero Label writes), and explicit commit writes ground-truth polygon labels without ever auto-approving.",
+    "name": "smart_select_mask",
+    "steps": [
+     "trainox_seg_preview {image_id: $image_id, project: $project, point: ['0.5,0.5:pos'], idempotency_key: '<preview-key>'} — creates a draft SAM 2.1 request (Scope.RUN) and waits for masks; writes zero labels",
+     "trainox_seg_status {request_id: <id>} — inspect polygons, tight bbox, cleanup.remove_not_taken, model_provenance, and next_actions (Scope.READ)",
+     "trainox_seg_refine {request_id: <id>, point: ['0.2,0.2:neg']} — append a negative refinement click (or trainox_seg_discard {request_id: <id>} to abandon the draft cleanly)",
+     "trainox_seg_assign {request_id: <refined_id>, project: $project, cls: $cls, idempotency_key: '<assign-key>'} — explicitly commits ground-truth polygon Label row(s) (Scope.WRITE); increments labels_version and never auto-approves",
+     "trainox_labels_list {image_id: $image_id} — verify the committed polygon mask alongside any pre-existing labels"
+    ],
+    "title": "Interactive SAM 2.1 Smart Select mask preview, refinement, and explicit commit"
    }
   ],
   "resources": [
@@ -39952,7 +40971,7 @@
    "command": "images filter-show",
    "tool": "trainox_images_filter_show"
   },
-  "version": "1.4.4"
+  "version": "1.4.5"
  },
  "routes_without_cli": [
   {
@@ -40028,5 +41047,5 @@
    "scope": "read"
   }
  ],
- "version": "1.4.4"
+ "version": "1.4.5"
 }

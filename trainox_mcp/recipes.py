@@ -26,6 +26,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_wait {job: <id>} — one progress notification per step; exit 3 failed, 4 cancelled",
             "trainox_download {project: $project, out: './models'} — the weights are yours",
         ],
+        "proof": ["cli/test_product_cli_v101.py"],
     },
     {
         "name": "check_the_data",
@@ -41,6 +42,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_images_filter_show again — stale: true means the check is older than the data",
             "trainox_health_refresh {project: $project} — the finding is gone, with its button and its list",
         ],
+        "proof": ["test_health_gallery_v1013.py"],
     },
     {
         "name": "auto_label_and_review",
@@ -56,6 +58,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_approve {project: $project, kind: 'label', above: 0.8, yes: true} — only the confident ones",
             "trainox_review_reject_all {project: $project, yes: true} — or clear the rest",
         ],
+        "proof": ["scripts/agent_walkthrough_v101.py", "cli/test_review_v82.py"],
     },
     {
         "name": "describe_and_find",
@@ -69,6 +72,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_wait {job: <id>} then trainox_review_pending_images {project: $project}",
             "each suggestion carries extra.rule (kept by position) and attribute_notes (colour, relative size)",
         ],
+        "proof": ["test_prompt_api_v102.py"],
     },
     {
         "name": "split_and_version",
@@ -82,6 +86,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_version_create {project: $project, name: '<name>', idempotency_key: '<id>'} — the snapshot and its label hash",
             "trainox_version_show {version_id: <id>} — counts, class order, the fingerprint recorded at training time",
         ],
+        "proof": ["test_versions_v101.py"],
     },
     {
         "name": "predict_and_fetch",
@@ -94,6 +99,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_results {job: <id>, out: './out'} — results.json, the annotated pictures or video, the CSV",
             "trainox_runs {project: $project} — every run, so a finished one can always be found again",
         ],
+        "proof": ["cli/test_predict_batch_v94.py", "test_public_api_v94.py"],
     },
     {
         "name": "export_the_dataset",
@@ -106,6 +112,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_export {project: $project, format: $format, out: './export'} — the same command with -o downloads the finished archive",
             "trainox_medical_export_coco {project: $project, out: 'labels.json'} — COCO with provenance, for a medical project",
         ],
+        "proof": ["cli/test_product_cli_v101.py", "test_examples_v75.py"],
     },
     {
         "name": "share_a_project",
@@ -121,6 +128,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_members_role {project: $project, user_id: <id>, role: 'admin', confirm_admin: true} — only the owner grants admin",
             "trainox_audit_list {project: $project} — who changed what, append-only",
         ],
+        "proof": ["test_team_audit_v1011.py"],
     },
     {
         "name": "medical_import",
@@ -135,6 +143,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_medical_imports {verb: 'report', id: <n>, project: $project} — what was dropped, hashed UIDs, counts",
             "trainox_medical_imports {verb: 'release', id: <n>, project: $project} — the pictures join the dataset",
         ],
+        "proof": ["test_medical_dicom_v96.py", "cli/test_docs_v83.py"],
     },
     {
         "name": "label_a_ct_volume",
@@ -152,6 +161,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_series_finding {series_id: $series, project: $project, cls: '<class>', value: 'yes'} and trainox_series_review {series_id: $series, project: $project, status: 'approved'}",
             "trainox_export {project: $project, format: 'nifti_masks'} — one NIfTI per class per series, with the import's own affine (or dicom_seg)",
         ],
+        "proof": ["test_series_3d_v102.py", "test_propagate_v102.py", "test_export_masks_v102.py"],
     },
     {
         "name": "write_the_methods_section",
@@ -165,6 +175,7 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_pack_download {model_id: $model, out: 'pack.zip'} — pack.json, methods.md, citation.bib, datasheet.md",
             "trainox_pack_verify {model_id: $model, file: 'pack.json'} — before you submit, and again after review: `self_hash` catches an edited file, `recomputed.label_hash` catches a box/mask/class/confirmed-empty edit after the version was frozen",
         ],
+        "proof": ["test_pack_v102.py"],
     },
     {
         "name": "reader_agreement_gold",
@@ -185,6 +196,7 @@ RECIPES: List[Dict[str, Any]] = [
             "per disagreement: trainox_readers_image {set_id: $set, project: $project, image: <id>} — every reader's boxes side by side — then trainox_readers_adjudicate {set_id: $set, project: $project, image: <id>, from_reader: <position>} (or waive: true)",
             "trainox_readers_promote_test {set_id: $set, project: $project, dataset: 'test', confirm: true} — the gold pictures become the test-split candidate (the held-out confirm applies)",
         ],
+        "proof": ["test_readers_v102.py"],
     },
     {
         "name": "troubleshoot",
@@ -198,6 +210,7 @@ RECIPES: List[Dict[str, Any]] = [
             "retry with the SAME idempotency_key after a timeout: you get the first answer back, never a second charge",
             "trainox_cancel {job_id: <id>, yes: true} — a job that should not finish",
         ],
+        "proof": ["cli/test_discipline_v102.py"],
     },
     {
         "name": "connect_your_pacs",
@@ -221,6 +234,7 @@ RECIPES: List[Dict[str, Any]] = [
             "read the report, then release the pictures into the dataset (the same two-step every upload follows)",
             "trainox_source_recheck {source_id: <id>, project: $project} — later: what is NEW on the PACS since this look",
         ],
+        "proof": ["test_sources_v102.py"],
     },
     {
         "name": "check_model_rights",
@@ -235,6 +249,25 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_models {project: $project} — list trained models in the project and check weights_format",
             "trainox_models_rights {model_id: $model, notice: true} — retrieve truthful rights, LICENSE_NOTICE.txt, and sidecar license metadata",
         ],
+        "proof": ["test_v130a_permissive_foundation.py"],
+    },
+    {
+        "name": "smart_select_mask",
+        "title": "Interactive SAM 2.1 Smart Select mask preview, refinement, and explicit commit",
+        "description": "Drive the same warm Apache-2.0 SAM 2.1 Smart Select lane as Seg Studio: preview and refine stay strictly draft-only (zero Label writes), and explicit commit writes ground-truth polygon labels without ever auto-approving.",
+        "arguments": [
+            {"name": "project", "description": "the project name or id", "required": True},
+            {"name": "image_id", "description": "target picture id", "required": True},
+            {"name": "cls", "description": "class name or id to assign", "required": True},
+        ],
+        "steps": [
+            "trainox_seg_preview {image_id: $image_id, project: $project, point: ['0.5,0.5:pos'], idempotency_key: '<preview-key>'} — creates a draft SAM 2.1 request (Scope.RUN) and waits for masks; writes zero labels",
+            "trainox_seg_status {request_id: <id>} — inspect polygons, tight bbox, cleanup.remove_not_taken, model_provenance, and next_actions (Scope.READ)",
+            "trainox_seg_refine {request_id: <id>, point: ['0.2,0.2:neg']} — append a negative refinement click (or trainox_seg_discard {request_id: <id>} to abandon the draft cleanly)",
+            "trainox_seg_assign {request_id: <refined_id>, project: $project, cls: $cls, idempotency_key: '<assign-key>'} — explicitly commits ground-truth polygon Label row(s) (Scope.WRITE); increments labels_version and never auto-approves",
+            "trainox_labels_list {image_id: $image_id} — verify the committed polygon mask alongside any pre-existing labels",
+        ],
+        "proof": ["test_smart_select_mcp_g28.py"],
     },
 ]
 

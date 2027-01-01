@@ -2,7 +2,7 @@
 
 Every command on the command line is a tool, generated from the same table.
 
-The MCP server gives an agent the same 248 commands as the command line, as tools — plus two ergonomics meta-tools (`trainox_tools_search` and `trainox_cli_call`) and five `--toolset` profiles so agents do not bloat their context window. It is generated from the one command table, so a tool's name, its arguments, its errors and its exit codes are the command's: nothing is written twice and nothing can drift. A tool call runs the command in a child process and gives the agent back the one JSON document that command prints.
+The MCP server gives an agent the same 253 commands as the command line, as tools — plus two ergonomics meta-tools (`trainox_tools_search` and `trainox_cli_call`) and five `--toolset` profiles so agents do not bloat their context window. It is generated from the one command table, so a tool's name, its arguments, its errors and its exit codes are the command's: nothing is written twice and nothing can drift. A tool call runs the command in a child process and gives the agent back the one JSON document that command prints.
 
 ## Install it
 
@@ -25,7 +25,7 @@ pip install trainox-mcp
 pipx install git+https://github.com/trainox-ai/trainox.git
 ```
 
-From the source files instead (or standalone via `curl -O https://trainox.ai/cli/trainox.py` and `curl -O https://trainox.ai/cli/trainox_cli.py` with the `trainox_mcp` folder beside them): `python -m trainox_mcp` works from that folder with nothing installed. `trainox <command>` and `python trainox_cli.py <command>` are the same program, so every example on https://trainox.ai/guide/cli/ works either way.
+From the source files instead (or standalone via `curl -O https://trainox.ai/cli/trainox.py` and `curl -O https://trainox.ai/cli/trainox_cli.py` with the `trainox_mcp` folder beside them): `python -m trainox_mcp` works from that folder with nothing installed. `trainox <command>` and `python trainox_cli.py <command>` are the same program, so every example on http://localhost/guide/cli/ works either way.
 
 ## Toolset profiles, meta-tools and annotations
 
@@ -37,7 +37,7 @@ Choose how many tools to load into the agent's context with `--toolset <profile>
 | core | ~44 end-to-end vision workflow tools (upload, labels, review, split, versions, auto-label/seg, active learning, train, eval, predict, export, download) + 2 meta-tools | Standard detection, segmentation, and classification projects |
 | readonly | All read-only catalog tools (`scope == read`) + `trainox_tools_search` & read-only `trainox_cli_call` | Pairs with a `read`-scoped API key for auditing and reporting |
 | medical | Essential tools + RUO volumetric/2.5D tools (`medical`, `series`, `masks`, `readers`, `pack`, `datasheet`, `split`, `version`, `train`, `eval`, `export`) | Research Use Only (RUO) DICOM / NIfTI medical imaging workflows |
-| full | All 248 catalog tools + `trainox_tools_search` & `trainox_cli_call` (default when omitted) | Backward-compatible full catalog |
+| full | All 253 catalog tools + `trainox_tools_search` & `trainox_cli_call` (default when omitted) | Backward-compatible full catalog |
 
 - `trainox_tools_search`: local, zero-network search over the entire catalog by `query`, `domain`, or `scope` (`limit` 1..50). Annotated `readOnlyHint: true`, `openWorldHint: false`.
 - `trainox_cli_call`: controlled escape hatch to invoke any catalog command by `tool` (or `command`) + validated JSON `arguments` without loading all schemas. Under `readonly`, non-read calls fail locally with `profile_readonly`; under `essential`, `write`/`run` calls require `confirm_mutation: true` (`confirmation_required`).
@@ -96,7 +96,7 @@ Anything that can take more than about a second is a job. Start it with no_wait 
 
 ## Errors an agent can act on
 
-A failed call comes back as an error result carrying the same body as the API and the command line — {"error": {code, message, hint, next_action, status}} — plus the exit code, what that code means, and whether to retry. Every code is listed at https://trainox.ai/guide/errors/. Arguments that do not match a tool's schema are refused before anything runs (bad_input, exit 2), and a number where the command takes text (or the other way round) is converted rather than refused.
+A failed call comes back as an error result carrying the same body as the API and the command line — {"error": {code, message, hint, next_action, status}} — plus the exit code, what that code means, and whether to retry. Every code is listed at http://localhost/guide/errors/. Arguments that do not match a tool's schema are refused before anything runs (bad_input, exit 2), and a number where the command takes text (or the other way round) is converted rather than refused.
 
 | exit | meaning | retry? |
 |---|---|---|
@@ -144,8 +144,9 @@ Four first-class offline resources (`trainox://quickstart`, `trainox://models-an
 | troubleshoot | 5 | — | the order of checks when a call fails: reachability, the key, the job, the code. |
 | connect_your_pacs | 9 | project, pacs_url | A DICOMweb server (Orthanc, dcm4chee) connected read-only; one series fetched and pushed through the SAME medical import an upload gets — whitelist de-identification, the report, your release. The secret lives in your environment, is sealed at rest, and is never answered back. |
 | check_model_rights | 3 | project, model | Inspect the approved 100% permissive catalog (Apache-2.0 / BSD-3-Clause / MIT, zero Objects365) and verify an individual trained model's commercial, RUO, phone-demo, and attribution rights before embedding or publishing. |
+| smart_select_mask | 5 | project, image_id, cls | Drive the same warm Apache-2.0 SAM 2.1 Smart Select lane as Seg Studio: preview and refine stay strictly draft-only (zero Label writes), and explicit commit writes ground-truth polygon labels without ever auto-approving. |
 
-The same 15 recipes, written out step by step, are at https://trainox.ai/guide/recipes/.
+The same 16 recipes, written out step by step, are at http://localhost/guide/recipes/.
 
 ## Check it yourself
 

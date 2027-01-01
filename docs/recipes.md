@@ -2,7 +2,7 @@
 
 Each one is also an MCP prompt, and each one is run by a test.
 
-15 sequences that do a whole job, each one a numbered list of commands. Every recipe is also an MCP prompt of the same name (`prompts/get`), and every one is run by a test or a walkthrough — named under each recipe — so a recipe that stops working fails the build instead of misleading an agent.
+16 sequences that do a whole job, each one a numbered list of commands. Every recipe is also an MCP prompt of the same name (`prompts/get`), and every one is run by a test or a walkthrough — named under each recipe — so a recipe that stops working fails the build instead of misleading an agent.
 
 The tool names are the MCP names; on the command line the same step is `trainox <noun> <verb>` with the same arguments (https://trainox.ai/guide/cli/ has the table). A step that starts a job is followed by `trainox_wait`, and anything that creates or spends takes an `idempotency_key`.
 
@@ -231,4 +231,18 @@ MCP prompt: check_model_rights · arguments: project, model · proved by: test_v
 1. trainox_models_capabilities {task: 'detect'} — inspect approved permissive families, tiers, licenses, and action matrix
 2. trainox_models {project: $project} — list trained models in the project and check weights_format
 3. trainox_models_rights {model_id: $model, notice: true} — retrieve truthful rights, LICENSE_NOTICE.txt, and sidecar license metadata
+```
+
+## Interactive SAM 2.1 Smart Select mask preview, refinement, and explicit commit
+
+Drive the same warm Apache-2.0 SAM 2.1 Smart Select lane as Seg Studio: preview and refine stay strictly draft-only (zero Label writes), and explicit commit writes ground-truth polygon labels without ever auto-approving.
+
+MCP prompt: smart_select_mask · arguments: project, image_id, cls · proved by: test_smart_select_mcp_g28.py
+
+```
+1. trainox_seg_preview {image_id: $image_id, project: $project, point: ['0.5,0.5:pos'], idempotency_key: '<preview-key>'} — creates a draft SAM 2.1 request (Scope.RUN) and waits for masks; writes zero labels
+2. trainox_seg_status {request_id: <id>} — inspect polygons, tight bbox, cleanup.remove_not_taken, model_provenance, and next_actions (Scope.READ)
+3. trainox_seg_refine {request_id: <id>, point: ['0.2,0.2:neg']} — append a negative refinement click (or trainox_seg_discard {request_id: <id>} to abandon the draft cleanly)
+4. trainox_seg_assign {request_id: <refined_id>, project: $project, cls: $cls, idempotency_key: '<assign-key>'} — explicitly commits ground-truth polygon Label row(s) (Scope.WRITE); increments labels_version and never auto-approves
+5. trainox_labels_list {image_id: $image_id} — verify the committed polygon mask alongside any pre-existing labels
 ```

@@ -67,6 +67,8 @@ _DESTRUCTIVE_TOKENS = frozenset({
     "delete", "purge", "revoke", "cancel", "remove", "discard", "reject",
     "untrack", "clear", "abort",
 })
+# Draft-only discard actions that never delete committed ground-truth data.
+_NON_DESTRUCTIVE_COMMANDS = frozenset({"seg discard"})
 
 
 def offline_resource_text(uri: str, catalog: Optional["Catalog"] = None) -> Optional[Tuple[str, str]]:
@@ -254,9 +256,10 @@ class Catalog:
         schema = (r.get("mcp") or {}).get("input_schema") or {}
         props = schema.get("properties") or {}
         is_read_base = r.get("scope") == "read"
-        has_mutating_flags = is_mixed_read_command(r.get("name") or "") and toolset not in ("readonly", "essential")
+        cmd_name = str(r.get("name") or "").strip()
+        has_mutating_flags = is_mixed_read_command(cmd_name) and toolset not in ("readonly", "essential")
         is_read = is_read_base and not has_mutating_flags
-        is_destructive = (not is_read_base) and (
+        is_destructive = (not is_read_base) and (cmd_name not in _NON_DESTRUCTIVE_COMMANDS) and (
             verb in DESTRUCTIVE_VERBS
             or any(tok in _DESTRUCTIVE_TOKENS for tok in verb.split("-"))
         )

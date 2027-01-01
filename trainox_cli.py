@@ -390,7 +390,8 @@ def watch(tx: Trainox, job_id: int, title: str, *, emit_result_json: bool = True
         why = job.waiting_reason if job.status == "queued" else {}
         if why and why.get("code") != state["why"]:
             state["why"] = why.get("code") or ""
-            sys.stdout.write("\r" + " " * len(state["line"]) + "\r")
+            if not JSON_MODE and state["line"]:
+                sys.stdout.write("\r" + " " * len(state["line"]) + "\r")
             say(f"  waiting: {why.get('message') or ''} (code: {why.get('code')})")
             state["line"] = ""
         live = job.liveness
@@ -398,7 +399,8 @@ def watch(tx: Trainox, job_id: int, title: str, *, emit_result_json: bool = True
             return ""
         quiet = live["seconds_since_heartbeat"] > no_signal
         if quiet and not state["silent"]:
-            sys.stdout.write("\r" + " " * len(state["line"]) + "\r")
+            if not JSON_MODE and state["line"]:
+                sys.stdout.write("\r" + " " * len(state["line"]) + "\r")
             warn(f"  no signal for {int(live['seconds_since_heartbeat'])} s — the worker may be stuck. "
                  f"Stop it with:  python trainox_cli.py cancel {job_id}")
             state["line"] = ""
@@ -435,7 +437,9 @@ def watch(tx: Trainox, job_id: int, title: str, *, emit_result_json: bool = True
             state["step"] = step
             say(f"  {job.progress:>3}%  {job.status}  {job.message or ''}".rstrip())
 
-    show = (lambda _job: None) if JSON_MODE else (redraw if live_output() else log)
+    # V102 P3.4 — under --json, `log` writes progress lines via `say()` to stderr so MCP `pump_stderr` emits
+    # progress notifications while stdout remains strictly one pure JSON document.
+    show = redraw if (live_output() and not JSON_MODE) else log
 
     try:
         # V102 P3.4 — TRAINOX_POLL_SECONDS lets a test or an agent poll faster than the default 10 s (1 at least)
@@ -4096,6 +4100,233 @@ def cmd_studio(args) -> int:
     return OK
 
 
+def _parse_cli_seg_points(raw_list) -> Optional[list]:
+    """Parse repeatable `--point X,Y[:pos|neg]` flags into normalized `{x, y, positive}` dicts."""
+    import math
+
+    out = []
+    for raw in raw_list or []:
+        s = str(raw or "").strip()
+        if not s:
+            continue
+        positive = True
+        if ":" in s:
+            coord_part, sign_part = s.rsplit(":", 1)
+            tag = sign_part.strip().lower()
+            if tag in ("pos", "positive", "1", "true", "+"):
+                positive = True
+            elif tag in ("neg", "negative", "0", "false", "-"):
+                positive = False
+            else:
+                return None
+        else:
+            coord_part = s
+        parts = [p.strip() for p in coord_part.split(",")]
+        if len(parts) != 2:
+            return None
+        try:
+            x, y = float(parts[0]), float(parts[1])
+        except ValueError:
+            return None
+        if math.isnan(x) or math.isinf(x) or math.isnan(y) or math.isinf(y) or not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
+            return None
+        out.append({"x": x, "y": y, "positive": positive})
+    return out
+
+
+def _parse_cli_seg_box(raw: str) -> Optional[dict]:
+    """Parse `--box X1,Y1,X2,Y2` into `{x1, y1, x2, y2}` in [0.0, 1.0]."""
+    import math
+
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    parts = [p.strip() for p in s.split(",")]
+    if len(parts) != 4:
+        return False  # sentinel for malformed
+    try:
+        x1, y1, x2, y2 = (float(p) for p in parts)
+    except ValueError:
+        return False
+    if any(math.isnan(v) or math.isinf(v) or not (0.0 <= v <= 1.0) for v in (x1, y1, x2, y2)):
+        return False
+    if x2 <= x1 or y2 <= y1:
+        return False
+    return {"x1": x1, "y1": y1, "x2": x2, "y2": y2}
+
+
+def _print_seg_request(res: dict) -> None:
+    st = res.get("status", "?")
+    say(f"Smart Select request #{res.get('id', '?')}  [{st}]  image #{res.get('image_id') or res.get('image')}")
+    row("draft", "yes (no labels written)" if res.get("draft") else ("committed" if res.get("committed") else "discarded"))
+    polys = res.get("polygons") or []
+    row("polygons", len(polys))
+    if res.get("score") is not None:
+        row("score", f"{float(res['score']):.3f}")
+    cleanup = res.get("cleanup") or {}
+    if cleanup.get("remove_not_taken"):
+        warn(f"Warning: {cleanup.get('warning') or 'a negative click is still inside the mask.'}")
+    if res.get("committed_label_ids"):
+        row("labels", ", ".join(str(x) for x in res["committed_label_ids"]))
+
+
+def cmd_seg_preview(args) -> int:
+    """`seg preview` — create a SAM 2.1 Smart Select draft preview (Scope.RUN; never writes Label rows)."""
+    pts = _parse_cli_seg_points(getattr(args, "point", None) or [])
+    if pts is None:
+        if local_refusal("bad_coordinates", "Each --point must be X,Y or X,Y:pos|neg with coordinates in [0.0, 1.0].",
+                         "Example: --point 0.42,0.43 --point 0.10,0.78:neg"):
+            return BAD_USAGE
+        warn("Invalid --point syntax. Use X,Y or X,Y:pos|neg with coordinates in [0.0, 1.0].")
+        return BAD_USAGE
+    box = _parse_cli_seg_box(getattr(args, "box", "") or "")
+    if box is False:
+        if local_refusal("bad_box", "--box must be X1,Y1,X2,Y2 with 0 <= X1 < X2 <= 1 and 0 <= Y1 < Y2 <= 1.",
+                         "Example: --box 0.1,0.2,0.7,0.8"):
+            return BAD_USAGE
+        warn("Invalid --box syntax. Use X1,Y1,X2,Y2 with 0 <= X1 < X2 <= 1 and 0 <= Y1 < Y2 <= 1.")
+        return BAD_USAGE
+    if not pts and box is None:
+        if local_refusal("bad_prompt", "Provide at least one --point X,Y or --box X1,Y1,X2,Y2.",
+                         "Example: python trainox_cli.py seg preview 501 --point 0.42,0.43"):
+            return BAD_USAGE
+        warn("Provide at least one --point X,Y or --box X1,Y1,X2,Y2.")
+        return BAD_USAGE
+
+    tx = client(args)
+    project_id = None
+    if getattr(args, "project", ""):
+        project_id = int(tx.resolve_project(args.project)["id"])
+    dataset_id = None
+    raw_ds = str(getattr(args, "dataset", "") or "").strip()
+    if raw_ds:
+        if raw_ds.isdigit():
+            dataset_id = int(raw_ds)
+        elif project_id is not None:
+            dataset_id = int(tx.resolve_dataset(project_id, raw_ds)["id"])
+        else:
+            if local_refusal("bad_usage", "Pass -p PROJECT when naming a dataset by name (or pass a numeric dataset id).",
+                             "Add -p PROJECT or use the numeric dataset id."):
+                return BAD_USAGE
+            warn("Pass -p PROJECT when naming a dataset by name.")
+            return BAD_USAGE
+
+    should_wait = not bool(getattr(args, "no_wait", False))
+    res = tx.seg_preview(
+        int(args.image_id),
+        points=pts if pts else None,
+        box=box,
+        project_id=project_id,
+        dataset_id=dataset_id,
+        model_key=str(getattr(args, "model", "") or "sam2.1_hiera_small"),
+        wait=should_wait,
+        timeout=float(getattr(args, "timeout", 45.0) or 45.0),
+        idempotency_key=_idem(args),
+    )
+    if emit_json(args, res):
+        return OK
+    _print_seg_request(res)
+    return OK
+
+
+def cmd_seg_status(args) -> int:
+    """`seg status` — inspect or wait for a Smart Select request (Scope.READ)."""
+    tx = client(args)
+    res = tx.seg_status(
+        int(args.request_id),
+        wait=bool(getattr(args, "wait", False)),
+        timeout=float(getattr(args, "timeout", 45.0) or 45.0),
+    )
+    if emit_json(args, res):
+        return OK
+    _print_seg_request(res)
+    return OK
+
+
+def cmd_seg_refine(args) -> int:
+    """`seg refine` — refine an existing Smart Select draft with new points or box (Scope.RUN)."""
+    pts = _parse_cli_seg_points(getattr(args, "point", None) or [])
+    if pts is None:
+        if local_refusal("bad_coordinates", "Each --point must be X,Y or X,Y:pos|neg with coordinates in [0.0, 1.0].",
+                         "Example: --point 0.10,0.78:neg"):
+            return BAD_USAGE
+        warn("Invalid --point syntax. Use X,Y or X,Y:pos|neg with coordinates in [0.0, 1.0].")
+        return BAD_USAGE
+    box = _parse_cli_seg_box(getattr(args, "box", "") or "")
+    if box is False:
+        if local_refusal("bad_box", "--box must be X1,Y1,X2,Y2 with 0 <= X1 < X2 <= 1 and 0 <= Y1 < Y2 <= 1.",
+                         "Example: --box 0.1,0.2,0.7,0.8"):
+            return BAD_USAGE
+        warn("Invalid --box syntax. Use X1,Y1,X2,Y2 with 0 <= X1 < X2 <= 1 and 0 <= Y1 < Y2 <= 1.")
+        return BAD_USAGE
+    if not pts and box is None:
+        if local_refusal("bad_prompt", "Refinement needs at least one --point or --box.",
+                         "Example: python trainox_cli.py seg refine 77 --point 0.10,0.78:neg"):
+            return BAD_USAGE
+        warn("Refinement needs at least one --point or --box.")
+        return BAD_USAGE
+
+    tx = client(args)
+    should_wait = not bool(getattr(args, "no_wait", False))
+    res = tx.seg_refine(
+        int(args.request_id),
+        points=pts if pts else None,
+        box=box,
+        replace_points=bool(getattr(args, "replace_points", False)),
+        wait=should_wait,
+        timeout=float(getattr(args, "timeout", 45.0) or 45.0),
+        idempotency_key=_idem(args),
+    )
+    if emit_json(args, res):
+        return OK
+    _print_seg_request(res)
+    return OK
+
+
+def cmd_seg_assign(args) -> int:
+    """`seg assign` — commit a succeeded Smart Select draft to ground-truth Label rows (Scope.WRITE)."""
+    tx = client(args)
+    project_id = None
+    if getattr(args, "project", ""):
+        project_id = int(tx.resolve_project(args.project)["id"])
+    raw_cls = str(getattr(args, "cls", "") or "").strip()
+    if not raw_cls:
+        if local_refusal("missing_class", "--class is required (class id or class name).",
+                         "Pass --class <id-or-name> (with --create-class to create a new class)."):
+            return BAD_USAGE
+        warn("--class is required.")
+        return BAD_USAGE
+    class_id = int(raw_cls) if raw_cls.isdigit() else None
+    class_name = "" if class_id is not None else raw_cls
+    res = tx.seg_assign(
+        int(args.request_id),
+        class_id=class_id,
+        class_name=class_name,
+        project_id=project_id,
+        create_class=bool(getattr(args, "create_class", False)),
+        expected_labels_version=getattr(args, "labels_version", None),
+        idempotency_key=_idem(args),
+    )
+    if emit_json(args, res):
+        return OK
+    say(f"Committed Smart Select #{res.get('request_id')} -> {res.get('masks_created', 0)} label(s) "
+        f"as '{res.get('class_name')}' (#{res.get('class_id')}) on image #{res.get('image_id')}.")
+    row("label_ids", ", ".join(str(x) for x in (res.get("label_ids") or [])))
+    row("labels_version", res.get("labels_version"))
+    row("label_status", res.get("label_status"))
+    return OK
+
+
+def cmd_seg_discard(args) -> int:
+    """`seg discard` — cancel an active Smart Select request or discard an uncommitted draft (Scope.WRITE)."""
+    tx = client(args)
+    res = tx.seg_discard(int(args.request_id))
+    if emit_json(args, res):
+        return OK
+    say(f"Discarded Smart Select draft #{res.get('id', args.request_id)} (status={res.get('status')}).")
+    return OK
+
+
 def cmd_review(args) -> int:
     """The review queue of auto-label / auto-segment: counts, approve or reject whole pictures, edit a suggestion."""
     tx = client(args)
@@ -5057,6 +5288,11 @@ COMMAND_META = {
     "labels delete": ("write", "python trainox_cli.py labels delete 9001 9002"),
     "label open": ("read", "python trainox_cli.py label open 501 --open"),
     "seg open": ("read", "python trainox_cli.py seg open 501"),
+    "seg preview": ("run", "python trainox_cli.py seg preview 501 --point 0.42,0.43"),
+    "seg status": ("read", "python trainox_cli.py seg status 77"),
+    "seg refine": ("run", "python trainox_cli.py seg refine 77 --point 0.10,0.78:neg"),
+    "seg assign": ("write", "python trainox_cli.py seg assign 77 --class 12"),
+    "seg discard": ("write", "python trainox_cli.py seg discard 77"),
     "upload": ("write", "python trainox_cli.py upload ./my-dataset -p helmets"),
     "import status": ("read", "python trainox_cli.py import status medical-12 --watch"),
     "import discard": ("write", "python trainox_cli.py import discard 712"),
@@ -8486,18 +8722,82 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(c)
     c.set_defaults(run=cmd_labels)
 
-    # label open / seg open — the studio link
-    for name, studio, what in (("label", "label", "boxes"), ("seg", "seg", "masks")):
-        g = subs.add_parser(name, help=f"open: print the {what} studio page of one picture (the part that needs a browser)")
-        add_common(g)
-        gv = g.add_subparsers(dest="verb", metavar="VERB")
-        g.set_defaults(run=lambda a, _g=g: (_g.print_help(), BAD_USAGE)[1])
-        c = gv.add_parser("open", help=f"print (and with --open, open) the {what} studio URL for a picture")
-        c.add_argument("image_id", metavar="IMAGE_ID", type=int)
-        c.add_argument("--open", action="store_true", help="also open it in the default browser")
-        c.add_argument("--app-url", default="", metavar="URL", help="the web app's origin when it is not this server (TRAINOX_APP_URL)")
-        add_common(c)
-        c.set_defaults(run=cmd_studio, studio=studio)
+    # label open — the studio link
+    g_lbl = subs.add_parser("label", help="open: print the boxes studio page of one picture (the part that needs a browser)")
+    add_common(g_lbl)
+    gv_lbl = g_lbl.add_subparsers(dest="verb", metavar="VERB")
+    g_lbl.set_defaults(run=lambda a, _g=g_lbl: (_g.print_help(), BAD_USAGE)[1])
+    c = gv_lbl.add_parser("open", help="print (and with --open, open) the boxes studio URL for a picture")
+    c.add_argument("image_id", metavar="IMAGE_ID", type=int)
+    c.add_argument("--open", action="store_true", help="also open it in the default browser")
+    c.add_argument("--app-url", default="", metavar="URL", help="the web app's origin when it is not this server (TRAINOX_APP_URL)")
+    add_common(c)
+    c.set_defaults(run=cmd_studio, studio="label")
+
+    # seg — Smart Select (SAM 2.1) interactive segmentation + studio link (G2.8 P2-06)
+    g_seg = subs.add_parser("seg", help="Smart Select (SAM 2.1) interactive masks: preview, status, refine, assign, discard, open")
+    add_common(g_seg)
+    gv_seg = g_seg.add_subparsers(dest="verb", metavar="VERB")
+    g_seg.set_defaults(run=lambda a, _g=g_seg: (_g.print_help(), BAD_USAGE)[1])
+
+    c = gv_seg.add_parser("open", help="print (and with --open, open) the masks studio URL for a picture")
+    c.add_argument("image_id", metavar="IMAGE_ID", type=int)
+    c.add_argument("--open", action="store_true", help="also open it in the default browser")
+    c.add_argument("--app-url", default="", metavar="URL", help="the web app's origin when it is not this server (TRAINOX_APP_URL)")
+    add_common(c)
+    c.set_defaults(run=cmd_studio, studio="seg")
+
+    c = gv_seg.add_parser("preview", help="run a SAM 2.1 Smart Select draft preview on one image (never writes Label rows)")
+    c.add_argument("image_id", metavar="IMAGE_ID", type=int, help="target picture id")
+    c.add_argument("-p", "--project", default="", metavar="PROJECT", help="optional project guard (name or id)")
+    c.add_argument("-d", "--dataset", default="", metavar="DATASET", help="optional dataset guard (name or id)")
+    c.add_argument("--point", action="append", default=[], metavar="X,Y[:pos|neg]",
+                   help="normalized [0..1] click point; repeat for multiple points (default positive)")
+    c.add_argument("--box", default="", metavar="X1,Y1,X2,Y2", help="normalized [0..1] box prompt")
+    c.add_argument("--model", default="sam2.1_hiera_small", metavar="MODEL_KEY",
+                   help="Smart Select model key (default sam2.1_hiera_small)")
+    c.add_argument("--wait", action="store_true", help="wait for the mask result (default unless --no-wait is given)")
+    c.add_argument("--no-wait", action="store_true", help="return immediately after queueing the draft request")
+    c.add_argument("--timeout", type=float, default=45.0, metavar="SECONDS", help="wait timeout in seconds (default 45)")
+    add_common(c)
+    add_idem(c)
+    c.set_defaults(run=cmd_seg_preview)
+
+    c = gv_seg.add_parser("status", help="read status, polygons, bbox, cleanup diagnostics, and provenance of a Smart Select request")
+    c.add_argument("request_id", metavar="REQUEST_ID", type=int, help="Smart Select request id")
+    c.add_argument("--wait", action="store_true", help="poll until the request reaches a terminal status")
+    c.add_argument("--timeout", type=float, default=45.0, metavar="SECONDS", help="wait timeout in seconds (default 45)")
+    add_common(c)
+    c.set_defaults(run=cmd_seg_status)
+
+    c = gv_seg.add_parser("refine", help="refine an existing Smart Select draft with additional positive/negative points or a box")
+    c.add_argument("request_id", metavar="REQUEST_ID", type=int, help="previous Smart Select request id")
+    c.add_argument("--point", action="append", default=[], metavar="X,Y[:pos|neg]",
+                   help="normalized [0..1] refinement click (e.g. 0.4,0.5:neg); repeat for multiple points")
+    c.add_argument("--box", default="", metavar="X1,Y1,X2,Y2", help="updated normalized [0..1] box prompt")
+    c.add_argument("--replace-points", action="store_true", help="replace prior prompt points instead of appending")
+    c.add_argument("--wait", action="store_true", help="wait for the refined mask result (default unless --no-wait is given)")
+    c.add_argument("--no-wait", action="store_true", help="return immediately after queueing the refinement")
+    c.add_argument("--timeout", type=float, default=45.0, metavar="SECONDS", help="wait timeout in seconds (default 45)")
+    add_common(c)
+    add_idem(c)
+    c.set_defaults(run=cmd_seg_refine)
+
+    c = gv_seg.add_parser("assign", help="commit a succeeded Smart Select draft to ground-truth Label rows (never auto-approves)")
+    c.add_argument("request_id", metavar="REQUEST_ID", type=int, help="succeeded Smart Select request id")
+    c.add_argument("--class", dest="cls", required=True, metavar="CLASS", help="target class id or class name")
+    c.add_argument("-p", "--project", default="", metavar="PROJECT", help="optional project guard (name or id)")
+    c.add_argument("--create-class", action="store_true", help="create the class in the project if it does not exist")
+    c.add_argument("--labels-version", type=int, default=None, metavar="V",
+                   help="optional optimistic concurrency guard (X-Labels-Version)")
+    add_common(c)
+    add_idem(c)
+    c.set_defaults(run=cmd_seg_assign)
+
+    c = gv_seg.add_parser("discard", help="cancel an active Smart Select request or discard an uncommitted draft")
+    c.add_argument("request_id", metavar="REQUEST_ID", type=int, help="Smart Select request id to cancel or discard")
+    add_common(c)
+    c.set_defaults(run=cmd_seg_discard)
 
     # review
     rv_p = subs.add_parser("review", help="the auto-label / auto-seg review queue: counts; approve / reject pictures; edit a suggestion",

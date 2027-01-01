@@ -17,7 +17,7 @@ tx.wait_for(job["id"])
 tx.download_model(tx.latest_model(project["id"])["id"], ".")  # preserves server .safetensors filename
 ```
 
-## class Trainox — 311 methods
+## class Trainox — 317 methods
 
 Everything you can do with a Trainox API key.
 
@@ -311,6 +311,12 @@ Everything you can do with a Trainox API key.
 | update_suggestion(suggestion_id: int, kind: str='label', **fields) -> dict | Edit a pending suggestion before approving it (geometry or class), as the review page does. |
 | image(image_id: int) -> dict | One picture's row: dataset, project, file name, size, labels count. |
 | studio_url(image_id: int, studio: str='label', app_base: str='') -> str | The exact studio page for one picture — the only thing that needs a browser. `studio` is "label" (boxes) or "seg" (masks); `app_base` is the web app's origin (default: canonical SPA origin). |
+| wait_for_seg_request(request_id: int, *, timeout: float=45.0, poll_initial: float=0.35, poll_max: float=1.5) -> Dict[str, Any] | Poll GET /interactive-seg-requests/<id>/ with exponential backoff until terminal or timeout. |
+| seg_preview(image_id: int, *, points: Optional[List[Dict[str, Any]]]=None, box: Any=None, project_id: Optional[int]=None, dataset_id: Optional[int]=None, model_key: str='sam2.1_hiera_small', prompt_type: Optional[str]=None, wait: bool=True, timeout: float=45.0, idempotency_key: str='') -> Dict[str, Any] | Create a SAM 2.1 Smart Select draft preview (Scope.RUN; never writes Label rows). |
+| seg_status(request_id: int, *, wait: bool=False, timeout: float=45.0) -> Dict[str, Any] | Fetch status, polygons, bbox, cleanup diagnostics, and provenance of a Smart Select request (Scope.READ). |
+| seg_refine(request_id: int, *, points: Optional[List[Dict[str, Any]]]=None, box: Any=None, replace_points: bool=False, wait: bool=True, timeout: float=45.0, idempotency_key: str='') -> Dict[str, Any] | Refine an existing Smart Select draft with additional positive/negative points or a new box (Scope.RUN). |
+| seg_assign(request_id: int, *, class_id: Optional[int]=None, class_name: str='', project_id: Optional[int]=None, create_class: bool=False, expected_labels_version: Optional[int]=None, idempotency_key: str='') -> Dict[str, Any] | Explicitly commit a succeeded Smart Select draft to ground-truth Label rows (Scope.WRITE). |
+| seg_discard(request_id: int) -> Dict[str, Any] | Cancel an active request or discard an uncommitted Smart Select draft (Scope.WRITE). |
 | health(timeout: float=3.0) -> dict |  |
 | import_status(import_id) -> dict |  |
 | wait_for_import(import_id, *, poll_seconds: int=2, timeout_seconds: int=6 * 3600, on_progress: Optional[Callable[[dict], None]]=None) -> dict | Poll an import until it is finished. Returns the last status dict. |

@@ -679,6 +679,21 @@ python trainox_cli.py label open 501            # → https://…/app/projects/7
 python trainox_cli.py seg open 501 --open       # the masks studio, opened in the default browser
 ```
 
+### `seg` — Smart Select (`SAM 2.1`) interactive segmentation (`run` / `read` / `write`)
+
+Drive the exact same warm Apache-2.0 `SAM 2.1` Smart Select lane that powers Seg Studio. Previews and
+refinements stay strictly draft-only (zero `Label` writes) until you explicitly commit with `seg assign`,
+which preserves existing labels, increments `labels_version`, and never auto-approves:
+
+```bash
+python trainox_cli.py seg preview 501 -p "NAME" --point 0.42,0.43 --json                  # run: draft preview
+python trainox_cli.py seg preview 501 --box 0.1,0.2,0.7,0.8 --point 0.5,0.5:neg --json    # run: box + negative point
+python trainox_cli.py seg status 77 --wait --json                                         # read: poll status & polygons
+python trainox_cli.py seg refine 77 --point 0.10,0.78:neg --json                          # run: stateful refinement
+python trainox_cli.py seg assign 77 --class helmet -p "NAME" --create-class --json        # write: commit Label row(s)
+python trainox_cli.py seg discard 77 --json                                               # write: cancel/discard draft
+```
+
 Not available to API keys at all, by the scope table: signing in, managing API keys,
 the staff console, paid-storage settings, invoice requests, and "delete forever" (archive instead).
 

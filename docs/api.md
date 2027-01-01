@@ -411,19 +411,21 @@ GET  <outputs[].url>                                            → the file (a 
 | PATCH | /api/v1/auto-seg-suggestions/{pk}/ | write | Partial update |
 | PUT | /api/v1/auto-seg-suggestions/{pk}/ | write | Update |
 
-## Interactive segmentation (the studio's SAM lane)
+## Interactive segmentation — Smart Select (SAM 2.1, Apache-2.0)
 
 | method | path | scope | what it does |
 |---|---|---|---|
-| POST | /api/v1/interactive-seg-requests/ | browser | Create |
-| GET | /api/v1/interactive-seg-requests/{pk}.{format}/ | browser | Retrieve |
-| GET | /api/v1/interactive-seg-requests/{pk}/ | browser | Retrieve |
-| POST | /api/v1/interactive-seg-requests/{pk}/assign-label.{format}/ | browser | Classify a succeeded request's masks (click first, label after). |
-| POST | /api/v1/interactive-seg-requests/{pk}/assign-label/ | browser | Classify a succeeded request's masks (click first, label after). |
-| POST | /api/v1/interactive-seg-requests/{pk}/cancel.{format}/ | browser | Cancel |
-| POST | /api/v1/interactive-seg-requests/{pk}/cancel/ | browser | Cancel |
-| POST | /api/v1/interactive-seg-requests/{pk}/undo.{format}/ | browser | Undo |
-| POST | /api/v1/interactive-seg-requests/{pk}/undo/ | browser | Undo |
+| POST | /api/v1/interactive-seg-requests/ | run | Create a SAM 2.1 Smart Select draft preview or stateful refinement (Scope.RUN; never writes Label rows). |
+| GET | /api/v1/interactive-seg-requests/{pk}.{format}/ | browser | Read a Smart Select request's status, mask polygons, cleanup diagnostics, provenance, and limits (Scope.READ). |
+| GET | /api/v1/interactive-seg-requests/{pk}/ | read | Read a Smart Select request's status, mask polygons, cleanup diagnostics, provenance, and limits (Scope.READ). |
+| POST | /api/v1/interactive-seg-requests/{pk}/assign-label.{format}/ | browser | Commit a succeeded Smart Select draft to ground-truth Label rows on the image (Scope.WRITE; never auto-approves). |
+| POST | /api/v1/interactive-seg-requests/{pk}/assign-label/ | write | Commit a succeeded Smart Select draft to ground-truth Label rows on the image (Scope.WRITE; never auto-approves). |
+| POST | /api/v1/interactive-seg-requests/{pk}/cancel.{format}/ | browser | Cancel an active Smart Select request (browser session). |
+| POST | /api/v1/interactive-seg-requests/{pk}/cancel/ | browser | Cancel an active Smart Select request (browser session). |
+| POST | /api/v1/interactive-seg-requests/{pk}/discard.{format}/ | browser | Cancel an active request or discard an uncommitted Smart Select draft (Scope.WRITE; never deletes committed labels). |
+| POST | /api/v1/interactive-seg-requests/{pk}/discard/ | write | Cancel an active request or discard an uncommitted Smart Select draft (Scope.WRITE; never deletes committed labels). |
+| POST | /api/v1/interactive-seg-requests/{pk}/undo.{format}/ | browser | Reject still-pending review suggestions produced by a succeeded request (browser session). |
+| POST | /api/v1/interactive-seg-requests/{pk}/undo/ | browser | Reject still-pending review suggestions produced by a succeeded request (browser session). |
 
 ## Resumable image imports
 
@@ -592,7 +594,7 @@ GET  <outputs[].url>                                            → the file (a 
 
 | method | path | scope | what it does |
 |---|---|---|---|
-| POST | /api/v1/interactive-seg-requests.{format}/ | browser | Create |
+| POST | /api/v1/interactive-seg-requests.{format}/ | browser | Create a SAM 2.1 Smart Select draft preview or stateful refinement (Scope.RUN; never writes Label rows). |
 
 ## invites
 

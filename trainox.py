@@ -72,7 +72,7 @@ try:
 except ImportError:  # pragma: no cover
     raise SystemExit("This library needs `requests`.  pip install requests")
 
-__version__ = "1.4.4"
+__version__ = "1.4.5"
 __all__ = ["Trainox", "TrainoxError", "Account", "UploadResult",
            "ImportResult", "BackupResult", "Job", "Estimate", "ReviewQueue"]
 
@@ -4818,6 +4818,151 @@ class Trainox:
         base = self._canonical_app_base(self.base_url, app_base)
         page = "seg-studio" if str(studio).lower().startswith("seg") else "label-gallery"
         return f"{base}/app/projects/{project}/datasets/{dataset}/{page}?image={int(image_id)}"
+
+    # ---- G2.8 (P2-06): Controlled Smart Select (SAM 2.1) interactive segmentation ----
+
+    def wait_for_seg_request(
+        self,
+        request_id: int,
+        *,
+        timeout: float = 45.0,
+        poll_initial: float = 0.35,
+        poll_max: float = 1.5,
+    ) -> Dict[str, Any]:
+        """Poll GET /interactive-seg-requests/<id>/ with exponential backoff until terminal or timeout."""
+        rid = int(request_id)
+        deadline = time.monotonic() + max(0.5, float(timeout or 45.0))
+        interval = max(0.05, float(poll_initial))
+        while True:
+            row = self._get(f"/interactive-seg-requests/{rid}/")
+            st = str((row or {}).get("status") or "").strip().lower()
+            if st not in ("pending", "processing"):
+                return row
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TrainoxError(
+                    f"Smart Select request #{rid} timed out after {int(timeout)}s waiting for a GPU worker.",
+                    code="request_timeout",
+                    status=504,
+                    hint="Poll again with `trainox seg status <id> --wait` or cancel/discard with `trainox seg discard <id>`.",
+                    detail={"request_id": rid, "next_action": f"python trainox_cli.py seg status {rid} --wait"},
+                )
+            time.sleep(min(interval, remaining))
+            interval = min(float(poll_max), interval * 1.35)
+
+    def seg_preview(
+        self,
+        image_id: int,
+        *,
+        points: Optional[List[Dict[str, Any]]] = None,
+        box: Any = None,
+        project_id: Optional[int] = None,
+        dataset_id: Optional[int] = None,
+        model_key: str = "sam2.1_hiera_small",
+        prompt_type: Optional[str] = None,
+        wait: bool = True,
+        timeout: float = 45.0,
+        idempotency_key: str = "",
+    ) -> Dict[str, Any]:
+        """Create a SAM 2.1 Smart Select draft preview (Scope.RUN; never writes Label rows)."""
+        body: Dict[str, Any] = {"image_id": int(image_id)}
+        if project_id is not None:
+            body["project_id"] = int(project_id)
+        if dataset_id is not None:
+            body["dataset_id"] = int(dataset_id)
+        if model_key:
+            body["model_key"] = str(model_key)
+        if prompt_type:
+            body["prompt_type"] = str(prompt_type)
+        if box is not None:
+            body["box"] = box
+        if points is not None:
+            body["points"] = list(points)
+        headers = {"Idempotency-Key": idempotency_key} if idempotency_key else None
+        res = self._post("/interactive-seg-requests/", body, headers=headers)
+        if wait and str((res or {}).get("status") or "").lower() in ("pending", "processing") and res.get("id"):
+            return self.wait_for_seg_request(int(res["id"]), timeout=timeout)
+        return res
+
+    def seg_status(
+        self,
+        request_id: int,
+        *,
+        wait: bool = False,
+        timeout: float = 45.0,
+    ) -> Dict[str, Any]:
+        """Fetch status, polygons, bbox, cleanup diagnostics, and provenance of a Smart Select request (Scope.READ)."""
+        rid = int(request_id)
+        if wait:
+            return self.wait_for_seg_request(rid, timeout=timeout)
+        return self._get(f"/interactive-seg-requests/{rid}/")
+
+    def seg_refine(
+        self,
+        request_id: int,
+        *,
+        points: Optional[List[Dict[str, Any]]] = None,
+        box: Any = None,
+        replace_points: bool = False,
+        wait: bool = True,
+        timeout: float = 45.0,
+        idempotency_key: str = "",
+    ) -> Dict[str, Any]:
+        """Refine an existing Smart Select draft with additional positive/negative points or a new box (Scope.RUN)."""
+        body: Dict[str, Any] = {"previous_request_id": int(request_id)}
+        if box is not None:
+            body["box"] = box
+        if points is not None:
+            if replace_points:
+                body["points"] = list(points)
+                body["replace_points"] = True
+            else:
+                body["add_points"] = list(points)
+        headers = {"Idempotency-Key": idempotency_key} if idempotency_key else None
+        res = self._post("/interactive-seg-requests/", body, headers=headers)
+        if wait and str((res or {}).get("status") or "").lower() in ("pending", "processing") and res.get("id"):
+            return self.wait_for_seg_request(int(res["id"]), timeout=timeout)
+        return res
+
+    def seg_assign(
+        self,
+        request_id: int,
+        *,
+        class_id: Optional[int] = None,
+        class_name: str = "",
+        project_id: Optional[int] = None,
+        create_class: bool = False,
+        expected_labels_version: Optional[int] = None,
+        idempotency_key: str = "",
+    ) -> Dict[str, Any]:
+        """Explicitly commit a succeeded Smart Select draft to ground-truth Label rows (Scope.WRITE)."""
+        rid = int(request_id)
+        body: Dict[str, Any] = {}
+        if class_id is not None:
+            body["class_id"] = int(class_id)
+        if class_name:
+            body["class_name"] = str(class_name)
+        if project_id is not None:
+            body["project_id"] = int(project_id)
+        if create_class:
+            body["create_class"] = True
+        if expected_labels_version is not None:
+            body["expected_labels_version"] = int(expected_labels_version)
+        headers: Dict[str, str] = {}
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
+        if expected_labels_version is not None:
+            headers["X-Labels-Version"] = str(int(expected_labels_version))
+        return self._post(
+            f"/interactive-seg-requests/{rid}/assign-label/",
+            body,
+            headers=headers or None,
+        )
+
+    def seg_discard(self, request_id: int) -> Dict[str, Any]:
+        """Cancel an active request or discard an uncommitted Smart Select draft (Scope.WRITE)."""
+        rid = int(request_id)
+        return self._post(f"/interactive-seg-requests/{rid}/discard/", {})
 
     # V100 T8 — is the server there? One GET to the public /health/ route, a short timeout, NO retry
     # ladder: the answer is wanted now. Raises TrainoxError(code="unreachable") when it is not.

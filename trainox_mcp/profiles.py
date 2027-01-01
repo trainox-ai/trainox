@@ -40,7 +40,7 @@ ESSENTIAL_TOOLS: Tuple[str, ...] = (
     "trainox_estimate",
 )
 
-# Common end-to-end vision workflow additions on top of ESSENTIAL_TOOLS (16 + 27 = 43 catalog tools + 2 meta = 45).
+# Common end-to-end vision workflow additions on top of ESSENTIAL_TOOLS (16 + 34 = 50 catalog tools + 2 meta = 52).
 CORE_EXTRA_TOOLS: Tuple[str, ...] = (
     "trainox_project_create",
     "trainox_classes",
@@ -48,7 +48,13 @@ CORE_EXTRA_TOOLS: Tuple[str, ...] = (
     "trainox_upload",
     "trainox_images_upload",
     "trainox_import_status",
+    "trainox_labels_list",
     "trainox_labels_add_box",
+    "trainox_seg_preview",
+    "trainox_seg_status",
+    "trainox_seg_refine",
+    "trainox_seg_assign",
+    "trainox_seg_discard",
     "trainox_review_summary",
     "trainox_review_list",
     "trainox_approve",
@@ -87,6 +93,12 @@ MEDICAL_EXTRA_TOOLS: Tuple[str, ...] = (
     "trainox_project_create",
     "trainox_project_modality",
     "trainox_status_medical",
+    "trainox_labels_list",
+    "trainox_seg_preview",
+    "trainox_seg_status",
+    "trainox_seg_refine",
+    "trainox_seg_assign",
+    "trainox_seg_discard",
     "trainox_train",
     "trainox_wait",
     "trainox_cancel",
