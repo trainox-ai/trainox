@@ -87,7 +87,7 @@ One tool per command, named trainox_<noun>_<verb>: `images filter-show` is `trai
 | trainox_approve | approve | write | turn confident suggestions into real labels |
 | trainox_predict | predict | run | run one of your models over an image, a dataset, a video or a folder (SPENDS CREDITS) — pass one of --image, --folder, --zip, --video… |
 | trainox_results | results | read | summary + the three files of a finished predict job |
-| trainox_export | export | write | build a dataset archive and download it |
+| trainox_export | export | run | build a dataset archive and download it |
 | trainox_images_filter_show | images filter-show | read | what a saved-list token stands for (pictures, splits, expiry, out of date?) |
 
 ## Long work, progress, cancelling

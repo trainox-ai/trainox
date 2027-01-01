@@ -420,18 +420,21 @@ trained-model files: a download link, the upload limits
 
 ### artifacts download-url
 
-a short-lived link to a trained model's weights
+a short-lived link to a model's weights (by ModelArtifact ID or --job-id)
 
 ```
-usage: trainox_cli.py artifacts download-url [-h] [--key TX_KEY]
+usage: trainox_cli.py artifacts download-url [-h] [--artifact-id ARTIFACT_ID]
+                                             [--job-id JOB_ID] [--key TX_KEY]
                                              [--base-url URL] [--debug]
                                              [--json]
-                                             ID
+                                             [ID]
 ```
 
 | option | meaning |
 |---|---|
-| ID |  |
+| ID | ModelArtifact ID (same ID shown by `models`) |
+| --artifact-id | ModelArtifact ID (/billing/models/<id>/download/) |
+| --job-id | training Job ID (/billing/artifacts/<id>/download/) |
 
 scope: read · example: python trainox_cli.py artifacts download-url 66
 
@@ -628,7 +631,7 @@ usage: trainox_cli.py cancel [-h] [-y] [--key TX_KEY] [--base-url URL]
 
 | option | meaning |
 |---|---|
-| JOB_ID |  |
+| JOB_ID | a job id or medical-<n> |
 | -y --yes |  |
 
 scope: write · example: python trainox_cli.py cancel 702 -y
@@ -905,10 +908,10 @@ the PUBLIC API: one picture through POST /detect/ (1 credit/call effective minim
 ```
 usage: trainox_cli.py detect [-h] [-p NAME]
                              (--info | -i PATH | --image-url URL) [-m NAME]
-                             [-c 0-1] [--classes A,B] [--annotated] [-o PATH]
-                             [-y] [--no-wait] [--idempotency-key KEY]
-                             [--key TX_KEY] [--base-url URL] [--debug]
-                             [--json]
+                             [-c 0-1] [--imgsz PX] [--classes A,B]
+                             [--annotated] [-o PATH] [-y] [--no-wait]
+                             [--idempotency-key KEY] [--key TX_KEY]
+                             [--base-url URL] [--debug] [--json]
 ```
 
 | option | meaning |
@@ -919,6 +922,7 @@ usage: trainox_cli.py detect [-h] [-p NAME]
 | --image-url | a PUBLIC http(s) link to a picture |
 | -m --model | which trained model (name, id or 'latest'). Default: the project default model, else its newest |
 | -c --conf | keep detections this confident or better (default 0.25) |
+| --imgsz | inference image size (default: the selected model's trained resolution) |
 | --classes | only these class names |
 | --annotated | also produce the picture with boxes drawn (annotated zip) |
 | -o --out | folder for the files this writes (default: this folder) |
@@ -966,18 +970,19 @@ what a training run would cost (free, spends nothing)
 usage: trainox_cli.py estimate [-h] -p NAME [-e N] [-m SIZE]
                                [--task {detect,segment,segmentation-medical,classification}]
                                [--arch {,dfine_nano,dfine_small,dfine_large,maskrcnn_mobilenet_v3_large_fpn_v2,maskrcnn_resnet50_fpn_v2,mobilenet_v3_large,convnext_tiny,scratch_cnn,unet2d,unet_scratch,resnet34_unet}]
-                               [--imgsz PX] [--key TX_KEY] [--base-url URL]
-                               [--debug] [--json]
+                               [--imgsz PX] [--lr0 LR] [--key TX_KEY]
+                               [--base-url URL] [--debug] [--json]
 ```
 
 | option | meaning |
 |---|---|
 | -p --project | project name (or id). 'test' finds 'test'; a partial name works if only one project matches |
-| -e --epochs |  |
+| -e --epochs | passes over the data, 1-300 (default 50) |
 | -m --variant | model size tier fast\|balanced\|accurate (aliases: n/s/m/l/x; default fast) (one of: fast, balanced, accurate, n, s, m, l, x) |
 | --task | must match the project's task/modality (incompatible tasks return 409 task_mismatch) (one of: detect, segment, segmentation-medical, classification) |
 | --arch | optional explicit architecture override (one of: , dfine_nano, dfine_small, dfine_large, maskrcnn_mobilenet_v3_large_fpn_v2, maskrcnn_resnet50_fpn_v2, mobilenet_v3_large, convnext_tiny, scratch_cnn, unet2d, unet_scratch, resnet34_unet) |
-| --imgsz |  |
+| --imgsz | image size (default: task default 640/256/128) |
+| --lr0 | optional initial learning rate in [1e-6, 0.05] (omit for the task default) |
 
 scope: read · example: python trainox_cli.py estimate -p helmets --epochs 50
 
@@ -1010,9 +1015,9 @@ build a dataset archive and download it
 ```
 usage: trainox_cli.py export [-h] -p NAME [-o DIR] [--format FMT]
                              [--version V] [--no-images] [--boxes-as-polygons]
-                             [--include-rejected] [--no-wait] [--key TX_KEY]
-                             [--base-url URL] [--debug] [--json]
-                             [--idempotency-key KEY]
+                             [--include-rejected] [--job JOB_ID] [--wait]
+                             [--no-wait] [--key TX_KEY] [--base-url URL]
+                             [--debug] [--json] [--idempotency-key KEY]
 ```
 
 | option | meaning |
@@ -1024,10 +1029,12 @@ usage: trainox_cli.py export [-h] -p NAME [-o DIR] [--format FMT]
 | --no-images | labels only — much smaller, and enough to inspect the annotations |
 | --boxes-as-polygons | with --format yolo_seg: write each box as a 4-corner shape when the project has no real masks |
 | --include-rejected | also use the pictures of series marked Rejected, for THIS run only (V102.14.8; the decision is recorded on the job and in the archive) |
+| --job | download an existing export job instead of starting a new one |
+| --wait | wait for completion and download (default unless --no-wait is given) |
 | --no-wait | queue it and exit instead of waiting |
 | --idempotency-key | send this Idempotency-Key; repeat the SAME command with the same key to get the first answer back |
 
-scope: write · example: python trainox_cli.py export -p helmets --format yolo -o ./export
+scope: run · example: python trainox_cli.py export -p helmets --format yolo -o ./export
 
 ## health
 
@@ -2523,15 +2530,17 @@ scope: read · example: python trainox_cli.py pack show 66 --json
 does a pack still match the server? (exit 1 when it does not)
 
 ```
-usage: trainox_cli.py pack verify [-h] [--file pack.json] [--key TX_KEY]
-                                  [--base-url URL] [--debug] [--json]
+usage: trainox_cli.py pack verify [-h] [-p NAME] [--file pack.json|pack.zip]
+                                  [--key TX_KEY] [--base-url URL] [--debug]
+                                  [--json]
                                   MODEL
 ```
 
 | option | meaning |
 |---|---|
 | MODEL |  |
-| --file | the pack a reviewer holds; without it, the stored state |
+| -p --project | optional project label (accepted for compatibility) |
+| --file | the pack JSON or zip a reviewer holds; without it, the stored state |
 
 scope: read · example: python trainox_cli.py pack verify 66 --file pack.json
 
@@ -4299,7 +4308,7 @@ train a model  (SPENDS CREDITS)
 usage: trainox_cli.py train [-h] -p NAME
                             [-m {fast,balanced,accurate,n,s,m,l,x}]
                             [--from MODEL] [--check] [--ack CODE[,CODE]]
-                            [-e N] [--imgsz PX]
+                            [-e N] [--imgsz PX] [--lr0 LR]
                             [--task {detect,segment,segmentation-medical,classification}]
                             [--arch {,dfine_nano,dfine_small,dfine_large,maskrcnn_mobilenet_v3_large_fpn_v2,maskrcnn_resnet50_fpn_v2,mobilenet_v3_large,convnext_tiny,scratch_cnn,unet2d,unet_scratch,resnet34_unet}]
                             [-o PATH] [--version V] [--patience N]
@@ -4318,8 +4327,9 @@ usage: trainox_cli.py train [-h] -p NAME
 | --from | continue training one of YOUR models instead of starting fresh: a name, an id, or 'latest'. Its size and task are taken from that model |
 | --check | with --from: print what you should know before continuing from that model and exit WITHOUT starting. 0 = nothing to say, 2 = warnings to read, 1 = a blocking problem |
 | --ack | with --from: the warning codes you have read (FT_CLASS_ADDED, FT_FEWER_PICTURES, …). A blocking problem can never be acknowledged |
-| -e --epochs | passes over the data, 1-300 (default 50) |
-| --imgsz | image size, 320-1280 (default 640) |
+| -e --epochs | passes over the data, 1-300 (default: 50 fresh, 15 with --from) |
+| --imgsz | image size (default: parent's trained size with --from, else task default 640/256/128) |
+| --lr0 | optional initial learning rate in [1e-6, 0.05] (omit for the task's cold-start or fine-tune default) |
 | --task | boxes (D-FINE) · outlines (Mask R-CNN v2) · medical volumes (UNet2D / ResNet34-UNet, RUO) · one label per picture (MobileNetV3 / ConvNeXt); incompatible tasks return 409 task_mismatch (default detect) (one of: detect, segment, segmentation-medical, classification) |
 | --arch | optional explicit architecture override (e.g. mobilenet_v3_large, convnext_tiny, scratch_cnn, unet2d, resnet34_unet) (one of: , dfine_nano, dfine_small, dfine_large, maskrcnn_mobilenet_v3_large_fpn_v2, maskrcnn_resnet50_fpn_v2, mobilenet_v3_large, convnext_tiny, scratch_cnn, unet2d, unet_scratch, resnet34_unet) |
 | -o --out | folder or .safetensors path to save the weights when it finishes, e.g. ./models |

@@ -82,7 +82,7 @@ Everything you can do with a Trainox API key.
 | accept_invite(token: str, *, accept_terms: bool=False) -> dict | Accept an invitation (or an ownership transfer) while signed in as the invited address. A medical project also needs accept_terms=True (research use only). |
 | onboarding(project_id: Optional[int]=None, task: Optional[str]=None) -> dict | The getting-started & guided-continuation state, computed live from the project and task. |
 | onboarding_set_dismissed(dismissed: bool) -> dict | Hide (True) or show again (False) the checklist in the app. Needs a `write` key. |
-| finetune_check(project_id: int, base_artifact_id: int, *, task: str='', epochs: Optional[int]=None, imgsz: Optional[int]=None, variant: str='', lr0: Optional[float]=None, augment: str='', acknowledged: Optional[List[str]]=None) -> dict | V102.14.22 — what you should be told before continuing from a model. |
+| finetune_check(project_id: int, base_artifact_id: int, *, task: str='', epochs: Optional[int]=None, imgsz: Optional[int]=None, variant: str='', lr0: Optional[float]=None, augment: str='', preprocess: Optional[Any]=None, acknowledged: Optional[List[str]]=None) -> dict | V102.14.22 — what you should be told before continuing from a model. |
 | sample_create(*, medical: bool=False, kind: str='', idempotency_key: Optional[str]=None, wait: bool=True, on_step: Optional[Callable[['Job'], None]]=None, poll_seconds: float=2.0, timeout_seconds: int=1800) -> dict | Create a sample project drawn from a fixed seed, labeled and split. No credits; the pictures count toward the picture allowance. |
 | dataset_catalog() -> dict | Public datasets you can try: license, source and which importer takes each (nothing is downloaded). |
 | whoami() -> Account | The account, the key, its scope and the balance. Costs nothing. |
@@ -128,14 +128,14 @@ Everything you can do with a Trainox API key.
 | model_download_url(artifact_id: int) -> dict | A short-lived link to one model's weights file (.safetensors, legacy .pt, or exported .onnx). |
 | download_model(artifact_id: int, save_to: str, on_progress: Optional[Callable[[int, int], None]]=None) -> str | Save a trained model to disk. Returns the path actually written. |
 | download_model_sidecar(artifact_id: int, save_to: str) -> str | V104.10 — save an EXPORTED model's sidecar JSON (class order, picture size, thresholds, the check against the original) next to the file. Returns the path written. Raises TrainoxError(code="no_sidecar") for a model that has none — a trained .safetensors checkpoint, which carries its own manifest and class names. |
-| estimate(project_id: int, epochs: int=50, variant: str='fast', task: str='detect', imgsz: int=640, arch: str='', allow_anatomical_flips: bool=False, **extra) -> Estimate | What a training run would cost, and whether you can afford it. |
+| estimate(project_id: int, epochs: Optional[int]=None, variant: str='fast', task: str='detect', imgsz: Optional[int]=None, arch: str='', lr0: Optional[float]=None, allow_anatomical_flips: bool=False, **extra) -> Estimate | What a training run would cost, and whether you can afford it. |
 | upload_predict_input(project_id: int, path: str, on_progress: Optional[Callable[[int, int], None]]=None) -> PredictInput | Upload one image, a .zip of images, or a VIDEO to predict over. `write`. |
 | predict_input(input_id: int) -> PredictInput |  |
 | delete_predict_input(input_id: int) -> None |  |
 | predict_estimate(project_id: int, artifact_id: int, *, dataset_id: int=0, input_id: int=0, whole_project: bool=False, images: int=0, video_seconds: float=0, fps: float=0, conf: float=0.25, iou: float=0.45, imgsz: int=640, classes: Optional[List[str]]=None, frame_stride: int=1, outputs: Optional[List[str]]=None) -> PredictEstimate | What a prediction run would HOLD, and whether it can start. Free. |
 | predict_batch(project_id: int, artifact_id: int, *, dataset_id: int=0, input_id: int=0, whole_project: bool=False, conf: float=0.25, iou: float=0.45, imgsz: int=640, max_det: int=300, classes: Optional[List[str]]=None, outputs: Optional[List[str]]=None, frame_stride: int=1, run_again: bool=False, idempotency_key: str='') -> Job | Run one of your models over a dataset, the whole project, or an upload (images, a zip, or a video). SPENDS CREDITS (held now, settled by real GPU seconds). `run`. |
 | predict_runs(project_id: int=0, artifact_id: int=0, *, limit: int=50) -> List[dict] | Your predict runs, newest first (optionally one project / one model). `read`. |
-| detect(project_id: int, image: str='', *, image_url: str='', artifact_id: int=0, conf: float=0.25, iou: float=0.45, imgsz: int=640, max_det: int=300, classes: Optional[List[str]]=None, annotated: bool=False, idempotency_key: Optional[str]=None) -> Job | The PUBLIC API: one picture (a path, or a public `image_url`), priced FLAT per image, answered as a job. `run`, API keys only. |
+| detect(project_id: int, image: str='', *, image_url: str='', artifact_id: int=0, conf: float=0.25, iou: float=0.45, imgsz: Optional[int]=None, max_det: int=300, classes: Optional[List[str]]=None, annotated: bool=False, idempotency_key: Optional[str]=None) -> Job | The PUBLIC API: one picture (a path, or a public `image_url`), priced FLAT per image, answered as a job. `run`, API keys only. |
 | detections(job_id: int) -> dict | V101 F10 — a finished public detect job's detections, inline: {model_id, image: {w, h}, detections: [{class, class_id, confidence, box: {x, y, w, h} px, polygon?}]}. Raises NOT_FINISHED while it runs. |
 | detect_info() -> dict | What one detect call costs and allows: credits per picture / per call, rate, byte cap, results retention. |
 | predict_results(job_id: int) -> PredictResults | The summary and fresh download links of a finished predict job. |
@@ -226,7 +226,7 @@ Everything you can do with a Trainox API key.
 | revoke_data_source(project_id: int, source_id: int) -> dict | Cut a source off; the row and its import history stay. |
 | runs_on(project_id: int) -> dict | V102 P12.2 — where this project's GPU work runs, with the owner's machines as one sentence. |
 | set_runs_on(project_id: int, runs_on: str) -> dict | Pin the project's GPU work to the owner's own workers ("own_worker") or back to the platform fleet ("platform"). Owner only; binds at lease time. |
-| train(project_id: int, epochs: int=50, variant: str='fast', task: str='detect', imgsz: int=640, arch: str='', base_artifact_id: int=0, acknowledged_warnings: Optional[List[str]]=None, idempotency_key: Optional[str]=None, allow_anatomical_flips: bool=False, **extra) -> Job | Start a training run. SPENDS CREDITS. Needs a `run` key. |
+| train(project_id: int, epochs: Optional[int]=None, variant: str='fast', task: str='detect', imgsz: Optional[int]=None, arch: str='', lr0: Optional[float]=None, base_artifact_id: int=0, acknowledged_warnings: Optional[List[str]]=None, idempotency_key: Optional[str]=None, allow_anatomical_flips: bool=False, **extra) -> Job | Start a training run. SPENDS CREDITS. Needs a `run` key. |
 | scope_preview(project_id: int, kind: str='auto_label', scope: str='unlabeled', splits=None, pipeline: str='', dataset_id: int=0, prompt: str='') -> dict | How many images a run WOULD cover, and roughly what it would cost. |
 | auto_label(project_id: int, threshold: float=0.35, scope: str='unlabeled', pipeline: str='', prompt: str='', dataset_id: int=0, splits=None, idempotency_key: Optional[str]=None, **extra) -> Job | Have a model draw boxes. SPENDS CREDITS. Needs a `run` key. |
 | plan_prompt(project_id: int, prompt: str, kind: str='label') -> dict | V102 P2 — what a "Describe what to find" description will do, as a DRY RUN (no job, no credits): {"vocabulary", "detector_phrases", "relations" (each with `support` geometric \| unsupported), "attributes", "unsupported", "summary", "warnings", "predicates"}. `kind` = "label" (boxes) or "segment" (outlines). Refusals: prompt_empty (400), prompt_unsupported (422, with the words). READ scope. |
@@ -266,7 +266,7 @@ Everything you can do with a Trainox API key.
 | replace_notification_prefs(fields: dict) -> dict | PUT: every notification preference at once. |
 | credit_requests() -> dict | This account's pay-by-invoice requests. |
 | model_upload_limits() -> dict |  |
-| artifact_download_url(artifact_id: int) -> dict | A short-lived link to a trained model's weights. |
+| artifact_download_url(artifact_id: Optional[int]=None, *, job_id: Optional[int]=None) -> dict | A short-lived link to a model's weights. |
 | cancel_preview(job_id: int) -> dict | What a cancel would cost / refund, before cancelling. |
 | results_preview(job_id: int, *, kind: str='', out_path: Optional[str]=None) -> dict | Read a prediction's preview through the server (handles JSON and binary ZIP/CSV/media cleanly). |
 | medical_import_job(n: int) -> dict | A medical import as it appears in Activity (jobs/medical-<n>/). |
@@ -287,7 +287,7 @@ Everything you can do with a Trainox API key.
 | export_download_url(job_id: int) -> dict | A fresh, short-lived link to a finished export: {url, file_name}. |
 | download_export(job_id: int, save_to: str, on_progress: Optional[Callable[[int, int], None]]=None) -> str | Save a finished export, straight from storage. |
 | jobs(status: str='', kind: str='', project_id: int=0, limit: int=50) -> List[Job] | Your jobs. status can be "active" or a specific status. |
-| job(job_id: int) -> Job |  |
+| job(job_id) -> Job |  |
 | delete_image(image_id: int, *, confirm_heldout: bool=False) -> None | Delete one picture (and its labels). A val/test picture needs confirm_heldout=True — the held-out guard refuses otherwise, so a score stays comparable. |
 | delete_images(image_ids: List[int], *, dataset_id: int=0, project_id: int=0) -> dict | Move many pictures to the project owner's trash at once (restorable from the archive; the activity log records one row with the count). Deleting for good happens in the trash (the owner). |
 | move_images(image_ids: List[int], dataset_id: int, *, confirm: bool=False) -> dict | Move pictures to another dataset of the same project. Crossing a held-out split needs confirm=True. |
@@ -310,11 +310,11 @@ Everything you can do with a Trainox API key.
 | reject_image(image_id: int, kind: str='label') -> dict | Throw away every pending suggestion on ONE picture. |
 | update_suggestion(suggestion_id: int, kind: str='label', **fields) -> dict | Edit a pending suggestion before approving it (geometry or class), as the review page does. |
 | image(image_id: int) -> dict | One picture's row: dataset, project, file name, size, labels count. |
-| studio_url(image_id: int, studio: str='label', app_base: str='') -> str | The exact studio page for one picture — the only thing that needs a browser. `studio` is "label" (boxes) or "seg" (masks); `app_base` is the web app's origin (default: this server without /api/v1). |
+| studio_url(image_id: int, studio: str='label', app_base: str='') -> str | The exact studio page for one picture — the only thing that needs a browser. `studio` is "label" (boxes) or "seg" (masks); `app_base` is the web app's origin (default: canonical SPA origin). |
 | health(timeout: float=3.0) -> dict |  |
 | import_status(import_id) -> dict |  |
 | wait_for_import(import_id, *, poll_seconds: int=2, timeout_seconds: int=6 * 3600, on_progress: Optional[Callable[[dict], None]]=None) -> dict | Poll an import until it is finished. Returns the last status dict. |
-| cancel_job(job_id: int) -> Job | Ask a job to stop. Held credits come back when it actually stops; GPU time already used is still charged. |
+| cancel_job(job_id) -> Job | Ask a job (or medical-<n> import) to stop. Held credits come back when it actually stops; GPU time already used is still charged. |
 | wait_for(job_id: int, poll_seconds: int=10, timeout_seconds: int=6 * 3600, on_progress: Optional[Callable[[Job], None]]=None) -> Job | Block until a job stops, then return it. |
 | download_job(job_id: int, save_to: str) -> str | Save a finished job's output file (trained weights, an export zip). |
 | review_queue(project_id: int, kind: str='label') -> ReviewQueue | Suggestions waiting for a human. kind is "label" or "segment". |
@@ -364,6 +364,7 @@ Every failure is a TrainoxError with `message` (one sentence), `hint` (what to d
 | STORAGE_FULL | storage_quota_exceeded |
 | IMAGE_LIMIT | image_limit_reached |
 | BAD_REQUEST | bad_request |
+| BAD_LR0 | bad_lr0 |
 | NOT_AVAILABLE_YET | not_available_yet |
 | RATE_LIMITED | rate_limited |
 | SERVER_ERROR | server_error |

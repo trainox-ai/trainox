@@ -1243,8 +1243,10 @@ python trainox_cli.py account export -o ./my-trainox-data.json
 ### `artifacts` — trained-model files (`read`)
 
 ```bash
-python trainox_cli.py artifacts download-url 66      # a short-lived link to the weights of trained model 66
-python trainox_cli.py artifacts upload-limits        # how many models you may upload and how large
+python trainox_cli.py artifacts download-url 66                   # ModelArtifact ID (same ID shown by `models`)
+python trainox_cli.py artifacts download-url --artifact-id 66     # explicit ModelArtifact ID (/billing/models/<id>/download/)
+python trainox_cli.py artifacts download-url --job-id 42          # explicit training Job ID (/billing/artifacts/<id>/download/)
+python trainox_cli.py artifacts upload-limits                     # how many models you may upload and how large
 ```
 
 ### Every route has a verb (V102 P3) — the smaller ones, by noun

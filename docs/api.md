@@ -52,6 +52,7 @@ GET  <outputs[].url>                                            → the file (a 
 | GET | /api/v1/jobs/admin/whoami/ | browser | Cheap gate for the frontend: any logged-in user may ask, staff get True. |
 | GET | /api/v1/jobs/admin/workers/ | browser | One row per worker that has heart-beat in the last ~90s, with its live. |
 | GET | /api/v1/jobs/medical-{iid}/ | read | V100 T3 — GET /jobs/medical-<n>/: a medical import in the job shape the Activity page reads. |
+| POST | /api/v1/jobs/medical-{iid}/cancel/ | write | Cancel a queued or running medical import via its Activity id (POST /api/v1/jobs/medical-<id>/cancel/). |
 | GET | /api/v1/jobs/my/ | read |  |
 | GET | /api/v1/jobs/{pk}/ | read |  |
 | GET | /api/v1/jobs/{pk}/cancel-preview/ | read | Tell the user what cancelling costs BEFORE they confirm it. |
@@ -72,8 +73,8 @@ GET  <outputs[].url>                                            → the file (a 
 | POST | /api/v1/projects/{pk}/consent/ | write | GET: does this project need the de-identification confirmation, and have you given it. POST {confirm_deidentified: true}: give it (once per project). |
 | GET | /api/v1/projects/{pk}/export-coco/ | read | COCO JSON of a project's labels (?split=test\|val\|train\|all) with per-image provenance in images[].trainox_meta and the test-set fingerprint in info.trainox. Research use only. |
 | POST | /api/v1/projects/{pk}/import-coco/ | write | Import a COCO document's annotations onto this project's pictures (JSON body: the document, plus `mode` merge\|replace); pictures are matched by the export's provenance hash, then id, then file name. Answers the counts. Research use only. |
-| GET | /api/v1/projects/{pk}/medical/imports/ | read | GET: this project's medical imports (?status=&kind=&page=&page_size=), newest first. POST: start one — multipart {file, kind, dataset_id, window, auto_release, confirm_deidentified=true} or JSON {input_key, …}; `Idempotency-Key` header replays. Answers 202 with the row and `next_actions`. Research use only. |
-| POST | /api/v1/projects/{pk}/medical/imports/ | write | GET: this project's medical imports (?status=&kind=&page=&page_size=), newest first. POST: start one — multipart {file, kind, dataset_id, window, auto_release, confirm_deidentified=true} or JSON {input_key, …}; `Idempotency-Key` header replays. Answers 202 with the row and `next_actions`. Research use only. |
+| GET | /api/v1/projects/{pk}/medical/imports/ | read | GET: this project's medical imports (?status=&kind=&page=&page_size=), newest first. POST: start one — multipart {file,…} or JSON {input_key,…}; `Idempotency-Key` header replays. Answers 202 with the row and `next_actions`. Research use only. |
+| POST | /api/v1/projects/{pk}/medical/imports/ | write | GET: this project's medical imports (?status=&kind=&page=&page_size=), newest first. POST: start one — multipart {file,…} or JSON {input_key,…}; `Idempotency-Key` header replays. Answers 202 with the row and `next_actions`. Research use only. |
 | POST | /api/v1/projects/{pk}/medical/imports/estimate/ | read | Before uploading: JSON {kind, size_bytes, source_items (files / frames / tiles you counted locally), params} → images to be created, caps hit, credits (0 in the pilot), balance. Never refuses, never spends. Research use only. |
 | POST | /api/v1/projects/{pk}/medical/imports/presign/ | write | A presigned PUT for a large archive / volume / video / slide: JSON {kind, filename, size_bytes, content_type} → {url, key, headers}; then POST …/medical/imports/ with `input_key`. Research use only. |
 | GET | /api/v1/projects/{pk}/medical/imports/{iid}/ | read | One medical import: status (queued → running → done \| partial \| failed \| cancelled), progress {seen, total, percent, stage, eta_seconds}, report summary, series[], next_actions[]. Research use only. |
@@ -373,7 +374,7 @@ GET  <outputs[].url>                                            → the file (a 
 | PATCH | /api/v1/auto-label-suggestions/{pk}.{format}/ | browser | CRUD + approve/reject helpers for auto-label suggestions. |
 | PUT | /api/v1/auto-label-suggestions/{pk}.{format}/ | browser | CRUD + approve/reject helpers for auto-label suggestions. |
 | DELETE | /api/v1/auto-label-suggestions/{pk}/ | write | CRUD + approve/reject helpers for auto-label suggestions. |
-| GET | /api/v1/auto-label-suggestions/{pk}/ | write | CRUD + approve/reject helpers for auto-label suggestions. |
+| GET | /api/v1/auto-label-suggestions/{pk}/ | read | CRUD + approve/reject helpers for auto-label suggestions. |
 | PATCH | /api/v1/auto-label-suggestions/{pk}/ | write | CRUD + approve/reject helpers for auto-label suggestions. |
 | PUT | /api/v1/auto-label-suggestions/{pk}/ | write | CRUD + approve/reject helpers for auto-label suggestions. |
 
@@ -406,7 +407,7 @@ GET  <outputs[].url>                                            → the file (a 
 | PATCH | /api/v1/auto-seg-suggestions/{pk}.{format}/ | browser | Partial update |
 | PUT | /api/v1/auto-seg-suggestions/{pk}.{format}/ | browser | Update |
 | DELETE | /api/v1/auto-seg-suggestions/{pk}/ | write | Destroy |
-| GET | /api/v1/auto-seg-suggestions/{pk}/ | write | Retrieve |
+| GET | /api/v1/auto-seg-suggestions/{pk}/ | read | Retrieve |
 | PATCH | /api/v1/auto-seg-suggestions/{pk}/ | write | Partial update |
 | PUT | /api/v1/auto-seg-suggestions/{pk}/ | write | Update |
 
@@ -682,7 +683,7 @@ GET  <outputs[].url>                                            → the file (a 
 
 | method | path | scope | what it does |
 |---|---|---|---|
-| POST | /api/v1/uploads/ | write | POST: start a resumable chunked upload session for a dataset or images ZIP. |
+| POST | /api/v1/uploads/ | write | POST: start a resumable chunked upload session for a dataset, images ZIP, or medical import. |
 | DELETE | /api/v1/uploads/{upload_id}/ | write | GET: inspect a chunked upload session status and uploaded chunks; DELETE: abort and remove staging files. |
 | GET | /api/v1/uploads/{upload_id}/ | read | GET: inspect a chunked upload session status and uploaded chunks; DELETE: abort and remove staging files. |
 | PUT | /api/v1/uploads/{upload_id}/chunks/{index}/ | write | PUT: upload one numbered byte chunk for an open chunked upload session. |

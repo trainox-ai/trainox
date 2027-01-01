@@ -179,13 +179,44 @@ def build_server(settings: Optional[Settings] = None) -> Server:
                     ),
                     True,
                 )
-            raw_target = str(arguments.get("tool") or arguments.get("command") or "").strip()
+            raw_tool = str(arguments.get("tool") or "").strip()
+            raw_cmd = str(arguments.get("command") or "").strip()
+            if raw_tool and raw_cmd:
+                t1 = raw_tool if raw_tool in catalog.by_tool else tool_name(raw_tool)
+                t2 = raw_cmd if raw_cmd in catalog.by_tool else tool_name(raw_cmd)
+                if t1 != t2:
+                    return _result(
+                        error_doc(
+                            "bad_input",
+                            f"Conflicting `tool` ({raw_tool!r}) and `command` ({raw_cmd!r}); pass only one.",
+                            "Pass either `tool` or `command`, not two different targets.",
+                            "call trainox_tools_search",
+                            0,
+                            2,
+                            catalog.exit_meaning.get("2", ""),
+                        ),
+                        True,
+                    )
+            raw_target = raw_tool or raw_cmd
             if not raw_target:
                 return _result(
                     error_doc(
                         "bad_input",
                         "trainox_cli_call requires `tool` or `command`.",
                         "Use trainox_tools_search to find the exact tool name or CLI command.",
+                        "call trainox_tools_search",
+                        0,
+                        2,
+                        catalog.exit_meaning.get("2", ""),
+                    ),
+                    True,
+                )
+            if any(part.startswith("-") for part in raw_target.split()):
+                return _result(
+                    error_doc(
+                        "bad_input",
+                        f"Inline flags are not allowed inside `tool`/`command` ({raw_target!r}).",
+                        "Pass the plain tool name or command in `tool`/`command` and put options inside `arguments`.",
                         "call trainox_tools_search",
                         0,
                         2,

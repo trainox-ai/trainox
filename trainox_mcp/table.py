@@ -329,15 +329,29 @@ class Catalog:
 
     def validate(self, row: Dict[str, Any], arguments: Dict[str, Any]) -> List[str]:
         schema = (row.get("mcp") or {}).get("input_schema") or {}
+        errs: List[str] = []
         try:
             import jsonschema
         except ImportError:  # the minimal check: required keys present, no unknown keys
             props = set((schema.get("properties") or {}).keys())
             errs = [f"'{k}' is a required property" for k in schema.get("required") or [] if k not in arguments]
             errs += [f"unknown argument '{k}'" for k in arguments if k not in props]
-            return errs
-        v = jsonschema.Draft202012Validator(schema)
-        return [f"{'/'.join(str(p) for p in e.path) or '<root>'}: {e.message}" for e in sorted(v.iter_errors(arguments), key=lambda e: list(e.path))]
+        else:
+            v = jsonschema.Draft202012Validator(schema)
+            errs = [f"{'/'.join(str(p) for p in e.path) or '<root>'}: {e.message}" for e in sorted(v.iter_errors(arguments), key=lambda e: list(e.path))]
+        # Guard against flag injection via positional arguments (e.g., passing "--activate" into a positional slot).
+        for a in row.get("args") or []:
+            if not a.get("positional"):
+                continue
+            dest = a["dest"]
+            if dest not in arguments or arguments[dest] is None:
+                continue
+            val = arguments[dest]
+            vals = val if isinstance(val, list) else [val]
+            for item in vals:
+                if isinstance(item, str) and item.strip().startswith("-"):
+                    errs.append(f"{dest}: positional argument must not start with '-' ({item!r})")
+        return errs
 
     # ------------------------------------------------------------------ argv
     @staticmethod
@@ -358,10 +372,12 @@ class Catalog:
                 continue
             value = arguments[dest]
             if a.get("positional"):
-                if isinstance(value, list):
-                    positionals += [str(v) for v in value]
-                else:
-                    positionals.append(str(value))
+                vals = value if isinstance(value, list) else [value]
+                for v in vals:
+                    s = str(v)
+                    if s.strip().startswith("-"):
+                        raise ValueError(f"Positional argument {dest!r} must not start with '-': {s!r}")
+                    positionals.append(s)
                 continue
             flag = self._flag(a)
             if a.get("type") == "boolean":
@@ -435,6 +451,16 @@ def parse_cli_output(
             return {**doc, "exit_code": 2}, False
         if rc == 1 and (cmd == "pack verify" or ("verified" in doc and ("checks" in doc or "recomputed" in doc or "pack_id" in doc))):
             return {**doc, "exit_code": 1}, False
+        if rc in (1, 2) and (
+            doc.get("check") is True
+            or (
+                "findings" in doc
+                and "parent" in doc
+                and "defaults" in doc
+                and doc.get("code") not in ("finetune_blocked", "finetune_unacknowledged")
+            )
+        ):
+            return {**doc, "exit_code": rc}, False
 
     if doc is None and stderr.strip():
         doc = _try_json_from_text(stderr)
@@ -442,6 +468,19 @@ def parse_cli_output(
     err = (doc or {}).get("error") if isinstance(doc, dict) else None
     job = None
     extra_fields: Dict[str, Any] = {}
+    _STRUCTURED_KEYS = (
+        "findings", "blocks", "open_warnings", "unacknowledged_warnings",
+        "recommended_ack", "defaults", "inherit", "parent", "reasons",
+        "series_diagnostics", "checks", "auth", "series",
+    )
+    if isinstance(err, dict):
+        for k in _STRUCTURED_KEYS:
+            if k in err:
+                extra_fields[k] = err[k]
+        if isinstance(doc, dict):
+            for k in _STRUCTURED_KEYS:
+                if k in doc and k not in extra_fields:
+                    extra_fields[k] = doc[k]
     if not isinstance(err, dict) and isinstance(doc, dict) and rc in (3, 4) and "status" in doc:
         # a followed job that failed / was cancelled: the CLI printed the JOB, the exit code says how it ended
         job = doc
@@ -449,7 +488,7 @@ def parse_cli_output(
                "hint": "status --job ID shows the steps and the error; held credits are released." if rc == 3 else "Start it again if the cancel was not intended.",
                "next_action": f"trainox_status {{job: {doc.get('id')}}}", "status": 0}
     if not isinstance(err, dict) and isinstance(doc, dict) and (doc.get("code") or "checks" in doc):
-        # Structured diagnostic / error dict without nested {"error": ...} wrapper (e.g. doctor, worker doctor)
+        # Structured diagnostic / error dict without nested {"error": ...} wrapper (e.g. doctor, train finetune refusal)
         tail = " ".join(stderr.strip().splitlines()[-3:]).strip() if stderr.strip() else ""
         http_status = doc.get("status") if isinstance(doc.get("status"), int) else 0
         err = {

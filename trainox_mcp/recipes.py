@@ -26,7 +26,6 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_wait {job: <id>} — one progress notification per step; exit 3 failed, 4 cancelled",
             "trainox_download {project: $project, out: './models'} — the weights are yours",
         ],
-        "proof": [],
     },
     {
         "name": "check_the_data",
@@ -42,7 +41,6 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_images_filter_show again — stale: true means the check is older than the data",
             "trainox_health_refresh {project: $project} — the finding is gone, with its button and its list",
         ],
-        "proof": [],
     },
     {
         "name": "auto_label_and_review",
@@ -58,7 +56,6 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_approve {project: $project, kind: 'label', above: 0.8, yes: true} — only the confident ones",
             "trainox_review_reject_all {project: $project, yes: true} — or clear the rest",
         ],
-        "proof": [],
     },
     {
         "name": "describe_and_find",
@@ -72,7 +69,6 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_wait {job: <id>} then trainox_review_pending_images {project: $project}",
             "each suggestion carries extra.rule (kept by position) and attribute_notes (colour, relative size)",
         ],
-        "proof": [],
     },
     {
         "name": "split_and_version",
@@ -86,7 +82,6 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_version_create {project: $project, name: '<name>', idempotency_key: '<id>'} — the snapshot and its label hash",
             "trainox_version_show {version_id: <id>} — counts, class order, the fingerprint recorded at training time",
         ],
-        "proof": [],
     },
     {
         "name": "predict_and_fetch",
@@ -99,7 +94,6 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_results {job: <id>, out: './out'} — results.json, the annotated pictures or video, the CSV",
             "trainox_runs {project: $project} — every run, so a finished one can always be found again",
         ],
-        "proof": [],
     },
     {
         "name": "export_the_dataset",
@@ -112,7 +106,6 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_export {project: $project, format: $format, out: './export'} — the same command with -o downloads the finished archive",
             "trainox_medical_export_coco {project: $project, out: 'labels.json'} — COCO with provenance, for a medical project",
         ],
-        "proof": [],
     },
     {
         "name": "share_a_project",
@@ -128,7 +121,6 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_members_role {project: $project, user_id: <id>, role: 'admin', confirm_admin: true} — only the owner grants admin",
             "trainox_audit_list {project: $project} — who changed what, append-only",
         ],
-        "proof": [],
     },
     {
         "name": "medical_import",
@@ -143,7 +135,6 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_medical_imports {verb: 'report', id: <n>, project: $project} — what was dropped, hashed UIDs, counts",
             "trainox_medical_imports {verb: 'release', id: <n>, project: $project} — the pictures join the dataset",
         ],
-        "proof": [],
     },
     {
         "name": "label_a_ct_volume",
@@ -161,7 +152,6 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_series_finding {series_id: $series, project: $project, cls: '<class>', value: 'yes'} and trainox_series_review {series_id: $series, project: $project, status: 'approved'}",
             "trainox_export {project: $project, format: 'nifti_masks'} — one NIfTI per class per series, with the import's own affine (or dicom_seg)",
         ],
-        "proof": [],
     },
     {
         "name": "write_the_methods_section",
@@ -175,7 +165,6 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_pack_download {model_id: $model, out: 'pack.zip'} — pack.json, methods.md, citation.bib, datasheet.md",
             "trainox_pack_verify {model_id: $model, file: 'pack.json'} — before you submit, and again after review: `self_hash` catches an edited file, `recomputed.label_hash` catches a box/mask/class/confirmed-empty edit after the version was frozen",
         ],
-        "proof": [],
     },
     {
         "name": "reader_agreement_gold",
@@ -196,7 +185,6 @@ RECIPES: List[Dict[str, Any]] = [
             "per disagreement: trainox_readers_image {set_id: $set, project: $project, image: <id>} — every reader's boxes side by side — then trainox_readers_adjudicate {set_id: $set, project: $project, image: <id>, from_reader: <position>} (or waive: true)",
             "trainox_readers_promote_test {set_id: $set, project: $project, dataset: 'test', confirm: true} — the gold pictures become the test-split candidate (the held-out confirm applies)",
         ],
-        "proof": [],
     },
     {
         "name": "troubleshoot",
@@ -210,7 +198,6 @@ RECIPES: List[Dict[str, Any]] = [
             "retry with the SAME idempotency_key after a timeout: you get the first answer back, never a second charge",
             "trainox_cancel {job_id: <id>, yes: true} — a job that should not finish",
         ],
-        "proof": [],
     },
     {
         "name": "connect_your_pacs",
@@ -234,7 +221,6 @@ RECIPES: List[Dict[str, Any]] = [
             "read the report, then release the pictures into the dataset (the same two-step every upload follows)",
             "trainox_source_recheck {source_id: <id>, project: $project} — later: what is NEW on the PACS since this look",
         ],
-        "proof": [],
     },
     {
         "name": "check_model_rights",
@@ -249,7 +235,6 @@ RECIPES: List[Dict[str, Any]] = [
             "trainox_models {project: $project} — list trained models in the project and check weights_format",
             "trainox_models_rights {model_id: $model, notice: true} — retrieve truthful rights, LICENSE_NOTICE.txt, and sidecar license metadata",
         ],
-        "proof": [],
     },
 ]
 

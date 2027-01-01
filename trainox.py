@@ -72,7 +72,7 @@ try:
 except ImportError:  # pragma: no cover
     raise SystemExit("This library needs `requests`.  pip install requests")
 
-__version__ = "1.4.3"
+__version__ = "1.4.4"
 __all__ = ["Trainox", "TrainoxError", "Account", "UploadResult",
            "ImportResult", "BackupResult", "Job", "Estimate", "ReviewQueue"]
 
@@ -317,6 +317,7 @@ class Code:
     STORAGE_FULL = "storage_quota_exceeded"
     IMAGE_LIMIT = "image_limit_reached"
     BAD_REQUEST = "bad_request"
+    BAD_LR0 = "bad_lr0"
     NOT_AVAILABLE_YET = "not_available_yet"
     RATE_LIMITED = "rate_limited"
     SERVER_ERROR = "server_error"
@@ -531,7 +532,7 @@ class PredictResults:
     gpu_seconds: float = 0.0
     expired: bool = False
     next_action: str = ""
-    research_use_only: bool = True
+    research_use_only: bool = False
     video: Dict[str, Any] = field(default_factory=dict)   # {fps, frame_count, duration_seconds, ...} for a video run
     raw: Dict[str, Any] = field(default_factory=dict)
 
@@ -1755,9 +1756,31 @@ class Trainox:
         """Hide (True) or show again (False) the checklist in the app. Needs a `write` key."""
         return self._request("PATCH", "/onboarding/", json_body={"dismissed": bool(dismissed)})
 
+    @staticmethod
+    def _validate_lr0(lr0: Optional[float]) -> Optional[float]:
+        if lr0 is None:
+            return None
+        if isinstance(lr0, bool):
+            raise TrainoxError("lr0 must be a finite number between 1e-6 and 0.05.",
+                               hint="Pass a positive learning rate in [1e-6, 0.05] or omit lr0 for the task default.",
+                               code=Code.BAD_LR0, status=400)
+        try:
+            v = float(lr0)
+        except (TypeError, ValueError):
+            raise TrainoxError("lr0 must be a finite number between 1e-6 and 0.05.",
+                               hint="Pass a positive learning rate in [1e-6, 0.05] or omit lr0 for the task default.",
+                               code=Code.BAD_LR0, status=400)
+        import math as _math
+        if not _math.isfinite(v) or v < 1e-6 or v > 0.05:
+            raise TrainoxError(f"lr0 ({v:g}) is out of range; allowed range is [1e-6, 0.05].",
+                               hint="Pass a positive learning rate in [1e-6, 0.05] or omit lr0 for the task default.",
+                               code=Code.BAD_LR0, status=400)
+        return v
+
     def finetune_check(self, project_id: int, base_artifact_id: int, *, task: str = "",
                        epochs: Optional[int] = None, imgsz: Optional[int] = None,
                        variant: str = "", lr0: Optional[float] = None, augment: str = "",
+                       preprocess: Optional[Any] = None,
                        acknowledged: Optional[List[str]] = None) -> dict:
         """V102.14.22 — what you should be told before continuing from a model.
 
@@ -1788,10 +1811,29 @@ class Trainox:
             q["imgsz"] = int(imgsz)
         if variant:
             q["model_variant"] = variant
-        if lr0 is not None:
-            q["lr0"] = float(lr0)
+        v_lr0 = self._validate_lr0(lr0)
+        if v_lr0 is not None:
+            q["lr0"] = v_lr0
         if augment:
             q["augment"] = augment
+        if preprocess:
+            pp_keys = ("auto_orient", "grayscale", "auto_contrast", "resize")
+            if isinstance(preprocess, dict):
+                for k, v in preprocess.items():
+                    if k in pp_keys and v is not None:
+                        q[f"pp_{k}"] = "1" if v is True else ("0" if v is False else str(v))
+            elif isinstance(preprocess, str):
+                for tok in preprocess.split(","):
+                    part = tok.strip()
+                    if not part:
+                        continue
+                    if "=" in part:
+                        k, v = part.split("=", 1)
+                        k, v = k.strip(), v.strip()
+                    else:
+                        k, v = part, "1"
+                    if k in pp_keys:
+                        q[f"pp_{k}"] = v
         if acknowledged:
             q["ack"] = ",".join(str(c).strip().upper() for c in acknowledged if str(c).strip())
         out = self._get(f"/projects/{int(project_id)}/train/estimate/", **q)
@@ -2764,17 +2806,28 @@ class Trainox:
     # =======================================================================
     #  6. Money — always ask before you spend
     # =======================================================================
-    def estimate(self, project_id: int, epochs: int = 50, variant: str = "fast",
-                 task: str = "detect", imgsz: int = 640, arch: str = "",
+    def estimate(self, project_id: int, epochs: Optional[int] = None, variant: str = "fast",
+                 task: str = "detect", imgsz: Optional[int] = None, arch: str = "",
+                 lr0: Optional[float] = None,
                  allow_anatomical_flips: bool = False, **extra) -> Estimate:
         """What a training run would cost, and whether you can afford it.
 
         variant: fast|balanced|accurate (legacy aliases n|s|m|l|x accepted).
         arch: optional explicit architecture override (e.g. mobilenet_v3_large, convnext_tiny,
               scratch_cnn, unet2d, resnet34_unet).
+        lr0: optional explicit initial learning rate in [1e-6, 0.05]; omit for the task default.
         Free, and a read-only key may ask. Always call this before train().
         """
-        params = dict(epochs=epochs, model_variant=variant, task=task, imgsz=imgsz, **extra)
+        params: Dict[str, Any] = dict(task=task, **extra)
+        if variant:
+            params["model_variant"] = variant
+        if epochs is not None:
+            params["epochs"] = int(epochs)
+        if imgsz is not None:
+            params["imgsz"] = int(imgsz)
+        v_lr0 = self._validate_lr0(lr0)
+        if v_lr0 is not None:
+            params["lr0"] = v_lr0
         if allow_anatomical_flips:
             params["allow_anatomical_flips"] = "1"
             params["allow_flips"] = "1"
@@ -2798,6 +2851,8 @@ class Trainox:
             billed_to=str(bal.get("billed_to") or "you"),
             allowance=d.get("allowance") if isinstance(d.get("allowance"), dict) else None,
             raw=d)
+
+    train_estimate = estimate
 
     # =======================================================================
     #  6b. Deploy & Predict (v94) — run a trained model over many images
@@ -3017,21 +3072,21 @@ class Trainox:
 
     def detect(self, project_id: int, image: str = "", *, image_url: str = "",
                artifact_id: int = 0, conf: float = 0.25, iou: float = 0.45,
-               imgsz: int = 640, max_det: int = 300, classes: Optional[List[str]] = None,
+               imgsz: Optional[int] = None, max_det: int = 300, classes: Optional[List[str]] = None,
                annotated: bool = False, idempotency_key: Optional[str] = None) -> Job:
         """The PUBLIC API: one picture (a path, or a public `image_url`),
         priced FLAT per image, answered as a job. `run`, API keys only.
 
-        Different door from predict(): that one is the instant free try;
-        this one writes results.json (and the picture with boxes when
-        `annotated=True`) and costs PUBLIC_API_CREDITS_PER_IMAGE. Poll with
-        wait_for(job.id) and read predict_results(job.id).
+        When `imgsz` is omitted (`None`), the server uses the selected model's trained
+        resolution (falling back to the task default only when unrecorded).
         """
         if bool(image) == bool(image_url):
             raise TrainoxError("Give exactly one of image= (a file) or image_url= (a public link).",
                                code=Code.SOURCE_REQUIRED)
         data: Dict[str, Any] = {"project": str(int(project_id)), "conf": str(conf), "iou": str(iou),
-                                "imgsz": str(int(imgsz)), "max_det": str(int(max_det))}
+                                "max_det": str(int(max_det))}
+        if imgsz is not None and int(imgsz) > 0:
+            data["imgsz"] = str(int(imgsz))
         if artifact_id:
             data["model"] = str(int(artifact_id))
         if classes:
@@ -3063,7 +3118,7 @@ class Trainox:
         [{class, class_id, confidence, box: {x, y, w, h} px, polygon?}]}. Raises NOT_FINISHED while it runs."""
         d = self._get(f"/jobs/{int(job_id)}/results/") or {}
         return {"model_id": d.get("model_id"), "image": d.get("image"), "detections": d.get("detections") or [],
-                "research_use_only": bool(d.get("research_use_only", True))}
+                "research_use_only": bool(d.get("research_use_only", False))}
 
     def detect_info(self) -> dict:
         """What one detect call costs and allows: credits per picture / per call, rate, byte cap, results retention."""
@@ -3087,7 +3142,7 @@ class Trainox:
             per_class=dict(s.get("per_class") or {}), outputs=outs,
             gpu_seconds=float(d.get("gpu_seconds") or 0),
             expired=bool(d.get("expired")), next_action=str(d.get("next_action") or ""),
-            research_use_only=bool(d.get("research_use_only", True)),
+            research_use_only=bool(d.get("research_use_only", False)),
             video=dict((d.get("source") or {}).get("video") or {}), raw=d)
 
     def download_predict_outputs(self, job_id: int, folder: str,
@@ -3888,14 +3943,16 @@ class Trainox:
         platform fleet ("platform"). Owner only; binds at lease time."""
         return self._post(f"/projects/{project_id}/runs-on/", {"runs_on": runs_on}) or {}
 
-    def train(self, project_id: int, epochs: int = 50, variant: str = "fast",
-              task: str = "detect", imgsz: int = 640, arch: str = "",
+    def train(self, project_id: int, epochs: Optional[int] = None, variant: str = "fast",
+              task: str = "detect", imgsz: Optional[int] = None, arch: str = "",
+              lr0: Optional[float] = None,
               base_artifact_id: int = 0, acknowledged_warnings: Optional[List[str]] = None,
               idempotency_key: Optional[str] = None, allow_anatomical_flips: bool = False, **extra) -> Job:
         """Start a training run. SPENDS CREDITS. Needs a `run` key.
 
         epochs   1-300      variant  fast|balanced|accurate (aliases: n|s|m|l|x)
         imgsz    task-aware (64-384 classification, 64-512 segmentation-medical, 320-1280 detect/segment)
+        lr0      optional initial learning rate in [1e-6, 0.05] (omit for the task cold-start / fine-tune default)
         task     detect (D-FINE Apache-2.0) | segment (Mask R-CNN v2 BSD-3-Clause) |
                  classification (MobileNetV3-Large / ConvNeXt-Tiny BSD-3-Clause / scratch_cnn MIT) |
                  segmentation-medical (UNet2D MIT default / ResNet34-UNet BSD-3-Clause for 2.5D, RUO)
@@ -3924,8 +3981,16 @@ class Trainox:
         job, so if the reservation fails no job survives — there is never a
         half-started run to clean up.
         """
-        body = {"epochs": epochs, "model_variant": variant, "task": task,
-                "imgsz": imgsz, **extra}
+        body: Dict[str, Any] = {"task": task, **extra}
+        if variant:
+            body["model_variant"] = variant
+        if epochs is not None:
+            body["epochs"] = int(epochs)
+        if imgsz is not None:
+            body["imgsz"] = int(imgsz)
+        v_lr0 = self._validate_lr0(lr0)
+        if v_lr0 is not None:
+            body["lr0"] = v_lr0
         if allow_anatomical_flips or extra.get("allow_flips"):
             body["allow_anatomical_flips"] = True
             body["allow_flips"] = True
@@ -4231,9 +4296,20 @@ class Trainox:
     def model_upload_limits(self) -> dict:
         return self._get("/billing/models/upload-limits/")
 
-    def artifact_download_url(self, artifact_id: int) -> dict:
-        """A short-lived link to a trained model's weights."""
-        return self._get(f"/billing/artifacts/{int(artifact_id)}/download/")
+    def artifact_download_url(self, artifact_id: Optional[int] = None, *, job_id: Optional[int] = None) -> dict:
+        """A short-lived link to a model's weights.
+
+        Pass `artifact_id` (ModelArtifact ID, matching `models` / `download_model`) to query
+        `/billing/models/<id>/download/`, or `job_id` (training Job ID) to query
+        `/billing/artifacts/<job_id>/download/`.
+        """
+        if artifact_id is not None and job_id is not None:
+            raise TrainoxError("Pass either artifact_id or job_id, not both.", code=Code.BAD_REQUEST, status=400)
+        if artifact_id is None and job_id is None:
+            raise TrainoxError("Pass artifact_id (or job_id).", code=Code.BAD_REQUEST, status=400)
+        if job_id is not None:
+            return self._get(f"/billing/artifacts/{int(job_id)}/download/")
+        return self._get(f"/billing/models/{int(artifact_id)}/download/")
 
     def cancel_preview(self, job_id: int) -> dict:
         """What a cancel would cost / refund, before cancelling."""
@@ -4575,8 +4651,11 @@ class Trainox:
             p["project"] = project_id
         return [self._job(j) for j in self._list("/jobs/my/", **p)]
 
-    def job(self, job_id: int) -> Job:
-        return self._job(self._get(f"/jobs/{job_id}/"))
+    def job(self, job_id) -> Job:
+        s = str(job_id).strip()
+        if re.fullmatch(r"medical-\d+", s):
+            return self._job(self._get(f"/jobs/{s}/"))
+        return self._job(self._get(f"/jobs/{int(s)}/"))
 
     # ---- V100 T9 — parity: everything the studios and the pages do with pictures, labels, classes and
     # ---- models, scriptable. Each method is one endpoint the UI calls; the parity matrix
@@ -4703,15 +4782,40 @@ class Trainox:
         """One picture's row: dataset, project, file name, size, labels count."""
         return self._get(f"/images/{int(image_id)}/") or {}
 
+    @staticmethod
+    def _canonical_app_base(base_url: str, app_base: str = "") -> str:
+        """Derive the SPA origin for `label open` / `seg open` links (G2.7 6A):
+        explicit `app_base` > `TRAINOX_APP_URL` > canonical host mapping
+        (`api.trainox.ai` / `trainox.ai` -> `https://app.trainox.ai`;
+        loopback -> `http://localhost:5173`)."""
+        raw = str(app_base or "").strip() or str(os.environ.get("TRAINOX_APP_URL") or "").strip()
+        if raw:
+            return raw.rstrip("/")
+        import ipaddress
+        from urllib.parse import urlparse
+
+        parsed = urlparse(str(base_url or "").strip())
+        host = (parsed.hostname or "").strip().lower()
+        if host in ("api.trainox.ai", "trainox.ai", "www.trainox.ai"):
+            return "https://app.trainox.ai"
+        if host == "localhost":
+            return "http://localhost:5173"
+        try:
+            if host and ipaddress.ip_address(host).is_loopback:
+                return "http://localhost:5173"
+        except ValueError:
+            pass
+        return str(base_url or "").replace("/api/v1", "").rstrip("/")
+
     def studio_url(self, image_id: int, studio: str = "label", app_base: str = "") -> str:
         """The exact studio page for one picture — the only thing that needs a browser. `studio` is "label"
-        (boxes) or "seg" (masks); `app_base` is the web app's origin (default: this server without /api/v1)."""
+        (boxes) or "seg" (masks); `app_base` is the web app's origin (default: canonical SPA origin)."""
         row = self.image(image_id)
         dataset = row.get("dataset") if not isinstance(row.get("dataset"), dict) else row["dataset"].get("id")
         project = row.get("project") if not isinstance(row.get("project"), dict) else row["project"].get("id")
         if not project and dataset:
             project = (self._get(f"/datasets/{int(dataset)}/") or {}).get("project")
-        base = (app_base or self.base_url.replace("/api/v1", "")).rstrip("/")
+        base = self._canonical_app_base(self.base_url, app_base)
         page = "seg-studio" if str(studio).lower().startswith("seg") else "label-gallery"
         return f"{base}/app/projects/{project}/datasets/{dataset}/{page}?image={int(image_id)}"
 
@@ -4765,11 +4869,18 @@ class Trainox:
                 raise TrainoxError(f"import {import_id} did not finish within {timeout_seconds}s", code="timeout")
             time.sleep(max(1, int(poll_seconds)))
 
-    def cancel_job(self, job_id: int) -> Job:
-        """Ask a job to stop. Held credits come back when it actually stops;
+    def cancel_job(self, job_id) -> Job:
+        """Ask a job (or medical-<n> import) to stop. Held credits come back when it actually stops;
         GPU time already used is still charged."""
-        self._post(f"/jobs/{job_id}/cancel/")
-        return self.job(job_id)
+        s = str(job_id).strip()
+        if re.fullmatch(r"medical-\d+", s):
+            n = int(s.split("-", 1)[1])
+            res = self._post(f"/jobs/medical-{n}/cancel/")
+            if isinstance(res, dict) and res.get("id"):
+                return self._job(res)
+            return self.job(f"medical-{n}")
+        self._post(f"/jobs/{int(s)}/cancel/")
+        return self.job(int(s))
 
     def wait_for(self, job_id: int, poll_seconds: int = 10,
                  timeout_seconds: int = 6 * 3600,

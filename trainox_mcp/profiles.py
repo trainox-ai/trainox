@@ -209,8 +209,23 @@ def effective_scope(command_row: Mapping[str, Any], args_or_argv: Any = None) ->
         if mut_verbs:
             prefix = cmd_name.split(" ")
             rest = tokens[len(prefix):] if tokens[:len(prefix)] == prefix else tokens
+            # Collect flag strings that take a value so `--project release` is never mistaken for positional `release`.
+            value_flags: Set[str] = {"-p", "--project", "--key", "--base-url"}
+            for a in command_row.get("args") or ():
+                if a.get("positional") or a.get("type") == "boolean":
+                    continue
+                for fl in a.get("flags") or ():
+                    value_flags.add(str(fl))
+            skip_next = False
             for tok in rest:
-                if not tok.startswith("-") and tok.lower() in mut_verbs:
+                if skip_next:
+                    skip_next = False
+                    continue
+                if tok.startswith("-"):
+                    if "=" not in tok and tok in value_flags:
+                        skip_next = True
+                    continue
+                if tok.lower() in mut_verbs:
                     return mut_scope
         return base
 

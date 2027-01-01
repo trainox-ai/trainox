@@ -365,7 +365,7 @@ def _created_classes_line(names) -> str:
     return f"{len(names)} classes were missing and have been added: {listed}."
 
 
-def watch(tx: Trainox, job_id: int, title: str) -> int:
+def watch(tx: Trainox, job_id: int, title: str, *, emit_result_json: bool = True) -> int:
     """Follow a job to the end. Returns an exit code.
 
     Ctrl+C stops the WATCHING, not the job — that distinction is the whole
@@ -435,7 +435,7 @@ def watch(tx: Trainox, job_id: int, title: str) -> int:
             state["step"] = step
             say(f"  {job.progress:>3}%  {job.status}  {job.message or ''}".rstrip())
 
-    show = redraw if (live_output() and not JSON_MODE) else log
+    show = (lambda _job: None) if JSON_MODE else (redraw if live_output() else log)
 
     try:
         # V102 P3.4 — TRAINOX_POLL_SECONDS lets a test or an agent poll faster than the default 10 s (1 at least)
@@ -457,7 +457,8 @@ def watch(tx: Trainox, job_id: int, title: str) -> int:
     say("\n")
     if JSON_MODE:
         # V102 P3.3 — `wait ID --json`: the finished job (with its steps) as the one document; the exit code says how
-        print(json.dumps(_jsonable(job), indent=2, default=str, ensure_ascii=False), file=sys.stdout)
+        if emit_result_json:
+            print(json.dumps(_jsonable(job), indent=2, default=str, ensure_ascii=False), file=sys.stdout)
         return OK if job.ok else (CANCELED if job.status == "canceled" else JOB_FAILED)
     if job.training_end:
         # V101 F4 — why a training run ended ("Finished early at epoch 72 of 100: …"), before the verdict
@@ -606,12 +607,18 @@ def show_error(exc: TrainoxError, project: str = "") -> int:
             hint = "Set TRAINOX_API_KEY=tx_live_... or create a key at https://app.trainox.ai/app/settings."
         err = {"code": exc.code or "", "message": exc.message, "hint": hint,
                "next_action": next_action, "status": exc.status or 0}
-        # V102 P4 — a refusal's own NUMBERS travel too: `credit_cap_reached` carries the cap, `too_many_slices` the
-        # limit, `propagate_in_flight` the job id, a 429 its Retry-After. An agent needs them to decide what next.
+        # V102 P4 / G2.7 — preserve scalar and structured refusal fields (findings, warnings, reasons, series_diagnostics)
+        _STRUCTURED_ERR_KEYS = {
+            "findings", "blocks", "open_warnings", "unacknowledged_warnings",
+            "recommended_ack", "reasons", "series_diagnostics", "series",
+            "defaults", "inherit", "parent", "checks",
+        }
         for key, value in (body or {}).items():
             if key in err or key in ("detail", "message", "code", "hint"):
                 continue
-            if isinstance(value, (int, float, bool, str)) and not isinstance(value, bool) or isinstance(value, bool):
+            if isinstance(value, (int, float, bool, str)) or (
+                key in _STRUCTURED_ERR_KEYS and isinstance(value, (list, dict))
+            ):
                 err[key] = value
         print(json.dumps({"error": err}, indent=2, ensure_ascii=False, default=str), file=sys.stdout)
         return rc
@@ -993,6 +1000,23 @@ def map50(model: dict) -> str:
     return f"{float(value):.3f}" if value is not None else "-"
 
 
+def model_score_cell(model: dict) -> str:
+    """Split-attributed primary metric across all 4 tasks (`0.812 (test)` / `Dice 0.84 (val)` / `-`)."""
+    pm = model.get("primary_metric")
+    if isinstance(pm, dict) and pm.get("value") is not None:
+        val = float(pm["value"])
+        split = str(pm.get("split") or "").strip().lower()
+        key = str(pm.get("key") or "")
+        short = {
+            "mAP50": "mAP50",
+            "mean_dice": "Dice",
+            "accuracy": "Acc",
+        }.get(key, key or "score")
+        tag = f" ({split})" if split in ("test", "val") else ""
+        return f"{short} {val:.3f}{tag}"
+    return map50(model)
+
+
 def column(text, width: int) -> str:
     """Pad to width, cutting with a marker so the columns never slide.
 
@@ -1006,18 +1030,13 @@ def column(text, width: int) -> str:
     return text.ljust(width)
 
 
-# V131A -- permissive stack: D-FINE detect + SAM 2.1 masks.
-#
-#   detect model + autolabel -> boxes (D-FINE .safetensors).
-#   detect model + autoseg   -> boxes, then SAM 2.1 outlines each one.
-#   OWLv2 + SAM 2.1          -> open-vocabulary prompt boxes turned into outlines.
-#   segment training         -> migrating to Mask R-CNN v2 (V131B).
+# V131B / G2.7 -- 100% permissive 4-task stack.
 TASK_LEGEND = (
     "TASK -- what the model predicts:\n"
-    "  detect   boxes (D-FINE Apache-2.0 .safetensors). Best for 'autolabel'.\n"
-    "           In 'autoseg', SAM 2.1 turns each predicted box into an outline.\n"
-    "  segment  outlines (migrating to permissive Mask R-CNN v2 in V131B;\n"
-    "           use Smart Select or prompt_seg_owlv2_sam21 for masks today)."
+    "  detect                boxes (D-FINE Apache-2.0 .safetensors); works in autolabel & autoseg (D-FINE + SAM 2.1).\n"
+    "  segment               outlines (Mask R-CNN v2 BSD-3-Clause .safetensors); single-pass autoseg.\n"
+    "  classification        whole-image class (MobileNetV3 / ConvNeXt / Scratch CNN .safetensors).\n"
+    "  segmentation-medical  2D/2.5D slice masks (UNet2D / ResNet34-UNet .safetensors, RUO); single-pass autoseg."
 )
 
 
@@ -1083,11 +1102,11 @@ def cmd_models(args) -> int:
 
         say(f"Models in '{project['name']}':")
         say()
-        say(f"{'ID':<7}{'TASK':<9}{'mAP50':<8}{'SIZE':<10}{'READY':<7}NAME")
+        say(f"{'ID':<7}{'TASK':<21}{'METRIC (SPLIT)':<19}{'SIZE':<10}{'READY':<7}NAME")
         for m in rows:
             say(f"{m.get('id', ''):<7}"
-                f"{m.get('model_task', ''):<9}"
-                f"{map50(m):<8}"
+                f"{m.get('model_task', ''):<21}"
+                f"{model_score_cell(m):<19}"
                 f"{human_size(m.get('size_bytes', 0)):<10}"
                 f"{('yes' if m.get('download_available') else 'no'):<7}"
                 f"{model_label(m)}")
@@ -1125,15 +1144,15 @@ def cmd_models(args) -> int:
 
     say(f"Your models ({len(rows)}):")
     say()
-    say(f"{'ID':<7}{'PROJECT':<22}{'TASK':<9}{'mAP50':<8}{'SIZE':<10}"
+    say(f"{'ID':<7}{'PROJECT':<22}{'TASK':<21}{'METRIC (SPLIT)':<19}{'SIZE':<10}"
         f"{'READY':<7}NAME")
     for m in rows:
         # project_name is recorded on the model, so one trained under a
         # project that has since been deleted still says where it came from.
         say(f"{m.get('id', ''):<7}"
             f"{column(m.get('project_name') or '-', 22)}"
-            f"{m.get('model_task', ''):<9}"
-            f"{map50(m):<8}"
+            f"{m.get('model_task', ''):<21}"
+            f"{model_score_cell(m):<19}"
             f"{human_size(m.get('size_bytes', 0)):<10}"
             f"{('yes' if m.get('download_available') else 'no'):<7}"
             f"{model_label(m)}")
@@ -1221,33 +1240,76 @@ def cmd_train(args) -> int:
             warn(f"Model #{base['id']} is a retired legacy .pt checkpoint (read-only).")
             warn("  -> Download it or start fresh with `-m fast|balanced|accurate`.")
             return FAILED
-        variant = str(base.get("size_tier") or base.get("variant") or DEFAULT_VARIANT).strip() or DEFAULT_VARIANT
+        variant = str(base.get("size_tier") or base.get("variant") or "").strip()
         # v87.2 -- the task comes from the checkpoint, and SAYING so matters:
         # a user who typed nothing about outlines can otherwise be refused for
         # not having them. Same fact the web app shows as base_task_note.
+        # Always printed to stderr (never stdout) so `--json` emits one pure JSON document.
+        _CONTINUE_TASK_LABELS = {
+            "detect": "BOXES",
+            "segment": "OUTLINES",
+            "segmentation-medical": "MEDICAL VOLUMES",
+            "classification": "CLASSIFICATION",
+        }
         inherited = str(base.get("model_task") or "").strip().lower()
         if inherited and inherited != task:
-            say(f"Continuing #{base['id']} trains "
-                f"{'OUTLINES' if inherited == 'segment' else 'BOXES'}, because "
-                f"that is what it was trained for -- not the default.")
+            task_label = _CONTINUE_TASK_LABELS.get(inherited, inherited.upper())
+            warn(f"Continuing #{base['id']} trains {task_label}, because "
+                 f"that is what it was trained for -- not the default.")
             if inherited == "segment":
-                say("  Outlines need an outline on EVERY object in an image; "
-                    "images with a bare box on them are skipped.")
-            say()
+                warn("  Outlines need an outline on EVERY object in an image; "
+                     "images with a bare box on them are skipped.")
+            warn("")
         task = str(base.get("model_task") or task)
 
     arch = str(getattr(args, "arch", "") or "").strip().lower()
+    lr0 = getattr(args, "lr0", None)
+    preprocess_arg = getattr(args, "preprocess", "") or None
+    acked = [c.strip().upper() for c in str(getattr(args, "ack", "") or "").split(",") if c.strip()]
+
+    # G2.7 (P2-04): `--check` is a dry-run pre-flight inspection (spends nothing); run it BEFORE
+    # human spending summaries and readiness/credit gates so `--json` emits one clean structured
+    # document carrying all FT_* findings, defaults, and recommended_ack.
+    if args.check:
+        if not base:
+            if local_refusal("bad_usage", "--check needs --from: it checks what continuing from a model would mean.",
+                             "Pass --from MODEL_ID alongside --check."):
+                return BAD_USAGE
+            warn("--check needs --from: it checks what continuing from a model would mean.")
+            return BAD_USAGE
+        chk = tx.finetune_check(project["id"], base["id"], task=task, epochs=args.epochs,
+                                imgsz=args.imgsz, variant=variant, lr0=lr0,
+                                augment=getattr(args, "augment", "") or "",
+                                preprocess=preprocess_arg,
+                                acknowledged=acked)
+        return _print_finetune_check(args, chk)
+
     est_extra = {}
     if base:
         est_extra["base_artifact_id"] = base["id"]
     if arch:
         est_extra["arch"] = arch
     est = tx.estimate(project["id"], epochs=args.epochs, variant=variant,
-                      task=task, imgsz=args.imgsz, **est_extra)
+                      task=task, imgsz=args.imgsz, lr0=lr0, **est_extra)
+    est_params = ((est.raw or {}).get("params") or {}) if isinstance(est.raw, dict) else {}
+    eff_epochs = (
+        args.epochs
+        if args.epochs is not None
+        else (est_params.get("epochs") or (15 if base else 50))
+    )
+    eff_imgsz = (
+        args.imgsz
+        if args.imgsz is not None
+        else (
+            est_params.get("imgsz")
+            or (128 if task == "classification" else 256 if task == "segmentation-medical" else 640)
+        )
+    )
+    eff_variant = variant or est_params.get("model_variant") or DEFAULT_VARIANT
 
     engine_label = (
-        str(base.get("arch_family") or base.get("name") or _train_engine_label(task, variant, arch))
-        if base else _train_engine_label(task, variant, arch)
+        str(base.get("arch_family") or base.get("name") or _train_engine_label(task, eff_variant, arch))
+        if base else _train_engine_label(task, eff_variant, arch)
     )
     say(f"Project     {project['name']}  (#{project['id']})")
     row("images", f"{est.images_total} ({est.images_labeled} labeled)")
@@ -1255,12 +1317,12 @@ def cmd_train(args) -> int:
     if base:
         row("continue", f"{base.get('display_name') or base.get('name')}  "
                         f"(#{base['id']})")
-        row("model", f"{engine_label} ({variant}), {args.epochs} more epochs, "
-                     f"{args.imgsz}px, {task}   — size and task from the "
+        row("model", f"{engine_label} ({eff_variant}), {eff_epochs} more epochs, "
+                     f"{eff_imgsz}px, {task}   — size and task from the "
                      "model above")
     else:
-        row("model", f"{engine_label} ({variant}), {args.epochs} epochs, "
-                     f"{args.imgsz}px, {task}")
+        row("model", f"{engine_label} ({eff_variant}), {eff_epochs} epochs, "
+                     f"{eff_imgsz}px, {task}")
     row("gpu time", f"about {est.gpu_minutes:.0f} minutes")
     row("cost", f"{est.credits} credits   (you have {est.credits_available})")
     if args.out:
@@ -1293,35 +1355,45 @@ def cmd_train(args) -> int:
              f"{est.credits_available}. Top up in Billing.")
         return FAILED
     # V102.14.22 — THE FINE-TUNE CHECK. One call, the same answer the web page shows and the same
-    # answer the start route gates on; `--check` prints it and stops, `--ack` carries the codes back.
-    acked = [c.strip().upper() for c in str(getattr(args, "ack", "") or "").split(",") if c.strip()]
+    # answer the start route gates on; `--ack` carries the codes back.
     if base:
         chk = tx.finetune_check(project["id"], base["id"], task=task, epochs=args.epochs,
-                                imgsz=args.imgsz, variant=variant,
-                                # the CLI has no --lr0 flag, so the server's own default applies and
-                                # the check judges that; --augment exists and is passed through
+                                imgsz=args.imgsz, variant=variant, lr0=lr0,
                                 augment=getattr(args, "augment", "") or "",
+                                preprocess=preprocess_arg,
                                 acknowledged=acked)
-        if args.check:
-            return _print_finetune_check(args, chk)
         if chk.get("blocks"):
             if args.json:
-                print(json.dumps({"ok": False, "code": "finetune_blocked", **chk}, indent=2))
+                print(json.dumps({
+                    "ok": False,
+                    "code": "finetune_blocked",
+                    "message": "Fine-tune blocked: " + ", ".join(chk["blocks"]),
+                    "hint": "A blocking problem cannot be acknowledged — fix the issue or train from scratch.",
+                    "next_action": "Fix what the findings name, or start this run without --from.",
+                    **chk,
+                }, indent=2))
             else:
                 _say_findings(chk, only=chk["blocks"])
                 say("Nothing was started. A blocking problem cannot be acknowledged.")
             return FAILED
         if chk.get("open_warnings"):
             if args.json:
-                print(json.dumps({"ok": False, "code": "finetune_unacknowledged", **chk}, indent=2))
+                open_w = list(chk["open_warnings"])
+                print(json.dumps({
+                    "ok": False,
+                    "code": "finetune_unacknowledged",
+                    "message": "Fine-tune warnings require explicit acknowledgement: " + ", ".join(open_w),
+                    "hint": "Review each finding and re-run with --ack " + ",".join(open_w),
+                    "next_action": "Re-run with --ack " + ",".join(open_w),
+                    "unacknowledged_warnings": open_w,
+                    "recommended_ack": open_w,
+                    **chk,
+                }, indent=2))
             else:
                 _say_findings(chk, only=chk["open_warnings"])
                 say("Nothing was started. Read the warnings above, then add:")
                 say("  --ack " + ",".join(chk["open_warnings"]))
             return FAILED
-    elif args.check:
-        warn("--check needs --from: it checks what continuing from a model would mean.")
-        return BAD_USAGE
 
     answer = confirm("Start training?", args.yes)
     if answer != YES:
@@ -1355,7 +1427,7 @@ def cmd_train(args) -> int:
     if arch:
         extra_train["arch"] = arch
     job = tx.train(project["id"], epochs=args.epochs, variant=variant, idempotency_key=_idem(args),
-                   task=task, imgsz=args.imgsz,
+                   task=task, imgsz=args.imgsz, lr0=lr0,
                    base_artifact_id=base["id"] if base else 0,
                    acknowledged_warnings=acked, **extra_train)
     if emit_json(args, job):
@@ -1417,8 +1489,28 @@ def _print_finetune_check(args, chk: dict) -> int:
     0 = nothing to say · 2 = warnings to read · 1 = a blocking problem. 2 is the documented
     "findings" code this CLI already uses for `health` HIGH and a partial medical import.
     """
-    if emit_json(args, {"ok": not chk.get("blocks"), **chk}):
-        return FAILED if chk.get("blocks") else (BAD_USAGE if chk.get("open_warnings") else OK)
+    blocks_list = list(chk.get("blocks") or [])
+    open_w = list(chk.get("open_warnings") or [])
+    ft_status = "blocked" if blocks_list else ("warnings_require_ack" if open_w else "ready")
+    next_act = (
+        "Fix blocking findings or start a fresh run without --from."
+        if blocks_list
+        else (
+            "Review findings and re-run with --ack " + ",".join(open_w)
+            if open_w
+            else "Start fine-tuning (no warnings require acknowledgement)."
+        )
+    )
+    payload = {
+        "ok": not blocks_list,
+        "check": True,
+        "status": ft_status,
+        "recommended_ack": open_w,
+        "next_action": next_act,
+        **chk,
+    }
+    if emit_json(args, payload):
+        return FAILED if blocks_list else (BAD_USAGE if open_w else OK)
     parent = chk.get("parent") or {}
     say(f"Continuing from #{parent.get('id')} {parent.get('display_name') or ''}".rstrip())
     if not parent.get("known"):
@@ -1974,9 +2066,9 @@ def cmd_upload(args) -> int:
         if args.split:
             warn("  --split is ignored when uploading a .zip directly")
         say()
-        if confirm("Upload?", args.yes) != YES:
-            say("Nothing was uploaded.")
-            return OK
+        ans = confirm("Upload?", args.yes)
+        if ans != YES:
+            return stopped(ans)
         layout = None
     else:
         layout = tx.detect_dataset(args.folder)
@@ -1995,13 +2087,13 @@ def cmd_upload(args) -> int:
             say("  outlines will be imported as segmentation labels")
 
         say()
-        if confirm("Upload?", args.yes) != YES:
-            say("Nothing was uploaded.")
-            return OK
+        ans = confirm("Upload?", args.yes)
+        if ans != YES:
+            return stopped(ans)
 
     jobs = tx.import_dataset(project["id"], args.folder if _is_zip(args.folder) else layout.root,
                              split=args.split, layout=layout,
-                             on_progress=_chunk_progress(),
+                             on_progress=None if JSON_MODE else _chunk_progress(),
                              chunk_mb=int(getattr(args, "chunk_mb", 0) or 0),
                              parallel=int(getattr(args, "parallel", 1) or 1))
     say()
@@ -2020,6 +2112,7 @@ def cmd_upload(args) -> int:
     if args.no_wait:
         if emit_json(args, {
             "ok": True,
+            "waited": False,
             "project_id": project["id"],
             "project_name": project.get("name"),
             "created_project": made,
@@ -2034,15 +2127,28 @@ def cmd_upload(args) -> int:
 
     say()
     worst = OK
+    final_jobs = []
     for job in jobs:
-        code = watch(tx, job.id, "Import")
+        code = watch(tx, job.id, "Import", emit_result_json=False)
         worst = code if code != OK else worst
+        try:
+            final_j = tx.job(job.id)
+        except Exception:
+            final_j = job
+        final_jobs.append({
+            "id": final_j.id,
+            "status": final_j.status,
+            "progress": final_j.progress,
+            "message": final_j.message,
+            "summary": final_j.summary or job.summary,
+        })
     if emit_json(args, {
         "ok": worst == OK,
+        "waited": True,
         "project_id": project["id"],
         "project_name": project.get("name"),
         "created_project": made,
-        "jobs": [{"id": j.id, "status": j.status, "summary": j.summary} for j in jobs],
+        "jobs": final_jobs,
     }):
         return worst
     if worst == OK:
@@ -2056,38 +2162,90 @@ def cmd_export(args) -> int:
     """Build a dataset archive on the server and bring it home."""
     tx = client(args)
     project = tx.resolve_project(args.project)
+    existing_job_id = int(getattr(args, "job", 0) or 0)
+    should_wait = not bool(getattr(args, "no_wait", False))
+    if getattr(args, "wait", False):
+        should_wait = True
 
-    say(f"Exporting '{project['name']}' as {args.format}"
-        f"{'' if args.images else ' (labels only, no images)'} ...")
-    version_id = None
-    if getattr(args, "dataset_version", ""):
-        version_id = tx.resolve_version(project["id"], args.dataset_version)["id"]   # V101 F3
-    job = tx.export_dataset(project["id"], fmt=args.format, idempotency_key=_idem(args),
-                            include_rejected=bool(getattr(args, "include_rejected", False)),
-                            include_images=args.images,
-                            boxes_as_polygons=args.boxes_as_polygons,
-                            dataset_version_id=version_id)
-    if emit_json(args, job):
-        return OK  # --json prints the created row and does not wait
+    if existing_job_id:
+        job = tx.job(existing_job_id)
+    else:
+        say(f"Exporting '{project['name']}' as {args.format}"
+            f"{'' if args.images else ' (labels only, no images)'} ...")
+        version_id = None
+        if getattr(args, "dataset_version", ""):
+            version_id = tx.resolve_version(project["id"], args.dataset_version)["id"]   # V101 F3
+        job = tx.export_dataset(project["id"], fmt=args.format, idempotency_key=_idem(args),
+                                include_rejected=bool(getattr(args, "include_rejected", False)),
+                                include_images=args.images,
+                                boxes_as_polygons=args.boxes_as_polygons,
+                                dataset_version_id=version_id)
 
-    if args.no_wait:
+    if not should_wait:
+        dl_url = f"/api/v1/jobs/{job.id}/export-download/"
+        if emit_json(args, {
+            "ok": True,
+            "job_id": job.id,
+            "id": job.id,
+            "status": job.status,
+            "phase": job.status,
+            "completed": job.status == "succeeded",
+            "waited": False,
+            "downloaded": False,
+            "download_url": dl_url,
+            "job": _jsonable(job),
+        }):
+            return OK
         say(f"Queued as job #{job.id}.")
         say(f"  watch it:     python trainox_cli.py status --job {job.id} -f")
         say(f"  fetch it:     python trainox_cli.py export -p \"{args.project}\" "
             f"--job {job.id} -o .")
         return OK
 
-    code = watch(tx, job.id, "Export")
+    code = OK if job.status == "succeeded" else watch(tx, job.id, "Export", emit_result_json=False)
+    try:
+        final_job = tx.job(job.id)
+    except Exception:
+        final_job = job
     if code != OK:
+        if emit_json(args, {
+            "ok": False,
+            "job_id": job.id,
+            "id": job.id,
+            "status": final_job.status,
+            "phase": final_job.status,
+            "completed": False,
+            "waited": True,
+            "downloaded": False,
+            "job": _jsonable(final_job),
+        }):
+            return code
         return code
-    return _fetch_export(tx, job.id, args.out)
+
+    path = _download_export_path(tx, job.id, args.out)
+    dl_url = f"/api/v1/jobs/{job.id}/export-download/"
+    if emit_json(args, {
+        "ok": True,
+        "job_id": job.id,
+        "id": job.id,
+        "status": "succeeded",
+        "phase": "completed",
+        "completed": True,
+        "waited": True,
+        "downloaded": True,
+        "out_path": os.path.abspath(path),
+        "download_url": dl_url,
+        "job": _jsonable(final_job),
+    }):
+        return OK
+    return OK
 
 
-def _fetch_export(tx: Trainox, job_id: int, out: str) -> int:
+def _download_export_path(tx: Trainox, job_id: int, out: str) -> str:
     state = {"last": -1}
 
     def progress(got: int, total: int) -> None:
-        if not total:
+        if not total or JSON_MODE:
             return
         pct = int(got * 100 / total)
         if pct != state["last"]:
@@ -2097,10 +2255,15 @@ def _fetch_export(tx: Trainox, job_id: int, out: str) -> int:
 
     started = time.time()
     path = tx.download_export(job_id, out,
-                              on_progress=progress if live_output() else None)
+                              on_progress=progress if (live_output() and not JSON_MODE) else None)
     if state["last"] >= 0:
         say("")
     say(f"Saved to {path}  ({time.time() - started:.0f}s)")
+    return path
+
+
+def _fetch_export(tx: Trainox, job_id: int, out: str) -> int:
+    _download_export_path(tx, job_id, out)
     return OK
 
 
@@ -2212,13 +2375,19 @@ def cmd_estimate(args) -> int:
     tx = client(args)
     project = tx.resolve_project(args.project)
     arch = str(getattr(args, "arch", "") or "").strip().lower()
+    lr0 = getattr(args, "lr0", None)
     est = tx.estimate(project["id"], epochs=args.epochs, variant=args.variant,
-                      task=args.task, imgsz=args.imgsz, arch=arch)
+                      task=args.task, imgsz=args.imgsz, arch=arch, lr0=lr0)
     if emit_json(args, est):
         return OK
 
     row("project", f"{est.project_name} (#{est.project_id})")
     row("images", f"{est.images_labeled} labeled of {est.images_total}")
+    sdiag = (est.raw or {}).get("series_diagnostics") if isinstance(est.raw, dict) else None
+    if isinstance(sdiag, dict):
+        row("series", f"{sdiag.get('total_imported_series', 0)} imported · "
+                      f"{sdiag.get('volumetric_series', 0)} volumetric · "
+                      f"{sdiag.get('eligible_labeled_series', 0)} masked")
     row("classes", est.classes)
     # V109 B — a run that cannot start is not priced (the same rule as the /train page): only the reasons below
     row("cost", f"{est.credits} credits  (~{est.gpu_minutes:.0f} GPU minutes)" if est.ready
@@ -2236,9 +2405,11 @@ def cmd_estimate(args) -> int:
         warn(f"Not enough credits: {est.credits} needed, "
              f"{est.credits_available} available.")
         return JOB_FAILED
+    est_params = ((est.raw or {}).get("params") or {}) if isinstance(est.raw, dict) else {}
+    eff_epochs = args.epochs if args.epochs is not None else (est_params.get("epochs") or 50)
     say("Ready. To start it:")
     say(f'  python trainox_cli.py train -p "{args.project}" '
-        f"-m {args.variant} -e {args.epochs}")
+        f"-m {args.variant} -e {eff_epochs}")
     return OK
 
 
@@ -2374,7 +2545,13 @@ def _print_results(res) -> None:
         row("frames", f"{res.images} predicted")
     else:
         row("images", res.images)
-    row("detections", res.detections)
+    summary = (res.raw or {}).get("summary") if isinstance(getattr(res, "raw", None), dict) else None
+    if isinstance(summary, dict) and summary.get("images_predicted") is not None:
+        row("evaluated", f"{summary.get('images_total', res.images)} total · "
+                         f"{summary.get('images_predicted', 0)} predicted · "
+                         f"{summary.get('images_abstained', 0)} abstained")
+    else:
+        row("detections", res.detections)
     for name, n in list(res.per_class.items())[:8]:
         row(f"  {name}", n)
     if len(res.per_class) > 8:
@@ -2594,6 +2771,7 @@ def cmd_detect(args) -> int:
         return stopped(answer)
     job = tx.detect(project["id"], args.image or "", image_url=args.image_url or "",
                     artifact_id=int(model["id"]) if model else 0, conf=args.conf,
+                    imgsz=getattr(args, "imgsz", None),
                     classes=[c.strip() for c in str(args.classes or "").split(",") if c.strip()],
                     annotated=bool(args.annotated))
     if emit_json(args, job):
@@ -3443,14 +3621,29 @@ def cmd_status(args) -> int:
 
 
 def cmd_cancel(args) -> int:
-    """Ask a running job to stop."""
+    """Ask a running job (or medical-<n> import) to stop."""
+    import re as _re
+
+    raw_id = str(getattr(args, "job_id", "") or "").strip()
+    if not _re.fullmatch(r"(?:\d+|medical-\d+)", raw_id):
+        if local_refusal(
+            "bad_usage",
+            f"Invalid job id {raw_id!r}; pass a numeric job id or medical-<n>.",
+            "List active jobs with `python trainox_cli.py status`.",
+        ):
+            return BAD_USAGE
+        warn(f"Invalid job id {raw_id!r}; pass a numeric job id or medical-<n>.")
+        return BAD_USAGE
+    job_ref = raw_id if raw_id.startswith("medical-") else int(raw_id)
+    label_id = raw_id if raw_id.startswith("medical-") else f"#{job_ref}"
+
     tx = client(args)
     # V102.4.15 — say what cancelling THIS kind does before asking, and afterwards. The old wording charged
     # every job ("GPU time already used is still charged") including the free ones; the sentence now comes
     # from the job itself (`cancel_note`), which is the same one the dialog shows.
     note, charged, stops_within = "", True, ""
     try:
-        row = tx.job(int(args.job_id))
+        row = tx.job(job_ref)
         facts = (getattr(row, "raw", None) or {}).get("cancel_note") or {}
         note, charged = str(facts.get("note") or ""), bool(facts.get("costs_credits", True))
         stops_within = str(facts.get("stops_within") or "")
@@ -3458,20 +3651,23 @@ def cmd_cancel(args) -> int:
         pass
     if note:
         say(note)
-    answer = confirm(f"Cancel job #{args.job_id}?", args.yes)
+    answer = confirm(f"Cancel job {label_id}?", args.yes)
     if answer != YES:
         say("The job was left alone.")
         return OK if answer == NO else BAD_USAGE
-    job = tx.cancel_job(args.job_id)
+    job = tx.cancel_job(job_ref)
     if emit_json(args, job):
         return OK  # --json prints the created row and does not wait
-    say(f"Job #{args.job_id} is now {job.status}.")
+    say(f"Job {label_id} is now {job.status}.")
     # V102.14.19 — "running" after a cancel is the TRUTH (a live worker has been asked, §23e), and on its
     # own it reads like the cancel failed, which is exactly what the owner reported. `stops_within` says
     # where the run can stop, from the job itself, so this line and the dialog cannot disagree.
     if str(job.status) in ("queued", "running"):
         say(stops_within or "The worker has been asked to stop at the next safe point.")
-        say(f"Ask again with: python trainox_cli.py job {args.job_id}")
+        if raw_id.startswith("medical-"):
+            say(f"Ask again with: python trainox_cli.py import status {raw_id}")
+        else:
+            say(f"Ask again with: python trainox_cli.py job {job_ref}")
     if charged:
         say("Credits held for the unused part come back when it actually stops. "
             "GPU time already used is still charged.")
@@ -4890,7 +5086,7 @@ COMMAND_META = {
     "runs": ("read", "python trainox_cli.py runs -p helmets"),
     "results": ("read", "python trainox_cli.py results 702 -o ./out"),
     "eval": ("read", "python trainox_cli.py eval report -p helmets -m latest"),
-    "export": ("write", "python trainox_cli.py export -p helmets --format yolo -o ./export"),
+    "export": ("run", "python trainox_cli.py export -p helmets --format yolo -o ./export"),
     "backup": ("read", "python trainox_cli.py backup -p helmets -o ./backup"),
     "archive restore-projects": ("write", "python trainox_cli.py archive restore-projects 5 6"),
     "archive restore-images": ("write", "python trainox_cli.py archive restore-images 501 502"),
@@ -5264,8 +5460,32 @@ def cmd_usage_credit_requests(args) -> int:
 
 
 def cmd_artifacts_download_url(args) -> int:
-    """A short-lived link to a trained model's weights."""
-    return _done(args, client(args).artifact_download_url(int(args.artifact_id)))
+    """A short-lived link to a model's weights (`--artifact-id` / positional `ID`, or `--job-id`)."""
+    pos_id = str(getattr(args, "id", "") or "").strip()
+    art_id = str(getattr(args, "artifact_id", "") or "").strip()
+    job_id = str(getattr(args, "job_id", "") or "").strip()
+    if pos_id and art_id and pos_id != art_id:
+        if local_refusal("bad_usage", "Conflicting positional ID and --artifact-id.",
+                         "Pass either positional ID or --artifact-id, not two different IDs."):
+            return BAD_USAGE
+        warn("Conflicting positional ID and --artifact-id.")
+        return BAD_USAGE
+    resolved_art = art_id or pos_id
+    if resolved_art and job_id:
+        if local_refusal("bad_usage", "Pass either --artifact-id (or positional ID) or --job-id, not both.",
+                         "Use --artifact-id for a ModelArtifact ID, or --job-id for a training Job ID."):
+            return BAD_USAGE
+        warn("Pass either --artifact-id (or positional ID) or --job-id, not both.")
+        return BAD_USAGE
+    if not resolved_art and not job_id:
+        if local_refusal("bad_usage", "Pass a model artifact ID (`artifacts download-url 66` or `--artifact-id 66`) or `--job-id <id>`.",
+                         "List model IDs with `trainox models`."):
+            return BAD_USAGE
+        warn("Pass a model artifact ID (`artifacts download-url 66` or `--artifact-id 66`) or `--job-id <id>`.")
+        return BAD_USAGE
+    if job_id:
+        return _done(args, client(args).artifact_download_url(job_id=int(job_id)))
+    return _done(args, client(args).artifact_download_url(artifact_id=int(resolved_art)))
 
 
 def cmd_artifacts_upload_limits(args) -> int:
@@ -5447,12 +5667,28 @@ def cmd_pack_download(args) -> int:
 
 
 def cmd_pack_verify(args) -> int:
-    """Does a pack still match the server? With --file, the pack a reviewer holds; without it, the stored state."""
+    """Does a pack still match the server? With --file (pack.json or pack.zip), the pack a reviewer holds; without it, the stored state."""
     tx = client(args)
     doc = None
     if args.file:
-        with open(os.path.expanduser(args.file), encoding="utf-8") as fh:
-            doc = json.load(fh)
+        import zipfile
+
+        path = os.path.expanduser(args.file)
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path, "r") as zf:
+                member = "pack.json" if "pack.json" in zf.namelist() else next(
+                    (n for n in zf.namelist() if n.endswith("/pack.json")), ""
+                )
+                if not member:
+                    if local_refusal("bad_pack", f"{path} is a zip archive with no pack.json inside.",
+                                     "Pass a pack.json or a zip created by `pack download`."):
+                        return BAD_USAGE
+                    warn(f"{path} is a zip archive with no pack.json inside.")
+                    return BAD_USAGE
+                doc = json.loads(zf.read(member).decode("utf-8"))
+        else:
+            with open(path, encoding="utf-8") as fh:
+                doc = json.load(fh)
     out = tx.verify_model_pack(int(args.model_id), doc)
     if emit_json(args, out):
         return OK if out.get("verified") else FAILED
@@ -7239,8 +7475,11 @@ V102_VERBS = [
      [(["model_id"], {"metavar": "MODEL"}), (["-o", "--out"], {"default": "pack.zip", "metavar": "FILE"})],
      "read", "python trainox_cli.py pack download 66 -o pack.zip"),
     ("pack", "verify", cmd_pack_verify, "does a pack still match the server? (exit 1 when it does not)",
-     [(["model_id"], {"metavar": "MODEL"}), (["--file"], {"default": "", "metavar": "pack.json",
-                                                          "help": "the pack a reviewer holds; without it, the stored state"})],
+     [(["model_id"], {"metavar": "MODEL"}),
+      (["-p", "--project"], {"default": "", "metavar": "NAME",
+                             "help": "optional project label (accepted for compatibility)"}),
+      (["--file"], {"default": "", "metavar": "pack.json|pack.zip",
+                    "help": "the pack JSON or zip a reviewer holds; without it, the stored state"})],
      "read", "python trainox_cli.py pack verify 66 --file pack.json"),
     ("datasheet", "show", cmd_datasheet_show, "the datasheet of a dataset version",
      [(["version_ref"], {"metavar": "VERSION", "help": "dataset version reference: database ID ('9' or '#9'), sequence number ('v1'), or 'latest'"}), ("project", {}),
@@ -7384,7 +7623,15 @@ V102_VERBS = [
     ("usage", "transactions", cmd_usage_transactions, "the credit ledger", [], "read", "python trainox_cli.py usage transactions"),
     ("usage", "deposits", cmd_usage_deposits, "your on-chain deposits, credited or not, each with one sentence", [(["--limit"], {"default": "20"}), (["--status"], {"default": "", "choices": ["", "credited", "dust_zero", "failed_sanity"]})], "read", "python trainox_cli.py usage deposits --limit 20"),
     ("usage", "credit-requests", cmd_usage_credit_requests, "your pay-by-invoice requests", [], "read", "python trainox_cli.py usage credit-requests"),
-    ("artifacts", "download-url", cmd_artifacts_download_url, "a short-lived link to a trained model's weights", [(["artifact_id"], {"metavar": "ID"})], "read", "python trainox_cli.py artifacts download-url 66"),
+    ("artifacts", "download-url", cmd_artifacts_download_url,
+     "a short-lived link to a model's weights (by ModelArtifact ID or --job-id)",
+     [(["id"], {"nargs": "?", "default": "", "metavar": "ID",
+                "help": "ModelArtifact ID (same ID shown by `models`)"}),
+      (["--artifact-id"], {"dest": "artifact_id", "default": "", "metavar": "ARTIFACT_ID",
+                           "help": "ModelArtifact ID (/billing/models/<id>/download/)"}),
+      (["--job-id"], {"dest": "job_id", "default": "", "metavar": "JOB_ID",
+                      "help": "training Job ID (/billing/artifacts/<id>/download/)"})],
+     "read", "python trainox_cli.py artifacts download-url 66"),
     ("artifacts", "upload-limits", cmd_artifacts_upload_limits, "how many models you may upload and how large", [], "read", "python trainox_cli.py artifacts upload-limits"),
     ("status", "cancel-preview", cmd_status_cancel_preview, "what cancelling a job would cost / refund", [(["job_id"], {"metavar": "ID"})], "read", "python trainox_cli.py status cancel-preview 812"),
     ("status", "medical", cmd_status_medical, "a medical import as Activity shows it", [(["n"], {"metavar": "N"})], "read", "python trainox_cli.py status medical 3"),
@@ -7601,10 +7848,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--ack", default="", metavar="CODE[,CODE]",
                    help="with --from: the warning codes you have read (FT_CLASS_ADDED, "
                         "FT_FEWER_PICTURES, …). A blocking problem can never be acknowledged")
-    s.add_argument("-e", "--epochs", type=int, default=50, metavar="N",
-                   help="passes over the data, 1-300 (default 50)")
-    s.add_argument("--imgsz", type=int, default=640, metavar="PX",
-                   help="image size, 320-1280 (default 640)")
+    s.add_argument("-e", "--epochs", type=int, default=None, metavar="N",
+                   help="passes over the data, 1-300 (default: 50 fresh, 15 with --from)")
+    s.add_argument("--imgsz", type=int, default=None, metavar="PX",
+                   help="image size (default: parent's trained size with --from, else task default 640/256/128)")
+    s.add_argument("--lr0", type=float, default=None, metavar="LR",
+                   help="optional initial learning rate in [1e-6, 0.05] (omit for the task's cold-start or fine-tune default)")
     s.add_argument("--task", default="detect",
                    choices=["detect", "segment", "segmentation-medical", "classification"],
                    help="boxes (D-FINE) · outlines (Mask R-CNN v2) · medical volumes (UNet2D / ResNet34-UNet, RUO) · "
@@ -7808,6 +8057,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "project default model, else its newest")
     s.add_argument("-c", "--conf", type=float, default=0.25, metavar="0-1",
                    help="keep detections this confident or better (default 0.25)")
+    s.add_argument("--imgsz", type=int, default=None, metavar="PX",
+                   help="inference image size (default: the selected model's trained resolution)")
     s.add_argument("--classes", default="", metavar="A,B", help="only these class names")
     s.add_argument("--annotated", action="store_true",
                    help="also produce the picture with boxes drawn (annotated zip)")
@@ -7891,6 +8142,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--include-rejected", dest="include_rejected", action="store_true",
                    help="also use the pictures of series marked Rejected, for THIS run only "
                         "(V102.14.8; the decision is recorded on the job and in the archive)")
+    s.add_argument("--job", type=int, default=0, metavar="JOB_ID",
+                   help="download an existing export job instead of starting a new one")
+    s.add_argument("--wait", action="store_true",
+                   help="wait for completion and download (default unless --no-wait is given)")
     s.add_argument("--no-wait", action="store_true",
                    help="queue it and exit instead of waiting")
     add_common(s)
@@ -7919,7 +8174,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = subs.add_parser("estimate",
                         help="what a training run would cost (free, spends nothing)")
     add_project(s)
-    s.add_argument("-e", "--epochs", type=int, default=50, metavar="N")
+    s.add_argument("-e", "--epochs", type=int, default=None, metavar="N",
+                   help="passes over the data, 1-300 (default 50)")
     s.add_argument("-m", "--variant", default=DEFAULT_VARIANT, metavar="SIZE",
                    choices=MODEL_TIER_CHOICES,
                    help="model size tier fast|balanced|accurate (aliases: n/s/m/l/x; default fast)")
@@ -7932,7 +8188,10 @@ def build_parser() -> argparse.ArgumentParser:
                             "mobilenet_v3_large", "convnext_tiny", "scratch_cnn",
                             "unet2d", "unet_scratch", "resnet34_unet"),
                    help="optional explicit architecture override")
-    s.add_argument("--imgsz", type=int, default=640, metavar="PX")
+    s.add_argument("--imgsz", type=int, default=None, metavar="PX",
+                   help="image size (default: task default 640/256/128)")
+    s.add_argument("--lr0", type=float, default=None, metavar="LR",
+                   help="optional initial learning rate in [1e-6, 0.05] (omit for the task default)")
     add_common(s)
     s.set_defaults(run=cmd_estimate)
 
@@ -8027,7 +8286,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(run=cmd_status)
 
     s = subs.add_parser("cancel", help="stop a running job")
-    s.add_argument("job_id", type=int)
+    s.add_argument("job_id", help="a job id or medical-<n>")
     s.add_argument("-y", "--yes", action="store_true")
     add_common(s)
     s.set_defaults(run=cmd_cancel)
@@ -8705,12 +8964,7 @@ def cmd_doctor(args) -> int:
         or os.environ.get("TRAINOX_API_KEY", "").strip()
         or str(read_config().get("api_key", "") or "").strip()
     )
-    auth_state = "ok"
-    if not key:
-        auth_state = "no_key"
-        add("key", False, "No Trainox API key is configured.",
-            "Set TRAINOX_API_KEY or run: python trainox_cli.py login")
-        fail(FAILED)
+    auth_state = "ok" if key else "no_key"
     tx = Trainox(api_key=key or "tx_live_none", base_url=base)
     h = None
     try:
@@ -8754,14 +9008,38 @@ def cmd_doctor(args) -> int:
                 auth_state = str(exc.code or "bad_key")
                 add("key", False, exc.message, exc.hint or "python trainox_cli.py login")
                 fail(exit_for(exc))
+        else:
+            add("key", False, "No Trainox API key is configured.",
+                "Set TRAINOX_API_KEY or run: python trainox_cli.py login")
+            fail(FAILED)
+    elif not key:
+        add("key", False, "No Trainox API key is configured.",
+            "Set TRAINOX_API_KEY or run: python trainox_cli.py login")
+        fail(FAILED)
+    code_s = ""
+    msg_s = ""
+    hint_s = ""
     next_act = ""
-    if auth_state == "no_key":
-        next_act = "Set TRAINOX_API_KEY or run `trainox login`."
-    elif rc == UNREACHABLE:
+    if rc == UNREACHABLE:
+        code_s = "unreachable"
+        msg_s = f"Could not reach the Trainox server at {base}."
+        hint_s = "Verify network connectivity and --base-url / TRAINOX_BASE_URL, then retry."
         next_act = "Verify network connectivity and TRAINOX_BASE_URL, then retry `trainox doctor`."
+    elif auth_state == "no_key":
+        code_s = "no_key"
+        msg_s = "No Trainox API key is configured."
+        hint_s = "Set TRAINOX_API_KEY or run `trainox login`."
+        next_act = "Set TRAINOX_API_KEY or run `trainox login`."
     elif rc != OK:
-        next_act = "Review the failed check above and follow its fix hint."
-    if emit_json(args, {"ok": rc == OK, "exit": rc, "auth": auth_state, "next_action": next_act, "checks": checks}):
+        first_bad = next((c for c in checks if not c["ok"]), {})
+        code_s = auth_state if auth_state not in ("ok", "") else "doctor_check_failed"
+        msg_s = str(first_bad.get("detail") or "One or more doctor checks failed.")
+        hint_s = str(first_bad.get("fix") or "Review the failed check above and follow its fix hint.")
+        next_act = hint_s
+    payload = {"ok": rc == OK, "exit": rc, "auth": auth_state, "next_action": next_act, "checks": checks}
+    if rc != OK:
+        payload.update({"code": code_s, "message": msg_s, "hint": hint_s})
+    if emit_json(args, payload):
         return rc
     for c in checks:
         row(c["check"], ("ok    " if c["ok"] else "FAIL  ") + c["detail"])

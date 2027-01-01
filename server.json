@@ -3,7 +3,7 @@
   "name": "io.github.trainox-ai/trainox-mcp",
   "title": "Trainox MCP Server",
   "description": "Permissive CV datasets, active learning, RUO DICOM/NIfTI & .safetensors/ONNX training.",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "websiteUrl": "https://trainox.ai",
   "repository": {
     "url": "https://github.com/trainox-ai/trainox",
@@ -14,7 +14,7 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "trainox-mcp",
-      "version": "1.4.3",
+      "version": "1.4.4",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
