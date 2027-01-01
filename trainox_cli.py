@@ -365,7 +365,9 @@ def _created_classes_line(names) -> str:
     return f"{len(names)} classes were missing and have been added: {listed}."
 
 
-def watch(tx: Trainox, job_id: int, title: str, *, emit_result_json: bool = True) -> int:
+def watch(tx: Trainox, job_id: int, title: str, *, emit_result_json: bool = True,
+          poll_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None,
+          reraise_errors: bool = False) -> int:
     """Follow a job to the end. Returns an exit code.
 
     Ctrl+C stops the WATCHING, not the job — that distinction is the whole
@@ -443,18 +445,28 @@ def watch(tx: Trainox, job_id: int, title: str, *, emit_result_json: bool = True
 
     try:
         # V102 P3.4 — TRAINOX_POLL_SECONDS lets a test or an agent poll faster than the default 10 s (1 at least)
-        try:
-            poll = max(1, int(os.environ.get("TRAINOX_POLL_SECONDS", "10") or 10))
-        except ValueError:
-            poll = 10
-        job = tx.wait_for(job_id, poll_seconds=poll, on_progress=show)
+        if poll_seconds is not None and int(poll_seconds) > 0:
+            poll = int(poll_seconds)
+        else:
+            try:
+                poll = max(1, int(os.environ.get("TRAINOX_POLL_SECONDS", "10") or 10))
+            except ValueError:
+                poll = 10
+        wait_kw: Dict[str, Any] = {"poll_seconds": poll, "on_progress": show}
+        if timeout_seconds is not None and int(timeout_seconds) > 0:
+            wait_kw["timeout_seconds"] = int(timeout_seconds)
+        job = tx.wait_for(job_id, **wait_kw)
     except KeyboardInterrupt:
+        if reraise_errors:
+            raise
         say("\n")
         say(f"Stopped watching. Job #{job_id} is still {state.get('status') or 'on the server'} — watching stopped, the job did not.")
         say(f"  check it:  python trainox_cli.py status --job {job_id}")
         say(f"  stop it:   python trainox_cli.py cancel {job_id}")
         return OK
     except TrainoxError as exc:
+        if reraise_errors:
+            raise
         say()
         return show_error(exc)
 
@@ -6856,7 +6868,9 @@ def cmd_models_export(args) -> int:
         reused_doc = {
             **out,
             "ok": True,
+            "accepted": True,
             "completed": True,
+            "timed_out": False,
             "phase": "succeeded",
             "status": "succeeded",
             "waited": False,
@@ -6869,12 +6883,14 @@ def cmd_models_export(args) -> int:
         return OK
 
     if not should_wait or not job.get("id"):
-        queued_phase = str(job.get("status") or "queued")
+        queued_phase = str(job.get("status") or "queued").lower()
         queued_doc = {
             **out,
             "ok": True,
+            "accepted": bool(job.get("id")),
             "job_id": job.get("id"),
             "completed": queued_phase == "succeeded",
+            "timed_out": False,
             "phase": queued_phase,
             "status": queued_phase,
             "waited": False,
@@ -6894,18 +6910,100 @@ def cmd_models_export(args) -> int:
             row("usually takes", f"about {out.get('typical_seconds')} s once a worker has it")
         say(f"  {out.get('note') or ''}")
         if out.get("ready_for_hours"):
-            row("file kept for", f"{out.get('ready_for_hours')} hours after it is made")
+            row("file kept for", f"about {out.get('ready_for_hours')} hours after it is made")
         say(f"  follow it:  python trainox_cli.py wait {job.get('id')}")
         say(f"  then:       python trainox_cli.py models exports {args.model_id}")
         return OK
 
     jid = int(job["id"])
-    if not JSON_MODE:
+    init_status = str(job.get("status") or "queued").lower()
+    if JSON_MODE:
+        # G2.10 (P2-06): Emit accepted job marker on stderr right away so even an outer MCP timeout
+        # preserves job_id & phase without polluting stdout JSON.
+        accepted_marker = {
+            "job_id": jid,
+            "phase": init_status,
+            "status": init_status,
+            "format": out.get("format"),
+            "profile": out.get("profile"),
+            "job": job,
+            "next_action": f"trainox models exports {int(args.model_id)} --json",
+        }
+        print(f"[accepted_job] {json.dumps(accepted_marker, default=str, ensure_ascii=False)}", file=sys.stderr, flush=True)
+    else:
         prof_txt = f" ({out.get('profile')})" if out.get("profile") and out.get("profile") != "standard_onnx" else ""
         say(f"Job #{jid} queued: exporting model #{args.model_id} to {out.get('format')}{prof_txt} — no credits.")
         if out.get("research_use_only"):
             row("notice", "Research Use Only (RUO) — not for clinical diagnosis.")
-    code = watch(tx, jid, "Export", emit_result_json=False)
+
+    wait_timeout = int(getattr(args, "timeout", 0) or 0)
+    if wait_timeout <= 0:
+        try:
+            wait_timeout = int(os.environ.get("TRAINOX_EXPORT_WAIT_TIMEOUT", "0") or 0)
+        except ValueError:
+            wait_timeout = 0
+    try:
+        raw_poll = int(os.environ.get("TRAINOX_POLL_SECONDS", "2") or 2)
+    except ValueError:
+        raw_poll = 2
+    export_poll = max(1, min(raw_poll, 5))
+
+    try:
+        code = watch(
+            tx,
+            jid,
+            "Export",
+            emit_result_json=False,
+            poll_seconds=export_poll,
+            timeout_seconds=(wait_timeout if wait_timeout > 0 else None),
+            reraise_errors=True,
+        )
+    except (TrainoxError, KeyboardInterrupt) as exc:
+        last_snap = getattr(exc, "last_job", None)
+        snap_doc: Dict[str, Any] = _jsonable(last_snap) if last_snap is not None else dict(job)
+        if last_snap is None:
+            try:
+                refreshed = tx.job(jid)
+                snap_doc = _jsonable(refreshed)
+            except Exception:
+                pass
+        cur_status = str(snap_doc.get("status") or init_status or "running").lower()
+        is_done = cur_status == "succeeded"
+        cur_phase = "succeeded" if is_done else str(snap_doc.get("phase") or cur_status or "running")
+        is_timeout = isinstance(exc, TrainoxError) and str(getattr(exc, "code", "") or "") == Code.TIMED_OUT
+        err_code = "export_wait_timed_out" if is_timeout else (
+            str(getattr(exc, "code", "") or "poll_interrupted") if isinstance(exc, TrainoxError) else "wait_interrupted"
+        )
+        err_msg = str(exc) if isinstance(exc, TrainoxError) else f"Stopped waiting for export job #{jid}; it is still {cur_status}."
+        next_cmd = f"trainox models exports {int(args.model_id)} --json"
+        pending_doc = {
+            **out,
+            "ok": is_done,
+            "accepted": True,
+            "job_id": jid,
+            "completed": is_done,
+            "timed_out": bool(is_timeout),
+            "phase": cur_phase,
+            "status": cur_status,
+            "waited": True,
+            "job": snap_doc,
+            "export": None,
+            "next_action": next_cmd,
+            "error": {
+                "code": err_code,
+                "message": err_msg,
+                "hint": f"Export job #{jid} was accepted on the server ({cur_status}). Do not start a duplicate export; check status with `trainox wait {jid} --json` or `{next_cmd}`.",
+                "next_action": next_cmd,
+                "status": int(getattr(exc, "status", 0) or 0) if isinstance(exc, TrainoxError) else 0,
+            },
+        }
+        if emit_json(args, pending_doc):
+            return OK if is_done else (UNREACHABLE if (isinstance(exc, TrainoxError) and exc.code == Code.UNREACHABLE) else FAILED)
+        say(f"Export job #{jid} was accepted and is still {cur_status}.")
+        say(f"  follow it:  python trainox_cli.py wait {jid}")
+        say(f"  check it:   python trainox_cli.py models exports {int(args.model_id)}")
+        return OK if is_done else FAILED
+
     try:
         final_job = tx.job(jid)
         final_status = str(final_job.status or ("succeeded" if code == OK else "failed")).lower()
@@ -6927,8 +7025,10 @@ def cmd_models_export(args) -> int:
     final_doc = {
         **out,
         "ok": code == OK,
+        "accepted": True,
         "job_id": jid,
         "completed": final_status == "succeeded",
+        "timed_out": False,
         "phase": final_status,
         "status": final_status,
         "waited": True,
@@ -7790,6 +7890,8 @@ V102_VERBS = [
       (["--half"], {"action": "store_true", "help": "half precision (fp16)"}),
       (["--wait"], {"action": "store_true", "help": "follow the job to terminal completion (default)"}),
       (["--no-wait"], {"action": "store_true", "help": "return immediately after queueing without waiting"}),
+      (["--timeout"], {"type": int, "default": 0, "metavar": "SEC",
+                       "help": "max seconds to wait before returning the accepted job snapshot (0 = default wait ceiling)"}),
       (["--idempotency-key"], {"default": "", "metavar": "KEY"})],
      "run", "python trainox_cli.py models export 66 --format onnx --profile standard_onnx --wait"),
     # V102 P8 — the measured curves, the threshold picker, the error doors

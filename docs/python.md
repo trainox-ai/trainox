@@ -321,7 +321,7 @@ Everything you can do with a Trainox API key.
 | import_status(import_id) -> dict |  |
 | wait_for_import(import_id, *, poll_seconds: int=2, timeout_seconds: int=6 * 3600, on_progress: Optional[Callable[[dict], None]]=None) -> dict | Poll an import until it is finished. Returns the last status dict. |
 | cancel_job(job_id) -> Job | Ask a job (or medical-<n> import) to stop. Held credits come back when it actually stops; GPU time already used is still charged. |
-| wait_for(job_id: int, poll_seconds: int=10, timeout_seconds: int=6 * 3600, on_progress: Optional[Callable[[Job], None]]=None) -> Job | Block until a job stops, then return it. |
+| wait_for(job_id: int, poll_seconds: int=10, timeout_seconds: int=6 * 3600, on_progress: Optional[Callable[[Job], None]]=None, max_transient_errors: int=4) -> Job | Block until a job stops, then return it. |
 | download_job(job_id: int, save_to: str) -> str | Save a finished job's output file (trained weights, an export zip). |
 | review_queue(project_id: int, kind: str='label') -> ReviewQueue | Suggestions waiting for a human. kind is "label" or "segment". |
 | queue_counts(project_id: int) -> Dict[str, int] | How many suggestions are pending in EACH queue. |

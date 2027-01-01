@@ -19159,6 +19159,22 @@
     {
      "choices": null,
      "const": null,
+     "default": 0,
+     "dest": "timeout",
+     "flags": [
+      "--timeout"
+     ],
+     "help": "max seconds to wait before returning the accepted job snapshot (0 = default wait ceiling)",
+     "metavar": "SEC",
+     "multiple": false,
+     "nargs": null,
+     "positional": false,
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "choices": null,
+     "const": null,
      "default": "",
      "dest": "idempotency_key",
      "flags": [
@@ -19262,6 +19278,11 @@
        ],
        "type": "string"
       },
+      "timeout": {
+       "default": 0,
+       "description": "max seconds to wait before returning the accepted job snapshot (0 = default wait ceiling)",
+       "type": "integer"
+      },
       "wait": {
        "description": "follow the job to terminal completion (default)",
        "type": "boolean"
@@ -19298,7 +19319,7 @@
     }
    ],
    "scope": "run",
-   "usage": "trainox_cli.py models export [-h]\n                                    [--format {onnx,tensorrt,coreml,tflite}]\n                                    [--profile {standard_onnx,phone_pwa}]\n                                    [--imgsz PX] [--opset N] [--half] [--wait]\n                                    [--no-wait] [--idempotency-key KEY]\n                                    [--key TX_KEY] [--base-url URL] [--debug]\n                                    [--json]\n                                    MODEL",
+   "usage": "trainox_cli.py models export [-h]\n                                    [--format {onnx,tensorrt,coreml,tflite}]\n                                    [--profile {standard_onnx,phone_pwa}]\n                                    [--imgsz PX] [--opset N] [--half] [--wait]\n                                    [--no-wait] [--timeout SEC]\n                                    [--idempotency-key KEY] [--key TX_KEY]\n                                    [--base-url URL] [--debug] [--json]\n                                    MODEL",
    "verb": "export"
   },
   {
@@ -41205,7 +41226,7 @@
    "command": "images filter-show",
    "tool": "trainox_images_filter_show"
   },
-  "version": "1.4.6"
+  "version": "1.4.7"
  },
  "routes_without_cli": [
   {
@@ -41213,7 +41234,6 @@
    "cli": [],
    "library": [],
    "method": "GET",
-   "module": "server endpoint",
    "path": "/api/v1/projects/<id>/export-yolo/",
    "scope": "run"
   },
@@ -41222,7 +41242,6 @@
    "cli": [],
    "library": [],
    "method": "GET",
-   "module": "server endpoint",
    "path": "/api/v1/projects/<id>/series/<id>/overview/",
    "scope": "read"
   },
@@ -41231,7 +41250,6 @@
    "cli": [],
    "library": [],
    "method": "GET",
-   "module": "server endpoint",
    "path": "/api/v1/projects/<id>/series/<id>/tiles/<id>/<id>_<id>/",
    "scope": "read"
   },
@@ -41242,7 +41260,6 @@
     "update_reader_label"
    ],
    "method": "PATCH",
-   "module": "server endpoint",
    "path": "/api/v1/reader-labels/<id>/",
    "scope": "write"
   },
@@ -41251,7 +41268,6 @@
    "cli": [],
    "library": [],
    "method": "POST",
-   "module": "server endpoint",
    "path": "/api/v1/projects/<id>/export-yolo/",
    "scope": "run"
   },
@@ -41262,7 +41278,6 @@
     "add_reader_labels"
    ],
    "method": "POST",
-   "module": "server endpoint",
    "path": "/api/v1/reader-labels/bulk-create/",
    "scope": "write"
   },
@@ -41273,7 +41288,6 @@
     "relabel_reader_labels"
    ],
    "method": "POST",
-   "module": "server endpoint",
    "path": "/api/v1/reader-labels/bulk-relabel/",
    "scope": "write"
   },
@@ -41284,10 +41298,9 @@
     "reader_labels_bulk"
    ],
    "method": "POST",
-   "module": "server endpoint",
    "path": "/api/v1/reader-labels/bulk/",
    "scope": "read"
   }
  ],
- "version": "1.4.6"
+ "version": "1.4.7"
 }

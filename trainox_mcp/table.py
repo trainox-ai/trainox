@@ -466,7 +466,37 @@ def parse_cli_output(
             return {**doc, "exit_code": rc}, False
 
     if doc is None and stderr.strip():
-        doc = _try_json_from_text(stderr)
+        # G2.10 (P2-06): If an outer MCP timeout killed the CLI after an async export job was accepted,
+        # recover the accepted job snapshot emitted on stderr so job_id & phase are never lost.
+        for line in reversed(stderr.splitlines()):
+            s_line = line.strip()
+            if s_line.startswith("[accepted_job]"):
+                raw_snap = s_line[len("[accepted_job]"):].strip()
+                parsed_snap = _try_json_from_text(raw_snap)
+                if isinstance(parsed_snap, dict) and parsed_snap.get("job_id"):
+                    jid = parsed_snap["job_id"]
+                    phase = str(parsed_snap.get("phase") or parsed_snap.get("status") or "queued")
+                    status_s = str(parsed_snap.get("status") or phase)
+                    doc = {
+                        **parsed_snap,
+                        "ok": False,
+                        "accepted": True,
+                        "completed": False,
+                        "timed_out": True,
+                        "job_id": jid,
+                        "phase": phase,
+                        "status": status_s,
+                        "error": {
+                            "code": "export_wait_timed_out",
+                            "message": f"Export job #{jid} was accepted ({phase}) and is still running after the wait timeout.",
+                            "hint": "Do not submit a duplicate export; follow the accepted job or list exports for this model.",
+                            "next_action": str(parsed_snap.get("next_action") or f"trainox wait {jid} --json"),
+                            "status": 0,
+                        },
+                    }
+                    break
+        if doc is None:
+            doc = _try_json_from_text(stderr)
 
     err = (doc or {}).get("error") if isinstance(doc, dict) else None
     job = None
@@ -475,6 +505,9 @@ def parse_cli_output(
         "findings", "blocks", "open_warnings", "unacknowledged_warnings",
         "recommended_ack", "defaults", "inherit", "parent", "reasons",
         "series_diagnostics", "checks", "auth", "series",
+        "accepted", "completed", "timed_out", "waited", "job_id", "job",
+        "phase", "status", "export", "artifact_id", "idempotency_key",
+        "next_action", "next_actions",
     )
     if isinstance(err, dict):
         for k in _STRUCTURED_KEYS:

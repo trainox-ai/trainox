@@ -9,6 +9,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+import anyio
 import mcp.types as T
 from mcp.server.lowlevel import Server
 
@@ -109,8 +110,25 @@ def build_server(settings: Optional[Settings] = None) -> Server:
             except Exception as exc:  # noqa: BLE001 — progress is best effort
                 log.debug("progress not sent: %s", exc)
 
-        res = await run_cli(argv, base_url=settings.base_url, on_progress=on_progress, timeout=settings.call_timeout,
-                            env_extra=settings.env_extra)
+        try:
+            res = await run_cli(argv, base_url=settings.base_url, on_progress=on_progress, timeout=settings.call_timeout,
+                                env_extra=settings.env_extra)
+        except anyio.get_cancelled_exc_class():
+            raise
+        except Exception as exc:  # noqa: BLE001 — never escape as JSON-RPC -32603
+            log.exception("run_cli failed for %s: %s", command_name or argv[:2], exc)
+            return _result(
+                error_doc(
+                    "mcp_internal_error",
+                    f"Command execution failed: {type(exc).__name__}: {exc}",
+                    "Check job status (if an async job was started) or retry the call.",
+                    "trainox_status",
+                    0,
+                    1,
+                    catalog.exit_meaning.get("1", ""),
+                ),
+                True,
+            )
         doc, is_error = parse_cli_output(
             res.stdout,
             res.stderr,
@@ -126,6 +144,27 @@ def build_server(settings: Optional[Settings] = None) -> Server:
         return T.ListToolsResult(tools=[_tool(s) for s in page], next_cursor=nxt)
 
     async def on_call_tool(ctx, params):
+        try:
+            return await _dispatch_call_tool(ctx, params)
+        except anyio.get_cancelled_exc_class():
+            raise
+        except Exception as exc:  # noqa: BLE001 — G2.10 P2-06: never leak JSON-RPC -32603
+            tool_label = getattr(params, "name", "unknown")
+            log.exception("Unhandled MCP tool error in %s: %s", tool_label, exc)
+            return _result(
+                error_doc(
+                    "mcp_internal_error",
+                    f"Tool {tool_label!r} encountered an internal error: {type(exc).__name__}: {exc}",
+                    "If this was an export or training call, inspect existing jobs before retrying.",
+                    "trainox_status",
+                    0,
+                    1,
+                    catalog.exit_meaning.get("1", ""),
+                ),
+                True,
+            )
+
+    async def _dispatch_call_tool(ctx, params):
         name = params.name
         arguments = dict(params.arguments or {})
 

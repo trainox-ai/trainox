@@ -2243,9 +2243,9 @@ usage: trainox_cli.py models export [-h]
                                     [--format {onnx,tensorrt,coreml,tflite}]
                                     [--profile {standard_onnx,phone_pwa}]
                                     [--imgsz PX] [--opset N] [--half] [--wait]
-                                    [--no-wait] [--idempotency-key KEY]
-                                    [--key TX_KEY] [--base-url URL] [--debug]
-                                    [--json]
+                                    [--no-wait] [--timeout SEC]
+                                    [--idempotency-key KEY] [--key TX_KEY]
+                                    [--base-url URL] [--debug] [--json]
                                     MODEL
 ```
 
@@ -2259,6 +2259,7 @@ usage: trainox_cli.py models export [-h]
 | --half | half precision (fp16) |
 | --wait | follow the job to terminal completion (default) |
 | --no-wait | return immediately after queueing without waiting |
+| --timeout | max seconds to wait before returning the accepted job snapshot (0 = default wait ceiling) |
 | --idempotency-key |  |
 
 scope: run · example: python trainox_cli.py models export 66 --format onnx --profile standard_onnx --wait

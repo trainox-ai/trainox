@@ -94,14 +94,27 @@ async def run_cli(argv: List[str], *, base_url: str = "", on_progress: Optional[
     # rule (`interactive()` is false), so it refuses to spend without `yes` instead of waiting for an answer.
     cwd = CLI_DIR if os.path.isdir(CLI_DIR) and os.path.exists(CLI_SCRIPT) else None
     process = await anyio.open_process(cmd, env=env, cwd=cwd, stdin=subprocess.DEVNULL)
+    timed_out = False
     try:
         with anyio.fail_after(timeout) if timeout else anyio.CancelScope():
             async with anyio.create_task_group() as tg:
                 tg.start_soon(pump_stdout, process.stdout)
                 tg.start_soon(pump_stderr, process.stderr)
             rc = await process.wait()
+    except TimeoutError:
+        timed_out = True
+        try:
+            process.terminate()
+            with anyio.move_on_after(3):
+                await process.wait()
+            if process.returncode is None:
+                process.kill()
+        except Exception:  # noqa: BLE001
+            pass
+        err_lines.append(f"MCP tool call timed out after {timeout}s")
+        rc = 124
     except BaseException:
-        # cancelled by the client (notifications/cancelled), the timeout, or a crash: the child must not outlive the call
+        # cancelled by the client (notifications/cancelled) or a crash: the child must not outlive the call
         try:
             process.terminate()
             with anyio.move_on_after(3):
@@ -111,4 +124,8 @@ async def run_cli(argv: List[str], *, base_url: str = "", on_progress: Optional[
         except Exception:  # noqa: BLE001
             pass
         raise
-    return RunResult(rc, b"".join(out_chunks).decode("utf-8", "replace"), "\n".join(err_lines), list(argv))
+    stdout_text = b"".join(out_chunks).decode("utf-8", "replace")
+    stderr_text = "\n".join(err_lines)
+    if timed_out and not stdout_text.strip():
+        return RunResult(124, stdout_text, stderr_text, list(argv))
+    return RunResult(rc, stdout_text, stderr_text, list(argv))

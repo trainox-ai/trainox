@@ -72,7 +72,7 @@ try:
 except ImportError:  # pragma: no cover
     raise SystemExit("This library needs `requests`.  pip install requests")
 
-__version__ = "1.4.6"
+__version__ = "1.4.7"
 __all__ = ["Trainox", "TrainoxError", "Account", "UploadResult",
            "ImportResult", "BackupResult", "Job", "Estimate", "ReviewQueue"]
 
@@ -5086,19 +5086,48 @@ class Trainox:
 
     def wait_for(self, job_id: int, poll_seconds: int = 10,
                  timeout_seconds: int = 6 * 3600,
-                 on_progress: Optional[Callable[[Job], None]] = None) -> Job:
+                 on_progress: Optional[Callable[[Job], None]] = None,
+                 max_transient_errors: int = 4) -> Job:
         """Block until a job stops, then return it.
 
         on_progress is called with the Job whenever the progress or message
         changes — use it to print a bar.
 
-        poll_seconds is 10 on purpose: a training run takes minutes to hours,
-        and asking every second is 3,600 requests an hour to watch a number
-        go up.
+        Retries transient poll failures (502/503/504/408/429 or temporary network loss)
+        up to `max_transient_errors` consecutive times with bounded backoff, and attaches
+        `last_job` to any timeout/transport `TrainoxError` so callers preserve the accepted job.
         """
         started, last = time.time(), None
+        last_job: Optional[Job] = None
+        transient_streak = 0
         while True:
-            j = self.job(job_id)
+            try:
+                j = self.job(job_id)
+                last_job = j
+                transient_streak = 0
+            except TrainoxError as exc:
+                is_transient = (
+                    int(getattr(exc, "status", 0) or 0) in (408, 429, 500, 502, 503, 504)
+                    or str(getattr(exc, "code", "") or "") in (Code.UNREACHABLE, Code.TIMED_OUT)
+                )
+                transient_streak += 1
+                elapsed = time.time() - started
+                if not is_transient or transient_streak > max(0, int(max_transient_errors)) or elapsed >= timeout_seconds:
+                    exc.last_job = last_job  # type: ignore[attr-defined]
+                    raise
+                backoff = min(float(max(1, poll_seconds)), 1.0 * (2 ** (transient_streak - 1)))
+                remaining = max(0.0, float(timeout_seconds) - elapsed)
+                if remaining <= 0.0:
+                    err = TrainoxError(
+                        f"Job #{job_id} is still {getattr(last_job, 'status', 'running')} after {timeout_seconds} seconds.",
+                        hint=f"It may still finish. Check it later with job({job_id}), or cancel it.",
+                        code=Code.TIMED_OUT,
+                    )
+                    err.last_job = last_job  # type: ignore[attr-defined]
+                    raise err from exc
+                time.sleep(min(backoff, remaining))
+                continue
+
             if j.finished:
                 if on_progress:
                     on_progress(j)
@@ -5107,13 +5136,15 @@ class Trainox:
             if on_progress and stamp != last:
                 on_progress(j)
                 last = stamp
-            if time.time() - started > timeout_seconds:
-                raise TrainoxError(
+            if time.time() - started >= timeout_seconds:
+                err = TrainoxError(
                     f"Job #{job_id} is still {j.status} after "
                     f"{timeout_seconds} seconds.",
                     hint="It may still finish. Check it later with "
                          f"job({job_id}), or cancel it.",
                     code=Code.TIMED_OUT)
+                err.last_job = last_job  # type: ignore[attr-defined]
+                raise err
             time.sleep(poll_seconds)
 
     def download_job(self, job_id: int, save_to: str) -> str:
